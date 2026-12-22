@@ -99,7 +99,7 @@ func TestEnvironmentCardSendPreservesDeviceThroughDeepSeekWireFollowup(t *testin
 				t.Errorf("HTTP request %d omitted %q", index+1, fact)
 			}
 		}
-		for _, redundant := range []string{"environment_routing", "REDEVEN_CLI_PATH", "env_tool_runtime", "does not change where terminal_exec runs", "does not change the tool execution environment"} {
+		for _, redundant := range []string{"environment_routing", "REDEVEN_CLI_PATH", "env_tool_runtime", "does not change where command_run runs", "does not change the tool execution environment"} {
 			if strings.Contains(body, redundant) {
 				t.Errorf("HTTP request %d includes unsolicited routing instructions: %q", index+1, redundant)
 			}

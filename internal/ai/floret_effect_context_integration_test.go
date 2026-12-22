@@ -63,7 +63,7 @@ func TestHostedAgentRunLabelsAuthorizeParallelEffects(t *testing.T) {
 				arguments, _ := json.Marshal(map[string]any{"command": call.Command})
 				item := map[string]any{
 					"type": "function_call", "id": call.ID, "call_id": call.CallID,
-					"name": "terminal_exec", "arguments": string(arguments),
+					"name": "command_run", "arguments": string(arguments),
 				}
 				writeOpenAISSEJSON(w, flusher, map[string]any{
 					"type": "response.output_item.added", "output_index": index, "item": item,

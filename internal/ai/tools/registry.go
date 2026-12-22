@@ -3,6 +3,8 @@ package tools
 import (
 	"fmt"
 	"strings"
+
+	"github.com/floegence/redeven/internal/ai/toolnames"
 )
 
 type presentationOption func(*ToolPresentationSpec)
@@ -340,8 +342,8 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("truncated"),
 		),
 	},
-	"floeterm_create_session": {
-		Name: "floeterm_create_session", Mutating: true, RequiresApproval: true,
+	toolnames.SharedTerminalCreate: {
+		Name: toolnames.SharedTerminalCreate, Mutating: true, RequiresApproval: true,
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),
@@ -349,8 +351,8 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("terminal_ref", "created", "input"),
 		),
 	},
-	"floeterm_observe_screen": {
-		Name: "floeterm_observe_screen",
+	toolnames.SharedTerminalObserveScreen: {
+		Name: toolnames.SharedTerminalObserveScreen,
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationContext, "readonly", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),
@@ -358,8 +360,8 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("terminal_ref", "sequence", "rows", "cols", "buffer"),
 		),
 	},
-	"floeterm_send_input": {
-		Name: "floeterm_send_input", Mutating: true, RequiresApproval: true,
+	toolnames.SharedTerminalSendInput: {
+		Name: toolnames.SharedTerminalSendInput, Mutating: true, RequiresApproval: true,
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),
@@ -367,8 +369,8 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("terminal_ref", "delivered_to_pty"),
 		),
 	},
-	"terminal_exec": {
-		Name:             "terminal_exec",
+	toolnames.CommandRun: {
+		Name:             toolnames.CommandRun,
 		Mutating:         false,
 		RequiresApproval: false,
 		Presentation: withPresentationOptions(
@@ -381,8 +383,8 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("target_id", "execution_location", "process_id", "exit_code", "duration_ms", "truncated"),
 		),
 	},
-	"terminal_read": {
-		Name:             "terminal_read",
+	toolnames.CommandReadOutput: {
+		Name:             toolnames.CommandReadOutput,
 		Mutating:         false,
 		RequiresApproval: false,
 		Presentation: withPresentationOptions(
@@ -394,8 +396,8 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("target_id", "execution_location", "process_id", "last_seq", "truncated"),
 		),
 	},
-	"terminal_write": {
-		Name:             "terminal_write",
+	toolnames.CommandWriteStdin: {
+		Name:             toolnames.CommandWriteStdin,
 		Mutating:         false,
 		RequiresApproval: false,
 		Presentation: withPresentationOptions(
@@ -407,8 +409,8 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("target_id", "execution_location", "process_id", "input_bytes"),
 		),
 	},
-	"terminal_terminate": {
-		Name:             "terminal_terminate",
+	toolnames.CommandTerminate: {
+		Name:             toolnames.CommandTerminate,
 		Mutating:         false,
 		RequiresApproval: false,
 		Presentation: withPresentationOptions(
@@ -619,7 +621,7 @@ func ValidatePresentationSpec(toolName string, spec ToolPresentationSpec) error 
 
 func RequiresApprovalForInvocation(toolName string, args map[string]any) bool {
 	name := strings.TrimSpace(toolName)
-	if name == "terminal_exec" {
+	if name == toolnames.CommandRun {
 		profile := InvocationCommandProfile(name, args)
 		return profile.Risk != TerminalCommandRiskReadonly
 	}
@@ -631,7 +633,7 @@ func RequiresApprovalForInvocation(toolName string, args map[string]any) bool {
 
 func IsMutatingForInvocation(toolName string, args map[string]any) bool {
 	name := strings.TrimSpace(toolName)
-	if name == "terminal_exec" {
+	if name == toolnames.CommandRun {
 		profile := InvocationCommandProfile(name, args)
 		return profile.Risk != TerminalCommandRiskReadonly
 	}
@@ -643,7 +645,7 @@ func IsMutatingForInvocation(toolName string, args map[string]any) bool {
 
 func IsDangerousInvocation(toolName string, args map[string]any) bool {
 	name := strings.TrimSpace(toolName)
-	if name != "terminal_exec" {
+	if name != toolnames.CommandRun {
 		return false
 	}
 	profile := InvocationCommandProfile(name, args)
@@ -657,7 +659,7 @@ func InvocationRiskLabel(toolName string, args map[string]any) string {
 
 func InvocationCommandProfile(toolName string, args map[string]any) TerminalCommandProfile {
 	name := strings.TrimSpace(toolName)
-	if name != "terminal_exec" {
+	if name != toolnames.CommandRun {
 		return TerminalCommandProfile{}
 	}
 	command := commandFromArgs(args)

@@ -114,7 +114,7 @@ func TestE2E_FlowerOutputChoice(t *testing.T) {
 					t.Helper()
 					response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: input}, Options: RunOptions{
 						ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 6000, NoUserInteraction: true,
-						ToolAllowlist: []string{"file_read", "file_read_many", "file_search", "path_find", "file_write", "file_apply_patch", "file_present", "terminal_exec", "terminal_read", "goal_manage"},
+						ToolAllowlist: []string{"file_read", "file_read_many", "file_search", "path_find", "file_write", "file_apply_patch", "file_present", "command_run", "command_read_output", "goal_manage"},
 					}})
 					if err != nil {
 						t.Fatal(err)

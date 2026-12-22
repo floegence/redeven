@@ -8,7 +8,7 @@ function preview(data: object) {
   document.body.appendChild(host);
   const dispose = render(() => <FlowerThreadToolPreview
     loading={false} failed={false} retry={() => undefined} copy={DEFAULT_FLOWER_SURFACE_COPY.chat}
-    preview={{ tool_name: 'floeterm_observe_screen', terminal_ref: 'original', inputs: [], has_more: false,
+    preview={{ tool_name: 'shared_terminal_observe_screen', terminal_ref: 'original', inputs: [], has_more: false,
       rows: [{ format: 'text', content: JSON.stringify({ data }) }] }}
   />, host);
   onTestFinished(() => { dispose(); host.remove(); });

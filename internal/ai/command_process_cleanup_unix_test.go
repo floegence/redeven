@@ -38,11 +38,11 @@ func TestTerminalCleanupSignalFailureRequiresGroupExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	process := &terminalProcess{cmd: cmd}
+	process := &commandProcess{cmd: cmd}
 	if err := process.waitForGroupExit(syscall.EPERM); !errors.Is(err, syscall.EPERM) {
 		t.Fatalf("live group lost signal failure: %v", err)
 	}
-	if err := terminateTerminalExecProcessGroup(cmd); err != nil {
+	if err := terminateCommandExecProcessGroup(cmd); err != nil {
 		t.Fatal(err)
 	}
 	// Model a final signal racing a successful Stop. The original failure
@@ -57,7 +57,7 @@ func TestTerminalCleanupAcrossStopPaths(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			manager, process, child, released := startTerminalCleanupTest(t, "/bin/sh", "wait")
 			snapshot, err := process.WaitForYieldContext(t.Context(), 20)
-			if err != nil || snapshot.Status != terminalProcessStatusRunning || !terminalTestProcessAlive(t, child) || released.Load() != 0 {
+			if err != nil || snapshot.Status != commandProcessStatusRunning || !terminalTestProcessAlive(t, child) || released.Load() != 0 {
 				t.Fatalf("yield changed process ownership: %+v err=%v", snapshot, err)
 			}
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -83,9 +83,9 @@ func TestTerminalCleanupAcrossStopPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 			terminalTestWaitGone(t, child)
-			want := terminalProcessStatusCanceled
+			want := commandProcessStatusCanceled
 			if action == "input-failure" {
-				want = terminalProcessStatusError
+				want = commandProcessStatusError
 			}
 			if process.Snapshot().Status != want || released.Load() != 1 {
 				t.Fatalf("stop settlement: %+v released=%d", process.Snapshot(), released.Load())
@@ -102,7 +102,7 @@ func TestTerminalCleanupPinsRootUntilFinalSignal(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	waitExit := terminalExecExitWaiter(cmd)
+	waitExit := commandExecExitWaiter(cmd)
 	if err := waitExit(); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestTerminalCleanupPinsRootUntilFinalSignal(t *testing.T) {
 	}
 	drained := make(chan struct{})
 	close(drained)
-	process := &terminalProcess{cmd: cmd, cwd: dir, waitForExit: waitExit, status: terminalProcessStatusRunning, readDone: drained, reapedDone: make(chan struct{})}
+	process := &commandProcess{cmd: cmd, cwd: dir, waitForExit: waitExit, status: commandProcessStatusRunning, readDone: drained, reapedDone: make(chan struct{})}
 	process.cond = sync.NewCond(&process.mu)
 	process.waitLoop()
 	if got := process.Snapshot(); got.ExitCode != 7 || got.Error == nil || got.Error.Code != aitools.ErrorCodeCommandFailed {
@@ -123,7 +123,7 @@ func TestTerminalCleanupPinsRootUntilFinalSignal(t *testing.T) {
 	// Even before output/result settlement, a retired root must never signal a
 	// numeric group again. An unavailable command makes an accidental call fail.
 	process.mu.Lock()
-	process.status = terminalProcessStatusRunning
+	process.status = commandProcessStatusRunning
 	process.cmd = nil
 	process.mu.Unlock()
 	if err := process.requestTermination(); err != nil {
@@ -138,21 +138,21 @@ func TestTerminalCleanupFailureRetainsAdmissionAndReportsError(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	waitExit := terminalExecExitWaiter(cmd)
+	waitExit := commandExecExitWaiter(cmd)
 	if err := waitExit(); err != nil {
 		t.Fatal(err)
 	}
 	failure := errors.New("exit observer failed")
-	manager := newTerminalProcessManager()
+	manager := newCommandProcessManager()
 	manager.active = 1
 	var released atomic.Int32
 	drained := make(chan struct{})
 	close(drained)
-	process := &terminalProcess{manager: manager, cmd: cmd, waitForExit: func() error { return failure }, status: terminalProcessStatusRunning, readDone: drained, reapedDone: make(chan struct{}), workloadRelease: func() { released.Add(1) }}
+	process := &commandProcess{manager: manager, cmd: cmd, waitForExit: func() error { return failure }, status: commandProcessStatusRunning, readDone: drained, reapedDone: make(chan struct{}), workloadRelease: func() { released.Add(1) }}
 	process.cond = sync.NewCond(&process.mu)
 	process.waitLoop()
 	snapshot, err := process.Terminate(t.Context())
-	if !errors.Is(err, failure) || snapshot.Status != terminalProcessStatusError || snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeTerminalRuntimeFailure {
+	if !errors.Is(err, failure) || snapshot.Status != commandProcessStatusError || snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeTerminalRuntimeFailure {
 		t.Fatalf("unconfirmed cleanup was hidden: %+v err=%v", snapshot, err)
 	}
 	if manager.active != 1 || released.Load() != 0 {
@@ -161,7 +161,7 @@ func TestTerminalCleanupFailureRetainsAdmissionAndReportsError(t *testing.T) {
 }
 
 func TestTerminalWatchdogExitsAfterSettlement(t *testing.T) {
-	process := &terminalProcess{reapedDone: make(chan struct{})}
+	process := &commandProcess{reapedDone: make(chan struct{})}
 	close(process.reapedDone)
 	done := make(chan struct{})
 	go func() { process.maxRuntimeLoop(time.Hour); close(done) }()
@@ -173,7 +173,7 @@ func TestTerminalWatchdogExitsAfterSettlement(t *testing.T) {
 }
 
 func TestTerminalWorkspaceRevocationReapsOnlyBoundProcess(t *testing.T) {
-	manager := newTerminalProcessManager()
+	manager := newCommandProcessManager()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -183,7 +183,7 @@ func TestTerminalWorkspaceRevocationReapsOnlyBoundProcess(t *testing.T) {
 	})
 	lifetime, revoke := context.WithCancel(t.Context())
 	defer revoke()
-	request := terminalProcessStartRequest{ProcessID: "local", CwdAbs: t.TempDir(), Shell: "/bin/sh", Command: "exec sleep 60"}
+	request := commandProcessStartRequest{ProcessID: "local", CwdAbs: t.TempDir(), Shell: "/bin/sh", Command: "exec sleep 60"}
 	local, err := manager.Start(request)
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +199,7 @@ func TestTerminalWorkspaceRevocationReapsOnlyBoundProcess(t *testing.T) {
 	if err := shared.waitForReap(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if shared.Snapshot().Status != terminalProcessStatusCanceled || local.Snapshot().Status != terminalProcessStatusRunning {
+	if shared.Snapshot().Status != commandProcessStatusCanceled || local.Snapshot().Status != commandProcessStatusRunning {
 		t.Fatal("revocation did not stop just the bound process")
 	}
 	request.ProcessID = "late"
@@ -219,13 +219,13 @@ func terminalTestWaitGone(t *testing.T, pid int) {
 	}
 }
 
-func startTerminalCleanupTest(t *testing.T, shell, suffix string) (*terminalProcessManager, *terminalProcess, int, *atomic.Int32) {
+func startTerminalCleanupTest(t *testing.T, shell, suffix string) (*commandProcessManager, *commandProcess, int, *atomic.Int32) {
 	t.Helper()
 	if _, err := os.Stat(shell); err != nil {
 		t.Skipf("shell unavailable: %v", err)
 	}
 	dir := t.TempDir()
-	manager := newTerminalProcessManager()
+	manager := newCommandProcessManager()
 	released := &atomic.Int32{}
 	manager.SetWorkloadAdmission(func(runtimeservice.ManagedWorkload) (func(), error) {
 		return func() {
@@ -253,9 +253,9 @@ func startTerminalCleanupTest(t *testing.T, shell, suffix string) (*terminalProc
 	})
 	// The ready handshake ensures the child ignores HUP before its parent exits.
 	command := "nohup /bin/sh -c 'printf ready > ready; exec sleep 60' </dev/null >child.log 2>&1 & child=$!; printf '%s\n' \"$child\" > child.pid; while [ ! -f ready ]; do sleep 0.01; done; " + suffix
-	process, err := manager.Start(terminalProcessStartRequest{
+	process, err := manager.Start(commandProcessStartRequest{
 		ProcessID: t.Name(), EndpointID: "env", ThreadID: "thread", RunID: "run", TurnID: "turn",
-		ToolID: "tool", ToolName: "terminal_exec", Command: command, CwdAbs: dir, Shell: shell,
+		ToolID: "tool", ToolName: "command_run", Command: command, CwdAbs: dir, Shell: shell,
 		Env: []string{"HOME=" + dir, "PATH=/usr/bin:/bin"},
 	})
 	if err != nil {
@@ -286,9 +286,9 @@ func TestTerminalExitCleansBackgroundChildren(t *testing.T) {
 				}
 				terminalTestWaitGone(t, child)
 				snapshot := process.Snapshot()
-				want := terminalProcessStatusSuccess
+				want := commandProcessStatusSuccess
 				if code != 0 {
-					want = terminalProcessStatusError
+					want = commandProcessStatusError
 					if snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeCommandFailed {
 						t.Fatalf("command failure was lost: %+v", snapshot)
 					}

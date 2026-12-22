@@ -769,7 +769,7 @@
       "review_note": "Executes or invokes an explicitly authorized user effect; admitted conversation state remains exclusively in Floret."
     },
     {
-      "path": "internal/ai/terminal_process.go",
+      "path": "internal/ai/command_process.go",
       "sha256": "d479355a3626cdce119fbfabd2f0031b776a74baddef5bdc537e39921c54b66a",
       "sink_kinds": [
         "file"

@@ -5724,6 +5724,11 @@
         "outputNext": "Nächste Seite",
         "outputBytes": "Gespeicherte UTF-8-Bytes: {count}",
         "outputComplete": "Erfassung vollständig",
+        "sharedTerminalCreate": "Geteiltes Terminal erstellen",
+        "sharedTerminalObserve": "Geteiltes Terminal anzeigen",
+        "sharedTerminalSend": "Eingabe an geteiltes Terminal senden",
+        "commandInput": "Eingabe an Befehl senden",
+        "commandStop": "Befehl stoppen",
         "outputIncomplete": "Nur ein Teil der Ausgabe wurde gespeichert.",
         "outputUnavailable": "Weitere Ausgabe ist nicht verfügbar."
       },

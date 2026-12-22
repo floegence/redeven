@@ -28,7 +28,7 @@ async function openReply(work: 'direct' | 'goal' | 'tool') {
     { ...process, key: { kind: 'sequence', id: 'batch' }, tool_count: 15 },
     publishedItem({ id: 'steer', kind: 'user', ...execution, ordinal: 38, canonical_ordinal: 38, text: 'Use the other terminal.' }),
     { ...process, key: { kind: 'item', id: 'last-tool' }, tool: work === 'tool'
-      ? { name: 'terminal_exec', status: 'success', renderer: 'terminal', description: 'Last tool' }
+      ? { name: 'command_run', status: 'success', renderer: 'terminal', description: 'Last tool' }
       : { name: 'goal_manage', status: 'success', renderer: 'structured', facts: 8, goal: { operation: 'review', applied: true, version: 3, outcome: 'blocked' } } },
   ] : [];
   const answer = (final: boolean) => publishedItem({ ...draft, canonical_ordinal: draft.ordinal }, final);

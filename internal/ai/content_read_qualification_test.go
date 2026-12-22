@@ -110,7 +110,7 @@ func TestLiveContentRead(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			resp, e := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: "Run `cat fixture.log` exactly once. Use its saved output for any further reading, without running another command. " + tc.ask + " Answer only with the value."}, Options: RunOptions{NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "content_read", "tool_output_search"}}})
+			resp, e := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: "Run `cat fixture.log` exactly once. Use its saved output for any further reading, without running another command. " + tc.ask + " Answer only with the value."}, Options: RunOptions{NoUserInteraction: true, ToolAllowlist: []string{"command_run", "content_read", "tool_output_search"}}})
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -128,7 +128,7 @@ func TestLiveContentRead(t *testing.T) {
 					_ = json.Unmarshal([]byte(r.Content), &failure)
 					t.Errorf("%s status=%s code=%s message=%q", r.ToolName, r.Status, failure.Error.Code, safePromptQualificationError(fmt.Errorf("%s", failure.Error.Message)))
 				}
-				if r.ToolName == "terminal_exec" {
+				if r.ToolName == "command_run" {
 					var env struct {
 						Data struct {
 							Output  string `json:"output"`
@@ -148,7 +148,7 @@ func TestLiveContentRead(t *testing.T) {
 				want = mid
 			}
 			t.Logf("wire_model=%s calls=%v", model.EffectiveWireModelName(), counts)
-			if *d.Current.LastOutcome != flruntime.TurnOutcomeCompleted || strings.TrimSpace(ollamaTaskText(d.Current)) != want || counts["terminal_exec"] != 1 || (!tc.middle && counts["content_read"]+counts["tool_output_search"] != 0) || (tc.middle && !seen[mid]) {
+			if *d.Current.LastOutcome != flruntime.TurnOutcomeCompleted || strings.TrimSpace(ollamaTaskText(d.Current)) != want || counts["command_run"] != 1 || (!tc.middle && counts["content_read"]+counts["tool_output_search"] != 0) || (tc.middle && !seen[mid]) {
 				t.Fatal("answer or saved-output evidence mismatch")
 			}
 		})

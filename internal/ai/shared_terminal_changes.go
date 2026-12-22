@@ -7,6 +7,7 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/terminal"
 )
 
@@ -99,7 +100,7 @@ func (s *Service) refreshTerminalChange(t terminalTask, change *terminalChange) 
 	}
 	// A real question or an unrelated approval remains the user's decision.
 	for _, i := range v.Interactions {
-		if !i.Resolved && i.Approval != nil && (i.Approval.ToolName != floetermSendInput || !slices.Contains(i.Approval.Targets, "terminal_session:"+change.terminal)) {
+		if !i.Resolved && i.Approval != nil && (i.Approval.ToolName != toolnames.SharedTerminalSendInput || !slices.Contains(i.Approval.Targets, "terminal_session:"+change.terminal)) {
 			return
 		}
 	}

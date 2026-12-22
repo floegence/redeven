@@ -5724,6 +5724,11 @@
         "outputNext": "Página siguiente",
         "outputBytes": "Bytes UTF-8 conservados: {count}",
         "outputComplete": "Captura completa",
+        "sharedTerminalCreate": "Crear terminal compartido",
+        "sharedTerminalObserve": "Ver terminal compartido",
+        "sharedTerminalSend": "Enviar entrada al terminal compartido",
+        "commandInput": "Enviar entrada al comando",
+        "commandStop": "Detener comando",
         "outputIncomplete": "Solo se guardó parte de la salida.",
         "outputUnavailable": "El resto de la salida no está disponible."
       },

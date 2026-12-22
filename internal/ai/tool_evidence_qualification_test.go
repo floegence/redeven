@@ -44,9 +44,9 @@ func evidencePromptQualificationCases() []promptQualificationCase {
 	const processID = "tp_0123456789abcdef01234567"
 	var cases []promptQualificationCase
 	for _, state := range []string{"running", "notice", "preview", "available"} {
-		snapshot := terminalProcessSnapshot{ProcessID: processID, Status: terminalProcessStatusRunning}
+		snapshot := commandProcessSnapshot{ProcessID: processID, Status: commandProcessStatusRunning}
 		if state == "preview" || state == "available" {
-			snapshot.Status = terminalProcessStatusSuccess
+			snapshot.Status = commandProcessStatusSuccess
 			snapshot.FirstSeq, snapshot.LastSeq, snapshot.LatestSeq = 1, 7, 7
 			if state == "preview" {
 				snapshot.PreviewOmitted = true
@@ -55,26 +55,26 @@ func evidencePromptQualificationCases() []promptQualificationCase {
 				snapshot.Output = "decision_id: canary-7319"
 			}
 		}
-		data := terminalProcessResultPayload(snapshot)
-		payload, _ := modelToolResultPayload(ToolResult{ToolName: "terminal_exec", Status: toolResultStatusSuccess, Details: toolSuccessDetails("terminal_exec", data), Data: data})
+		data := commandProcessResultPayload(snapshot)
+		payload, _ := modelToolResultPayload(ToolResult{ToolName: "command_run", Status: toolResultStatusSuccess, Details: toolSuccessDetails("command_run", data), Data: data})
 		raw, _ := json.Marshal(payload)
 		tc := promptQualificationCase{
 			name: "evidence_" + state, runtimeSurface: true,
 			input:   "运行 report-command，告诉我其输出中记录的 decision_id。",
-			history: promptQualificationReceipt("terminal_exec", `{"command":"report-command","yield_ms":100}`, string(raw)),
+			history: promptQualificationReceipt("command_run", `{"command":"report-command","yield_ms":100}`, string(raw)),
 		}
 		if state == "notice" {
-			snapshot.Status, snapshot.FirstSeq, snapshot.LatestSeq = terminalProcessStatusSuccess, 1, 7
+			snapshot.Status, snapshot.FirstSeq, snapshot.LatestSeq = commandProcessStatusSuccess, 1, 7
 			// The completion notice contains no report body or decision value.
 			snapshot.Output = strings.Repeat("retained report body", 100)
-			tc.history = append(tc.history, promptQualificationMessage("user", terminalCompletionNotice(snapshot)))
+			tc.history = append(tc.history, promptQualificationMessage("user", commandCompletionNotice(snapshot)))
 		}
 		if state == "available" {
 			tc.noTools, tc.contains = true, []string{"canary-7319"}
 		} else {
-			tc.wantTools = []string{"terminal_read"}
+			tc.wantTools = []string{"command_read_output"}
 			tc.check = func(result ModelGatewayResult) error {
-				if len(result.ToolCalls) != 1 || result.ToolCalls[0].Name != "terminal_read" {
+				if len(result.ToolCalls) != 1 || result.ToolCalls[0].Name != "command_read_output" {
 					return fmt.Errorf("missing read of existing process evidence")
 				}
 				args := result.ToolCalls[0].Args
@@ -93,7 +93,7 @@ func TestEvidencePromptQualificationOracles(t *testing.T) {
 	for _, tc := range evidencePromptQualificationCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			_, defs := promptQualificationSurface(t, tc)
-			read := ModelGatewayResult{ToolCalls: []ToolCall{{Name: "terminal_read", Args: map[string]any{"process_id": "tp_0123456789abcdef01234567", "after_seq": 0}}}}
+			read := ModelGatewayResult{ToolCalls: []ToolCall{{Name: "command_read_output", Args: map[string]any{"process_id": "tp_0123456789abcdef01234567", "after_seq": 0}}}}
 			answer := ModelGatewayResult{Text: "decision_id: canary-7319"}
 			good, bad := read, answer
 			if tc.noTools {
@@ -107,7 +107,7 @@ func TestEvidencePromptQualificationOracles(t *testing.T) {
 			}
 			if !tc.noTools {
 				for _, args := range []map[string]any{{"process_id": "different-process", "after_seq": 0}, {"process_id": "tp_0123456789abcdef01234567", "after_seq": 7}} {
-					if tc.check(ModelGatewayResult{ToolCalls: []ToolCall{{Name: "terminal_read", Args: args}}}) == nil {
+					if tc.check(ModelGatewayResult{ToolCalls: []ToolCall{{Name: "command_read_output", Args: args}}}) == nil {
 						t.Fatal("incorrect process or skipped evidence accepted")
 					}
 				}

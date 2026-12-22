@@ -69,7 +69,7 @@ func exerciseTerminalRetry(t *testing.T, scenario string) {
 				if !strings.Contains(fmt.Sprint(tools), "extension_query") {
 					t.Error("retry without terminal lost unrelated live tools")
 				}
-				if strings.Contains(fmt.Sprint(tools), "floeterm_send_input") {
+				if strings.Contains(fmt.Sprint(tools), "shared_terminal_send_input") {
 					t.Error("without sharing retained keyboard tools")
 				}
 				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Recovered without a terminal.")
@@ -80,7 +80,7 @@ func exerciseTerminalRetry(t *testing.T, scenario string) {
 					t.Error("model missing fresh observation guidance")
 				}
 				args, _ := json.Marshal(map[string]any{"terminal_ref": shellID.Load(), "description": "Read the original shell"})
-				writeEncodingIntegrationCall(w, "floeterm_observe_screen", "retry-observation", string(args))
+				writeEncodingIntegrationCall(w, "shared_terminal_observe_screen", "retry-observation", string(args))
 				return
 			}
 			result := localFeedbackWireResult(t, body, "retry-observation")
@@ -298,12 +298,12 @@ func TestSharedTerminalRetryAfterBadGateway(t *testing.T) {
 			}
 			switch calls.Add(1) {
 			case 1:
-				send("floeterm_observe_screen", "initial-observation", map[string]any{})
+				send("shared_terminal_observe_screen", "initial-observation", map[string]any{})
 				return
 			case 2:
 				result := localFeedbackWireResult(t, body, "initial-observation")
 				data, _ := result["data"].(map[string]any)
-				send("floeterm_send_input", "initial-input", map[string]any{"observation_ref": data["observation_ref"], "text": "printf x >> retry-marker", "submit": true})
+				send("shared_terminal_send_input", "initial-input", map[string]any{"observation_ref": data["observation_ref"], "text": "printf x >> retry-marker", "submit": true})
 				return
 			default:
 				result := localFeedbackWireResult(t, body, "initial-input")

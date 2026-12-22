@@ -310,7 +310,7 @@ func TestMoonshotProvider_PreservesUnknownToolNamesInStreamAndDirectResponses(t 
 	request := ModelGatewayRequest{
 		Model:    "kimi-k2.6",
 		Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "search"}}}},
-		Tools:    []ToolDef{{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Tools:    []ToolDef{{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}
 	streamResult, err := provider.StreamTurn(context.Background(), request, nil)
 	if err != nil {
@@ -471,8 +471,8 @@ func TestMoonshotProvider_StreamTurn_ToolCallAliasRoundTrip(t *testing.T) {
 		}
 		tool, _ := tools[0].(map[string]any)
 		fn, _ := tool["function"].(map[string]any)
-		if got := strings.TrimSpace(anyString(fn["name"])); got != "terminal_exec" {
-			t.Fatalf("tool function name=%q, want terminal_exec", got)
+		if got := strings.TrimSpace(anyString(fn["name"])); got != "command_run" {
+			t.Fatalf("tool function name=%q, want command_run", got)
 		}
 
 		f, ok := w.(http.Flusher)
@@ -497,7 +497,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallAliasRoundTrip(t *testing.T) {
 								"id":    "call_1",
 								"type":  "function",
 								"function": map[string]any{
-									"name": "terminal_exec",
+									"name": "command_run",
 								},
 							},
 						},
@@ -590,7 +590,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallAliasRoundTrip(t *testing.T) {
 		},
 		Tools: []ToolDef{
 			{
-				Name:        "terminal_exec",
+				Name:        "command_run",
 				Description: "Run shell command",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{"cmd":{"type":"string"}},"required":["cmd"]}`),
 			},
@@ -612,8 +612,8 @@ func TestMoonshotProvider_StreamTurn_ToolCallAliasRoundTrip(t *testing.T) {
 	if call.ID != "call_1" {
 		t.Fatalf("tool_call.id=%q, want call_1", call.ID)
 	}
-	if call.Name != "terminal_exec" {
-		t.Fatalf("tool_call.name=%q, want terminal_exec", call.Name)
+	if call.Name != "command_run" {
+		t.Fatalf("tool_call.name=%q, want command_run", call.Name)
 	}
 	if got := strings.TrimSpace(anyString(call.Args["cmd"])); got != "pwd" {
 		t.Fatalf("tool_call.args.cmd=%q, want pwd", got)
@@ -671,7 +671,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 									"id":    "call_reasoning_1",
 									"type":  "function",
 									"function": map[string]any{
-										"name":      "terminal_exec",
+										"name":      "command_run",
 										"arguments": `{"cmd":"uptime"}`,
 									},
 								},
@@ -797,7 +797,7 @@ func TestMoonshotProvider_StreamTurn_ToolCallHistoryKeepsReasoningContent(t *tes
 		},
 		Tools: []ToolDef{
 			{
-				Name:        "terminal_exec",
+				Name:        "command_run",
 				Description: "Run shell command",
 				InputSchema: json.RawMessage(`{"type":"object","properties":{"cmd":{"type":"string"}},"required":["cmd"]}`),
 			},

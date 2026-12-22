@@ -106,11 +106,11 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 		return runHostCapabilities{}, errors.New("run execution authority identity is incomplete")
 	}
 	s.mu.Lock()
-	terminalProcesses := s.terminalProcesses
+	commandProcesses := s.commandProcesses
 	workerAgents := s.workerAgents
 	s.mu.Unlock()
 	terminal, err := newBoundRunTerminalHost(
-		terminalProcesses,
+		commandProcesses,
 		endpointID,
 		executionThreadID,
 		effectAuthorityThreadID,
@@ -204,20 +204,20 @@ func (s *Service) bindExactRunExecutionCapabilities(endpointID string, execution
 }
 
 type runTerminalHost interface {
-	Start(terminalProcessStartRequest) (*terminalProcess, error)
-	Get(string) (*terminalProcess, error)
-	ProcessesForRun(string) []*terminalProcess
+	Start(commandProcessStartRequest) (*commandProcess, error)
+	Get(string) (*commandProcess, error)
+	ProcessesForRun(string) []*commandProcess
 }
 
 type boundRunTerminalHost struct {
-	manager           *terminalProcessManager
+	manager           *commandProcessManager
 	endpointID        string
 	threadID          string
 	authorityThreadID string
 }
 
 func newBoundRunTerminalHost(
-	manager *terminalProcessManager,
+	manager *commandProcessManager,
 	endpointID string,
 	threadID string,
 	authorityThreadID string,
@@ -237,14 +237,14 @@ func newBoundRunTerminalHost(
 	}, nil
 }
 
-func (h boundRunTerminalHost) Start(req terminalProcessStartRequest) (*terminalProcess, error) {
+func (h boundRunTerminalHost) Start(req commandProcessStartRequest) (*commandProcess, error) {
 	if strings.TrimSpace(req.EndpointID) != h.endpointID || strings.TrimSpace(req.ThreadID) != h.threadID {
 		return nil, errors.New("terminal process start authority mismatch")
 	}
 	return h.manager.Start(req)
 }
 
-func (h boundRunTerminalHost) Get(processID string) (*terminalProcess, error) {
+func (h boundRunTerminalHost) Get(processID string) (*commandProcess, error) {
 	proc, ok := h.manager.Get(strings.TrimSpace(processID))
 	if !ok || proc == nil {
 		return nil, errors.New("terminal process not found")
@@ -256,6 +256,6 @@ func (h boundRunTerminalHost) Get(processID string) (*terminalProcess, error) {
 	return proc, nil
 }
 
-func (h boundRunTerminalHost) ProcessesForRun(runID string) []*terminalProcess {
+func (h boundRunTerminalHost) ProcessesForRun(runID string) []*commandProcess {
 	return h.manager.ProcessesForRun(h.endpointID, h.threadID, strings.TrimSpace(runID))
 }

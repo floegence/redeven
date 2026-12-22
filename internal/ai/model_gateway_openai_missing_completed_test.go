@@ -53,7 +53,7 @@ func (m *openAIMissingCompletedMock) handle(w http.ResponseWriter, r *http.Reque
 				"type":      "function_call",
 				"id":        "fc_1",
 				"call_id":   "call_1",
-				"name":      "terminal_exec",
+				"name":      "command_run",
 				"arguments": `{"command":"pwd"}`,
 			},
 		})
@@ -63,7 +63,7 @@ func (m *openAIMissingCompletedMock) handle(w http.ResponseWriter, r *http.Reque
 				"type":      "function_call",
 				"id":        "fc_1",
 				"call_id":   "call_1",
-				"name":      "terminal_exec",
+				"name":      "command_run",
 				"arguments": `{"command":"pwd"}`,
 			},
 		})
@@ -123,7 +123,7 @@ func TestOpenAIProvider_StreamTurn_MissingCompleted_RejectsUnconfirmedToolCall(t
 			{Role: "user", Content: []ContentPart{{Type: "text", Text: "hi"}}},
 		},
 		Tools: []ToolDef{
-			{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object"}`)},
 		},
 	}, nil)
 	var adviser flprovider.RetryAdviser

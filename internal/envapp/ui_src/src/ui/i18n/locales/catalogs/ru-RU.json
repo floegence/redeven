@@ -5827,6 +5827,11 @@
         "outputNext": "Следующая страница",
         "outputBytes": "Сохранено байтов UTF-8: {count}",
         "outputComplete": "Сбор завершён",
+        "sharedTerminalCreate": "Создать общий терминал",
+        "sharedTerminalObserve": "Посмотреть общий терминал",
+        "sharedTerminalSend": "Отправить ввод в общий терминал",
+        "commandInput": "Передать данные команде",
+        "commandStop": "Остановить команду",
         "outputIncomplete": "Сохранена только часть вывода.",
         "outputUnavailable": "Остальной вывод недоступен."
       },

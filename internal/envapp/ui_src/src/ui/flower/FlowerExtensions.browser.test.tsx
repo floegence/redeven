@@ -143,7 +143,7 @@ it('hides discovery until a catalog is configured', async () => {
 });
 
 function bundledPlugin(adapter: FlowerExtensionsAdapter, upgrading = false, installed = upgrading) {
-  const pkg = { manifest: { name: 'cli-agents', version: '1.1.0', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
+  const pkg = { manifest: { name: 'cli-agents', version: '1.1.1', description: 'Delegate a task to an installed CLI agent.' }, skills: [{ key: 'skill:cli-agents', name: 'cli-agents', description: 'Delegate a one-shot task.', path: 'skills/cli-agents/SKILL.md' }], mcp: {}, diagnostics: [] };
   const install = { id: 'official-install-1', revision: 1, source: { type: 'builtin' as const, repository: 'floegence/agent-plugins', path: 'plugins/cli-agents' }, digest: 'a'.repeat(64), package: pkg, enabled: true, components: { 'skill:cli-agents': { enabled: true } } };
   const previous = { ...pkg, manifest: { ...pkg.manifest, version: '1.0.0' } };
   const oldInstall = { ...install, package: previous, enabled: false, components: { 'skill:cli-agents': { enabled: false } }, update: { available: true, failed: false, checked_at: 0 } };
@@ -171,7 +171,7 @@ it('offers OpenCode on the bundled update and preserves disabled choices during 
   await expect.element(detail).not.toHaveTextContent('OpenCode');
   await detail.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Check for updates' });
-  await expect.element(review).toHaveTextContent('1.1.0');
+  await expect.element(review).toHaveTextContent('1.1.1');
   await expect.element(review).toHaveTextContent('OpenCode');
   await expect.element(review.getByRole('checkbox', { name: 'skill:cli-agents' })).not.toBeChecked();
   await expect.element(review.getByRole('switch')).not.toBeChecked();

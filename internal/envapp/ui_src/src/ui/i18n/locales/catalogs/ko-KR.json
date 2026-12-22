@@ -5724,6 +5724,11 @@
         "outputNext": "다음 페이지",
         "outputBytes": "보존된 UTF-8 바이트: {count}",
         "outputComplete": "수집 완료",
+        "sharedTerminalCreate": "공유 터미널 만들기",
+        "sharedTerminalObserve": "공유 터미널 보기",
+        "sharedTerminalSend": "공유 터미널에 입력 보내기",
+        "commandInput": "명령에 입력 보내기",
+        "commandStop": "명령 중지",
         "outputIncomplete": "출력의 일부만 저장되었습니다.",
         "outputUnavailable": "나머지 출력을 볼 수 없습니다."
       },

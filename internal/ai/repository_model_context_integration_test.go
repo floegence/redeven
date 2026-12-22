@@ -124,7 +124,7 @@ func TestModelContextGitChangesStayInToolHistory(t *testing.T) {
 		}
 		args, _ := json.Marshal(map[string]any{"command": commands[index], "cwd": repo})
 		id := fmt.Sprintf("git-context-%d", index)
-		item := map[string]any{"type": "function_call", "id": id, "call_id": id, "name": "terminal_exec", "arguments": string(args)}
+		item := map[string]any{"type": "function_call", "id": id, "call_id": id, "name": "command_run", "arguments": string(args)}
 		for _, event := range []string{"response.output_item.added", "response.output_item.done"} {
 			writeOpenAISSEJSON(w, flusher, map[string]any{"type": event, "output_index": 0, "item": item})
 		}
@@ -475,7 +475,7 @@ func TestModelContextNecessaryFactsAndToolSurfaceStillRefresh(t *testing.T) {
 		for _, tool := range request.Tools {
 			tools[tool.Name] = true
 		}
-		if tools["terminal_exec"] != (i == 0) || !tools["file_read"] {
+		if tools["command_run"] != (i == 0) || !tools["file_read"] {
 			t.Errorf("request %d stale tool surface: %v", i, tools)
 		}
 		if i == 2 && !reflect.DeepEqual(prior, updates) {

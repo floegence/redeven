@@ -18,6 +18,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/processenv"
 	"github.com/floegence/redeven/internal/runtimeservice"
@@ -25,38 +26,38 @@ import (
 )
 
 const (
-	terminalProcessDefaultYieldMS   = 5_000
-	terminalProcessMaxYieldMS       = 30_000
-	terminalProcessOutputChunkBytes = 4_000
-	terminalProcessOverviewBytes    = 4_000
-	terminalProcessModelReadWaitMS  = 60_000
-	terminalProcessModelReadBytes   = 8_000
-	terminalProcessUIReadWaitMS     = 1_000
-	terminalProcessUIReadBytes      = 256_000
-	terminalProcessTailCapBytes     = 1_000_000
-	terminalProcessOutputDrainWait  = 45 * time.Second
-	terminalProcessGroupCleanupWait = 2 * time.Second
-	terminalProcessRecoveryTimeout  = 10 * time.Second
-	terminalProcessMaxRuntime       = 30 * time.Minute
-	terminalProcessMaxActive        = 64
+	commandProcessDefaultYieldMS   = 5_000
+	commandProcessMaxYieldMS       = 30_000
+	commandProcessOutputChunkBytes = 4_000
+	commandProcessOverviewBytes    = 4_000
+	commandProcessModelReadWaitMS  = 60_000
+	commandProcessModelReadBytes   = 8_000
+	commandProcessUIReadWaitMS     = 1_000
+	commandProcessUIReadBytes      = 256_000
+	commandProcessTailCapBytes     = 1_000_000
+	commandProcessOutputDrainWait  = 45 * time.Second
+	commandProcessGroupCleanupWait = 2 * time.Second
+	commandProcessRecoveryTimeout  = 10 * time.Second
+	commandProcessMaxRuntime       = 30 * time.Minute
+	commandProcessMaxActive        = 64
 )
 
 const (
-	terminalProcessStatusRunning  = "running"
-	terminalProcessStatusSuccess  = "success"
-	terminalProcessStatusError    = "error"
-	terminalProcessStatusCanceled = "canceled"
+	commandProcessStatusRunning  = "running"
+	commandProcessStatusSuccess  = "success"
+	commandProcessStatusError    = "error"
+	commandProcessStatusCanceled = "canceled"
 )
 
-type terminalProcessManager struct {
+type commandProcessManager struct {
 	closing           bool
 	mu                sync.Mutex
-	processes         map[string]*terminalProcess
+	processes         map[string]*commandProcess
 	active            int
 	workloadAdmission WorkloadAdmission
 }
 
-type terminalProcessStartRequest struct {
+type commandProcessStartRequest struct {
 	PermissionThread  string
 	Owner             workspaceOwner
 	Grants            []WorkspaceGrant
@@ -67,7 +68,7 @@ type terminalProcessStartRequest struct {
 	CaptureOutput     func(string) (flruntime.ToolOutputRetention, error)
 	ReadOutput        func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error)
 	OutputRef         string
-	Complete          func(*terminalProcess) error
+	Complete          func(*commandProcess) error
 	ProcessID         string
 	EndpointID        string
 	CatalogEndpointID string
@@ -84,19 +85,19 @@ type terminalProcessStartRequest struct {
 	Env               []string
 }
 
-type terminalProcessReadRequest struct {
+type commandProcessReadRequest struct {
 	ProcessID string
 	AfterSeq  int64
 	WaitMS    int64
 	MaxBytes  int64
 }
 
-type terminalProcessOutputChunk struct {
+type commandProcessOutputChunk struct {
 	seq  int64
 	data []byte
 }
 
-type terminalProcessSnapshot struct {
+type commandProcessSnapshot struct {
 	NetworkError        sandbox.NetworkError           `json:"network_error,omitempty"`
 	AccessMode          string                         `json:"access_mode,omitempty"`
 	Read                *threadquery.ContentRange      `json:"read,omitempty"`
@@ -136,7 +137,7 @@ type terminalProcessSnapshot struct {
 	readWaitExpired     bool
 }
 
-type terminalProcess struct {
+type commandProcess struct {
 	permissionThread     string
 	owner                workspaceOwner
 	grants               []WorkspaceGrant
@@ -148,7 +149,7 @@ type terminalProcess struct {
 	outputRef            string
 	outputRetention      flruntime.ToolOutputRetention
 	captureReason        string
-	complete             func(*terminalProcess) error
+	complete             func(*commandProcess) error
 	initialResultReady   chan struct{}
 	workspaceDone        <-chan struct{}
 	completionDone       chan struct{}
@@ -157,7 +158,7 @@ type terminalProcess struct {
 	outputMu             sync.Mutex
 	mu                   sync.Mutex
 	cond                 *sync.Cond
-	manager              *terminalProcessManager
+	manager              *commandProcessManager
 	id                   string
 	endpointID           string
 	catalogEndpointID    string
@@ -179,7 +180,7 @@ type terminalProcess struct {
 	status               string
 	exitCode             int
 	err                  *aitools.ToolError
-	outputChunks         []terminalProcessOutputChunk
+	outputChunks         []commandProcessOutputChunk
 	outputPending        []byte
 	retainedBytes        int
 	lastSeq              int64
@@ -195,13 +196,13 @@ type terminalProcess struct {
 	workloadReleaseOnce  sync.Once
 }
 
-func newTerminalProcessManager() *terminalProcessManager {
-	return &terminalProcessManager{
-		processes: make(map[string]*terminalProcess),
+func newCommandProcessManager() *commandProcessManager {
+	return &commandProcessManager{
+		processes: make(map[string]*commandProcess),
 	}
 }
 
-func (m *terminalProcessManager) SetWorkloadAdmission(admit WorkloadAdmission) {
+func (m *commandProcessManager) SetWorkloadAdmission(admit WorkloadAdmission) {
 	if m == nil {
 		return
 	}
@@ -210,7 +211,7 @@ func (m *terminalProcessManager) SetWorkloadAdmission(admit WorkloadAdmission) {
 	m.mu.Unlock()
 }
 
-func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*terminalProcess, error) {
+func (m *commandProcessManager) Start(req commandProcessStartRequest) (*commandProcess, error) {
 	if m == nil {
 		return nil, errors.New("terminal process manager unavailable")
 	}
@@ -269,7 +270,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		}
 		workspaceDone = lifetime.Done()
 	}
-	if m.closing || m.active >= terminalProcessMaxActive {
+	if m.closing || m.active >= commandProcessMaxActive {
 		m.mu.Unlock()
 		launch.Close()
 		release()
@@ -286,7 +287,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		// The approved command gets host access, without login scripts or runtime secrets.
 		cmd.Args = []string{shell, "-c", command}
 	}
-	configureTerminalExecProcessGroup(cmd)
+	configureCommandExecProcessGroup(cmd)
 	tty, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: 30})
 	if err != nil {
 		m.active--
@@ -296,7 +297,7 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		return nil, err
 	}
 	launch.Started()
-	proc := &terminalProcess{
+	proc := &commandProcess{
 		launch: launch, sandboxed: req.Sandbox != nil, oneShot: req.OneShot,
 		owner: req.Owner, grants: req.Grants, permissionThread: req.PermissionThread,
 		workspaceDone: workspaceDone,
@@ -310,18 +311,18 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 		runID:             strings.TrimSpace(req.RunID),
 		turnID:            strings.TrimSpace(req.TurnID),
 		toolID:            strings.TrimSpace(req.ToolID),
-		toolName:          firstNonEmptyString(req.ToolName, "terminal_exec"),
+		toolName:          firstNonEmptyString(req.ToolName, toolnames.CommandRun),
 		command:           command,
 		description:       strings.TrimSpace(req.Description),
 		cwd:               cwd,
 		cmd:               cmd,
-		waitForExit:       terminalExecExitWaiter(cmd),
+		waitForExit:       commandExecExitWaiter(cmd),
 		tty:               tty,
 		readDone:          make(chan struct{}),
 		reapedDone:        make(chan struct{}),
 		workloadRelease:   release,
 		startedAt:         time.Now(),
-		status:            terminalProcessStatusRunning,
+		status:            commandProcessStatusRunning,
 		exitCode:          0,
 	}
 	proc.cond = sync.NewCond(&proc.mu)
@@ -331,11 +332,11 @@ func (m *terminalProcessManager) Start(req terminalProcessStartRequest) (*termin
 
 	go proc.readLoop()
 	go proc.waitLoop()
-	go proc.maxRuntimeLoop(terminalProcessMaxRuntime)
-	return completeTerminalProcessStart(proc, tty, req.Stdin)
+	go proc.maxRuntimeLoop(commandProcessMaxRuntime)
+	return completeCommandProcessStart(proc, tty, req.Stdin)
 }
 
-func completeTerminalProcessStart(proc *terminalProcess, writer io.Writer, initialInput string) (*terminalProcess, error) {
+func completeCommandProcessStart(proc *commandProcess, writer io.Writer, initialInput string) (*commandProcess, error) {
 	if proc == nil {
 		return nil, errors.New("terminal process is unavailable after dispatch")
 	}
@@ -352,7 +353,7 @@ func completeTerminalProcessStart(proc *terminalProcess, writer io.Writer, initi
 	return proc, nil
 }
 
-func (p *terminalProcess) recordInitialInputFailure(cause error) {
+func (p *commandProcess) recordInitialInputFailure(cause error) {
 	if p == nil || cause == nil {
 		return
 	}
@@ -366,9 +367,9 @@ func (p *terminalProcess) recordInitialInputFailure(cause error) {
 	p.initialInputFailed = true
 	p.err = toolErr
 	cmd := p.cmd
-	running := p.status == terminalProcessStatusRunning && cmd != nil
+	running := p.status == commandProcessStatusRunning && cmd != nil
 	if !running {
-		p.status = terminalProcessStatusError
+		p.status = commandProcessStatusError
 		if p.endedAt.IsZero() {
 			p.endedAt = time.Now()
 		}
@@ -386,7 +387,7 @@ func (p *terminalProcess) recordInitialInputFailure(cause error) {
 	}
 }
 
-func (m *terminalProcessManager) Get(processID string) (*terminalProcess, bool) {
+func (m *commandProcessManager) Get(processID string) (*commandProcess, bool) {
 	if m == nil {
 		return nil, false
 	}
@@ -400,7 +401,7 @@ func (m *terminalProcessManager) Get(processID string) (*terminalProcess, bool) 
 	return proc, ok
 }
 
-func (m *terminalProcessManager) ProcessesForRun(endpointID string, threadID string, runID string) []*terminalProcess {
+func (m *commandProcessManager) ProcessesForRun(endpointID string, threadID string, runID string) []*commandProcess {
 	if m == nil {
 		return nil
 	}
@@ -411,7 +412,7 @@ func (m *terminalProcessManager) ProcessesForRun(endpointID string, threadID str
 		return nil
 	}
 	m.mu.Lock()
-	processes := make([]*terminalProcess, 0, len(m.processes))
+	processes := make([]*commandProcess, 0, len(m.processes))
 	for _, proc := range m.processes {
 		if proc != nil {
 			processes = append(processes, proc)
@@ -419,7 +420,7 @@ func (m *terminalProcessManager) ProcessesForRun(endpointID string, threadID str
 	}
 	m.mu.Unlock()
 
-	matched := make([]*terminalProcess, 0, len(processes))
+	matched := make([]*commandProcess, 0, len(processes))
 	for _, proc := range processes {
 		proc.mu.Lock()
 		ok := proc.endpointID == endpointID && proc.threadID == threadID && proc.runID == runID
@@ -431,31 +432,31 @@ func (m *terminalProcessManager) ProcessesForRun(endpointID string, threadID str
 	return matched
 }
 
-func (m *terminalProcessManager) ReadAfter(ctx context.Context, req terminalProcessReadRequest) (terminalProcessSnapshot, error) {
+func (m *commandProcessManager) ReadAfter(ctx context.Context, req commandProcessReadRequest) (commandProcessSnapshot, error) {
 	proc, ok := m.Get(req.ProcessID)
 	if !ok {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	return proc.ReadAfter(ctx, req)
 }
 
-func (m *terminalProcessManager) Write(processID string, input string) (terminalProcessSnapshot, error) {
+func (m *commandProcessManager) Write(processID string, input string) (commandProcessSnapshot, error) {
 	proc, ok := m.Get(processID)
 	if !ok {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	return proc.Write(input)
 }
 
-func (m *terminalProcessManager) Terminate(ctx context.Context, processID string) (terminalProcessSnapshot, error) {
+func (m *commandProcessManager) Terminate(ctx context.Context, processID string) (commandProcessSnapshot, error) {
 	proc, ok := m.Get(processID)
 	if !ok {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	return proc.Terminate(ctx)
 }
 
-func (m *terminalProcessManager) Close(ctx context.Context) error {
+func (m *commandProcessManager) Close(ctx context.Context) error {
 	if m == nil {
 		return nil
 	}
@@ -464,7 +465,7 @@ func (m *terminalProcessManager) Close(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	m.closing = true
-	processes := make([]*terminalProcess, 0, len(m.processes))
+	processes := make([]*commandProcess, 0, len(m.processes))
 	for _, proc := range m.processes {
 		if proc != nil {
 			processes = append(processes, proc)
@@ -473,7 +474,7 @@ func (m *terminalProcessManager) Close(ctx context.Context) error {
 	m.mu.Unlock()
 	results := make(chan error, len(processes))
 	for _, proc := range processes {
-		go func(p *terminalProcess) {
+		go func(p *commandProcess) {
 			_, err := p.Terminate(ctx)
 			if p.complete != nil {
 				select {
@@ -495,29 +496,29 @@ func (m *terminalProcessManager) Close(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (p *terminalProcess) MarkPending() terminalProcessSnapshot {
+func (p *commandProcess) MarkPending() commandProcessSnapshot {
 	if p == nil {
-		return terminalProcessSnapshot{}
+		return commandProcessSnapshot{}
 	}
 	p.mu.Lock()
-	snapshot := p.snapshotLocked(terminalProcessTailCapBytes)
+	snapshot := p.snapshotLocked(commandProcessTailCapBytes)
 	p.mu.Unlock()
 	return snapshot
 }
 
-func (p *terminalProcess) Snapshot() terminalProcessSnapshot {
+func (p *commandProcess) Snapshot() commandProcessSnapshot {
 	if p == nil {
-		return terminalProcessSnapshot{}
+		return commandProcessSnapshot{}
 	}
 	p.mu.Lock()
-	snapshot := p.snapshotLocked(terminalProcessTailCapBytes)
+	snapshot := p.snapshotLocked(commandProcessTailCapBytes)
 	p.mu.Unlock()
 	return snapshot
 }
 
-// terminalObservationContext bounds only the observation wait. The caller's
+// commandObservationContext bounds only the observation wait. The caller's
 // context remains authoritative for process cancellation and output reads.
-func terminalObservationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+func commandObservationContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	signal := fltools.YieldSignal(ctx)
 	if signal == nil {
 		return ctx, func() {}
@@ -538,31 +539,31 @@ func terminalObservationContext(ctx context.Context) (context.Context, context.C
 	return waitCtx, cancel
 }
 
-func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessReadRequest) (terminalProcessSnapshot, error) {
+func (p *commandProcess) ReadAfter(ctx context.Context, req commandProcessReadRequest) (commandProcessSnapshot, error) {
 	if p == nil {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	if req.AfterSeq < 0 {
-		return terminalProcessSnapshot{}, errors.New("invalid after_seq")
+		return commandProcessSnapshot{}, errors.New("invalid after_seq")
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.readOutput == nil && req.AfterSeq > p.lastSeq {
-		return terminalProcessSnapshot{}, errors.New("invalid after_seq: exceeds latest sequence")
+		return commandProcessSnapshot{}, errors.New("invalid after_seq: exceeds latest sequence")
 	}
 	waitMS := req.WaitMS
 	if waitMS < 0 {
-		return terminalProcessSnapshot{}, errors.New("invalid terminal read wait")
+		return commandProcessSnapshot{}, errors.New("invalid terminal read wait")
 	}
 	maxBytes := req.MaxBytes
-	if maxBytes < terminalProcessOutputChunkBytes {
-		return terminalProcessSnapshot{}, errors.New("invalid terminal read size")
+	if maxBytes < commandProcessOutputChunkBytes {
+		return commandProcessSnapshot{}, errors.New("invalid terminal read size")
 	}
 	if err := ctx.Err(); err != nil {
-		return terminalProcessSnapshot{}, err
+		return commandProcessSnapshot{}, err
 	}
 	deadline := time.Now().Add(time.Duration(waitMS) * time.Millisecond)
-	waitCtx, finishWait := terminalObservationContext(ctx)
+	waitCtx, finishWait := commandObservationContext(ctx)
 	defer finishWait()
 	if waitMS > 0 && p.outputReadWouldWaitLocked(req.AfterSeq) {
 		wake := func() {
@@ -581,36 +582,36 @@ func (p *terminalProcess) ReadAfter(ctx context.Context, req terminalProcessRead
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return terminalProcessSnapshot{}, err
+		return commandProcessSnapshot{}, err
 	}
 	snapshot, err := p.readPageLocked(ctx, req.AfterSeq, maxBytes)
 	if err != nil {
-		return terminalProcessSnapshot{}, err
+		return commandProcessSnapshot{}, err
 	}
 	snapshot.readWaitExpired = waitMS > 0 && p.outputReadWouldWaitLocked(req.AfterSeq) && !time.Now().Before(deadline)
 	return snapshot, nil
 }
 
-func effectiveTerminalProcessYieldMS(yieldMS int64) int64 {
+func effectiveCommandProcessYieldMS(yieldMS int64) int64 {
 	if yieldMS <= 0 {
-		yieldMS = terminalProcessDefaultYieldMS
+		yieldMS = commandProcessDefaultYieldMS
 	}
-	if yieldMS > terminalProcessMaxYieldMS {
-		yieldMS = terminalProcessMaxYieldMS
+	if yieldMS > commandProcessMaxYieldMS {
+		yieldMS = commandProcessMaxYieldMS
 	}
 	return yieldMS
 }
 
-func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64) (terminalProcessSnapshot, error) {
+func (p *commandProcess) WaitForYieldContext(ctx context.Context, yieldMS int64) (commandProcessSnapshot, error) {
 	if p == nil {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	yieldMS = effectiveTerminalProcessYieldMS(yieldMS)
+	yieldMS = effectiveCommandProcessYieldMS(yieldMS)
 	deadline := time.Now().Add(time.Duration(yieldMS) * time.Millisecond)
-	waitCtx, finishWait := terminalObservationContext(ctx)
+	waitCtx, finishWait := commandObservationContext(ctx)
 	defer finishWait()
 	stopWake := context.AfterFunc(waitCtx, func() {
 		p.mu.Lock()
@@ -619,7 +620,7 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	})
 	defer stopWake()
 	p.mu.Lock()
-	for p.status == terminalProcessStatusRunning {
+	for p.status == commandProcessStatusRunning {
 		remaining := time.Until(deadline)
 		if remaining <= 0 || waitCtx.Err() != nil {
 			break
@@ -643,14 +644,14 @@ func (p *terminalProcess) WaitForYieldContext(ctx context.Context, yieldMS int64
 	// read. Collect the settled page after the process and output drain finish.
 	_, stopErr := p.Terminate(context.Background())
 	p.mu.Lock()
-	snapshot, readErr := p.readPageLocked(context.Background(), 0, terminalProcessModelReadBytes)
+	snapshot, readErr := p.readPageLocked(context.Background(), 0, commandProcessModelReadBytes)
 	p.mu.Unlock()
 	return snapshot, errors.Join(stopErr, readErr)
 }
 
-func (p *terminalProcess) initialExecOutput(ctx context.Context) (terminalProcessSnapshot, error) {
+func (p *commandProcess) initialExecOutput(ctx context.Context) (commandProcessSnapshot, error) {
 	p.mu.Lock()
-	snapshot, readErr := p.readPageLocked(ctx, 0, terminalProcessModelReadBytes)
+	snapshot, readErr := p.readPageLocked(ctx, 0, commandProcessModelReadBytes)
 	confirmedExit := p.reaped && p.settlementErr == nil && ctx.Err() == nil
 	err := p.settlementErr
 	if readErr != nil && confirmedExit {
@@ -661,7 +662,7 @@ func (p *terminalProcess) initialExecOutput(ctx context.Context) (terminalProces
 	}
 	p.mu.Unlock()
 	if p.readOverview != nil && readErr == nil && snapshot.HasMore {
-		snapshot.OutputPreview, snapshot.Read, readErr = p.readOverview(ctx, terminalProcessOverviewBytes)
+		snapshot.OutputPreview, snapshot.Read, readErr = p.readOverview(ctx, commandProcessOverviewBytes)
 		snapshot.PreviewOmitted = snapshot.Read != nil
 		if readErr != nil {
 			snapshot.OutputPreview, snapshot.PreviewOmitted = "", false
@@ -673,13 +674,13 @@ func (p *terminalProcess) initialExecOutput(ctx context.Context) (terminalProces
 	return snapshot, err
 }
 
-func (p *terminalProcess) Write(input string) (terminalProcessSnapshot, error) {
+func (p *commandProcess) Write(input string) (commandProcessSnapshot, error) {
 	if p == nil {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	p.mu.Lock()
-	if p.status != terminalProcessStatusRunning {
-		snapshot := p.snapshotLocked(terminalProcessTailCapBytes)
+	if p.status != commandProcessStatusRunning {
+		snapshot := p.snapshotLocked(commandProcessTailCapBytes)
 		p.mu.Unlock()
 		return snapshot, errors.New("terminal process is not running")
 	}
@@ -694,9 +695,9 @@ func (p *terminalProcess) Write(input string) (terminalProcessSnapshot, error) {
 	return snapshot, err
 }
 
-func (p *terminalProcess) Terminate(ctx context.Context) (terminalProcessSnapshot, error) {
+func (p *commandProcess) Terminate(ctx context.Context) (commandProcessSnapshot, error) {
 	if p == nil {
-		return terminalProcessSnapshot{}, errors.New("terminal process not found")
+		return commandProcessSnapshot{}, errors.New("terminal process not found")
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -712,18 +713,18 @@ func (p *terminalProcess) Terminate(ctx context.Context) (terminalProcessSnapsho
 	return p.Snapshot(), nil
 }
 
-func (p *terminalProcess) requestTermination() error {
+func (p *commandProcess) requestTermination() error {
 	if p == nil {
 		return errors.New("terminal process not found")
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.groupSignalsClosed || p.status != terminalProcessStatusRunning || p.terminationRequested {
+	if p.groupSignalsClosed || p.status != commandProcessStatusRunning || p.terminationRequested {
 		return nil
 	}
 	// Serialize the signal outcome with process exit classification. A stop
 	// request cannot turn a concurrent normal exit or command failure into cancel.
-	err := terminateTerminalExecProcessGroup(p.cmd)
+	err := terminateCommandExecProcessGroup(p.cmd)
 	if errors.Is(err, os.ErrProcessDone) {
 		return nil
 	}
@@ -734,7 +735,7 @@ func (p *terminalProcess) requestTermination() error {
 	return nil
 }
 
-func (p *terminalProcess) waitForReap(ctx context.Context) error {
+func (p *commandProcess) waitForReap(ctx context.Context) error {
 	if p == nil {
 		return errors.New("terminal process not found")
 	}
@@ -758,7 +759,7 @@ func (p *terminalProcess) waitForReap(ctx context.Context) error {
 	}
 }
 
-func (p *terminalProcess) readLoop() {
+func (p *commandProcess) readLoop() {
 	if p == nil || p.tty == nil {
 		return
 	}
@@ -776,7 +777,7 @@ func (p *terminalProcess) readLoop() {
 				if p.captureReason == "" {
 					p.captureReason = "capture_error"
 				}
-				if p.err == nil && p.status == terminalProcessStatusRunning {
+				if p.err == nil && p.status == commandProcessStatusRunning {
 					p.err = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error(), Retryable: false}
 				}
 				p.mu.Unlock()
@@ -786,7 +787,7 @@ func (p *terminalProcess) readLoop() {
 	}
 }
 
-func (p *terminalProcess) waitLoop() {
+func (p *commandProcess) waitLoop() {
 	if p == nil || p.cmd == nil {
 		return
 	}
@@ -801,7 +802,7 @@ func (p *terminalProcess) waitLoop() {
 		p.mu.Lock()
 		// Keep the root unreaped while signaling its group, including on normal
 		// exit. This pins the PID/PGID and serializes the final signal with Stop.
-		signalErr := terminateTerminalExecProcessGroup(p.cmd)
+		signalErr := terminateCommandExecProcessGroup(p.cmd)
 		// Retire numeric group signaling before Wait can release the root PID.
 		p.groupSignalsClosed = true
 		p.mu.Unlock()
@@ -819,20 +820,20 @@ func (p *terminalProcess) waitLoop() {
 	p.launch.Close()
 	drainErr := p.waitForOutputDrain()
 	_ = p.tty.Close()
-	status := terminalProcessStatusSuccess
+	status := commandProcessStatusSuccess
 	exitCode := 0
 	var toolErr *aitools.ToolError
 	if err != nil {
 		if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
 			exitCode = ee.ExitCode()
-			status = terminalProcessStatusError
+			status = commandProcessStatusError
 			toolErr = &aitools.ToolError{
 				Code:      aitools.ErrorCodeCommandFailed,
 				Message:   fmt.Sprintf("Terminal process exited with code %d", exitCode),
 				Retryable: false,
 			}
 		} else {
-			status = terminalProcessStatusError
+			status = commandProcessStatusError
 			toolErr = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error(), Retryable: false}
 		}
 	}
@@ -842,20 +843,20 @@ func (p *terminalProcess) waitLoop() {
 	}
 	p.mu.Lock()
 	if p.initialInputFailed {
-		p.status = terminalProcessStatusError
+		p.status = commandProcessStatusError
 		p.exitCode = exitCode
 		p.endedAt = time.Now()
-	} else if p.terminationRequested && terminalExecWasTerminated(err) {
-		p.status = terminalProcessStatusCanceled
+	} else if p.terminationRequested && commandExecWasTerminated(err) {
+		p.status = commandProcessStatusCanceled
 		p.err = &aitools.ToolError{Code: aitools.ErrorCodeCanceled, Message: "Terminal process was canceled", Retryable: false}
 		p.exitCode = exitCode
 		p.endedAt = time.Now()
-	} else if p.status == terminalProcessStatusRunning {
+	} else if p.status == commandProcessStatusRunning {
 		if p.err != nil && p.err.Code == aitools.ErrorCodeTerminalRuntimeFailure {
-			status, toolErr = terminalProcessStatusError, p.err
+			status, toolErr = commandProcessStatusError, p.err
 		}
 		if drainErr != nil {
-			status = terminalProcessStatusError
+			status = commandProcessStatusError
 			toolErr = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal output could not be drained", Retryable: false}
 		}
 		p.status = status
@@ -867,7 +868,7 @@ func (p *terminalProcess) waitLoop() {
 		}
 	}
 	if cleanupErr != nil {
-		p.status = terminalProcessStatusError
+		p.status = commandProcessStatusError
 		p.err = &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process cleanup could not be confirmed: " + cleanupErr.Error(), Retryable: false}
 	}
 	p.settlementErr = errors.Join(cleanupErr, drainErr)
@@ -883,15 +884,15 @@ func (p *terminalProcess) waitLoop() {
 	}
 }
 
-func (p *terminalProcess) waitForGroupExit(signalErr error) error {
+func (p *commandProcess) waitForGroupExit(signalErr error) error {
 	if errors.Is(signalErr, os.ErrProcessDone) {
 		signalErr = nil
 	} else if signalErr != nil {
 		signalErr = fmt.Errorf("clean up terminal process group: %w", signalErr)
 	}
-	deadline := time.Now().Add(terminalProcessGroupCleanupWait)
+	deadline := time.Now().Add(commandProcessGroupCleanupWait)
 	for {
-		running, err := terminalExecGroupRunning(p.cmd.Process.Pid)
+		running, err := commandExecGroupRunning(p.cmd.Process.Pid)
 		if err != nil {
 			return errors.Join(signalErr, fmt.Errorf("inspect terminal process group: %w", err))
 		}
@@ -908,7 +909,7 @@ func (p *terminalProcess) waitForGroupExit(signalErr error) error {
 	}
 }
 
-func (p *terminalProcess) releaseWorkload() {
+func (p *commandProcess) releaseWorkload() {
 	if p == nil {
 		return
 	}
@@ -919,11 +920,11 @@ func (p *terminalProcess) releaseWorkload() {
 	})
 }
 
-func (p *terminalProcess) waitForOutputDrain() error {
+func (p *commandProcess) waitForOutputDrain() error {
 	if p == nil || p.readDone == nil {
 		return nil
 	}
-	timer := time.NewTimer(terminalProcessOutputDrainWait)
+	timer := time.NewTimer(commandProcessOutputDrainWait)
 	defer timer.Stop()
 	select {
 	case <-p.readDone:
@@ -933,7 +934,7 @@ func (p *terminalProcess) waitForOutputDrain() error {
 	}
 }
 
-func (p *terminalProcess) maxRuntimeLoop(maxRuntime time.Duration) {
+func (p *commandProcess) maxRuntimeLoop(maxRuntime time.Duration) {
 	if p == nil {
 		return
 	}
@@ -946,7 +947,7 @@ func (p *terminalProcess) maxRuntimeLoop(maxRuntime time.Duration) {
 	case <-timer.C:
 	}
 	p.mu.Lock()
-	running := p.status == terminalProcessStatusRunning
+	running := p.status == commandProcessStatusRunning
 	p.mu.Unlock()
 	if running {
 		if _, err := p.Terminate(context.Background()); err != nil {
@@ -957,7 +958,7 @@ func (p *terminalProcess) maxRuntimeLoop(maxRuntime time.Duration) {
 	}
 }
 
-func (p *terminalProcess) appendOutput(chunk []byte) {
+func (p *commandProcess) appendOutput(chunk []byte) {
 	if p == nil || len(chunk) == 0 {
 		return
 	}
@@ -979,7 +980,7 @@ func (p *terminalProcess) appendOutput(chunk []byte) {
 
 // EOF releases an incomplete final rune as invalid source bytes, never silently
 // discarding it. Valid runes split across PTY reads remain intact.
-func (p *terminalProcess) flushOutput() {
+func (p *commandProcess) flushOutput() {
 	p.outputMu.Lock()
 	defer p.outputMu.Unlock()
 	p.mu.Lock()
@@ -988,13 +989,13 @@ func (p *terminalProcess) flushOutput() {
 	p.outputPending = nil
 }
 
-func (p *terminalProcess) appendOutputLocked(chunk []byte) {
+func (p *commandProcess) appendOutputLocked(chunk []byte) {
 	if !utf8.Valid(chunk) {
 		p.outputInvalid = true
 		chunk = []byte(strings.ToValidUTF8(string(chunk), "�"))
 	}
 	for len(chunk) > 0 {
-		size := min(len(chunk), terminalProcessOutputChunkBytes)
+		size := min(len(chunk), commandProcessOutputChunkBytes)
 		if size < len(chunk) {
 			end := 0
 			for end < size {
@@ -1032,12 +1033,12 @@ func (p *terminalProcess) appendOutputLocked(chunk []byte) {
 		}
 		p.lastSeq++
 		if len(retained) > 0 {
-			p.outputChunks = append(p.outputChunks, terminalProcessOutputChunk{seq: sequence, data: retained})
+			p.outputChunks = append(p.outputChunks, commandProcessOutputChunk{seq: sequence, data: retained})
 			p.retainedBytes += len(retained)
 		}
 		chunk = chunk[size:]
 	}
-	for p.retainedBytes > terminalProcessTailCapBytes && len(p.outputChunks) > 0 {
+	for p.retainedBytes > commandProcessTailCapBytes && len(p.outputChunks) > 0 {
 		p.retainedBytes -= len(p.outputChunks[0].data)
 		p.outputChunks[0].data = nil
 		p.outputChunks = p.outputChunks[1:]
@@ -1046,7 +1047,7 @@ func (p *terminalProcess) appendOutputLocked(chunk []byte) {
 	p.cond.Broadcast()
 }
 
-func (p *terminalProcess) managerProcessEnded() {
+func (p *commandProcess) managerProcessEnded() {
 	if p == nil || p.manager == nil {
 		return
 	}
@@ -1057,12 +1058,12 @@ func (p *terminalProcess) managerProcessEnded() {
 	p.manager.mu.Unlock()
 }
 
-func (p *terminalProcess) snapshotLocked(maxBytes int64) terminalProcessSnapshot {
+func (p *commandProcess) snapshotLocked(maxBytes int64) commandProcessSnapshot {
 	if p == nil {
-		return terminalProcessSnapshot{}
+		return commandProcessSnapshot{}
 	}
-	if maxBytes <= 0 || maxBytes > terminalProcessTailCapBytes {
-		maxBytes = terminalProcessTailCapBytes
+	if maxBytes <= 0 || maxBytes > commandProcessTailCapBytes {
+		maxBytes = commandProcessTailCapBytes
 	}
 	start := len(p.outputChunks)
 	selectedBytes := 0
@@ -1075,7 +1076,7 @@ func (p *terminalProcess) snapshotLocked(maxBytes int64) terminalProcessSnapshot
 		start--
 	}
 	selected := p.outputChunks[start:]
-	output := joinTerminalOutputChunks(selected)
+	output := joinCommandOutputChunks(selected)
 	truncated := p.truncated
 	if start > 0 {
 		truncated = true
@@ -1091,13 +1092,13 @@ func (p *terminalProcess) snapshotLocked(maxBytes int64) terminalProcessSnapshot
 	return p.snapshotWithOutputLocked(output, firstSeq, latest, latest, false, truncated)
 }
 
-func (p *terminalProcess) readAfterLocked(afterSeq int64, maxBytes int64) terminalProcessSnapshot {
+func (p *commandProcess) readAfterLocked(afterSeq int64, maxBytes int64) commandProcessSnapshot {
 	retainedFirstSeq := p.lastSeq + 1
 	if len(p.outputChunks) > 0 {
 		retainedFirstSeq = p.outputChunks[0].seq
 	}
 	truncated := afterSeq+1 < retainedFirstSeq
-	selected := make([]terminalProcessOutputChunk, 0)
+	selected := make([]commandProcessOutputChunk, 0)
 	selectedBytes := 0
 	for _, chunk := range p.outputChunks {
 		if chunk.seq <= afterSeq {
@@ -1116,7 +1117,7 @@ func (p *terminalProcess) readAfterLocked(afterSeq int64, maxBytes int64) termin
 		lastSeq = selected[len(selected)-1].seq
 	}
 	return p.snapshotWithOutputLocked(
-		joinTerminalOutputChunks(selected),
+		joinCommandOutputChunks(selected),
 		firstSeq,
 		lastSeq,
 		p.lastSeq,
@@ -1125,7 +1126,7 @@ func (p *terminalProcess) readAfterLocked(afterSeq int64, maxBytes int64) termin
 	)
 }
 
-func joinTerminalOutputChunks(chunks []terminalProcessOutputChunk) string {
+func joinCommandOutputChunks(chunks []commandProcessOutputChunk) string {
 	if len(chunks) == 0 {
 		return ""
 	}
@@ -1136,7 +1137,7 @@ func joinTerminalOutputChunks(chunks []terminalProcessOutputChunk) string {
 	return output.String()
 }
 
-func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64, lastSeq int64, latestSeq int64, hasMore bool, truncated bool) terminalProcessSnapshot {
+func (p *commandProcess) snapshotWithOutputLocked(output string, firstSeq int64, lastSeq int64, latestSeq int64, hasMore bool, truncated bool) commandProcessSnapshot {
 	output, outputUTF8Repaired := normalizeUTF8Text(output)
 	duration := int64(0)
 	if !p.startedAt.IsZero() {
@@ -1167,7 +1168,7 @@ func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64
 		}
 		retention = &copy
 	}
-	return terminalProcessSnapshot{
+	return commandProcessSnapshot{
 		NetworkError: p.launch.NetworkError(),
 		OutputRef:    p.outputRef, Retention: retention,
 		ProcessID:           p.id,
@@ -1200,10 +1201,10 @@ func (p *terminalProcess) snapshotWithOutputLocked(output string, firstSeq int64
 	}
 }
 
-func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]any {
+func commandProcessResultPayload(snapshot commandProcessSnapshot) map[string]any {
 	out := map[string]any{
 		"operation":          "exec",
-		"completed":          snapshot.Status != terminalProcessStatusRunning,
+		"completed":          snapshot.Status != commandProcessStatusRunning,
 		"timed_out":          snapshot.Error != nil && snapshot.Error.Code == aitools.ErrorCodeTimeout,
 		"status":             strings.TrimSpace(snapshot.Status),
 		"process_id":         strings.TrimSpace(snapshot.ProcessID),
@@ -1247,7 +1248,7 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	if snapshot.Status == "unknown" {
 		out["completed"] = false
 	}
-	if snapshot.Status == terminalProcessStatusSuccess || snapshot.Status == terminalProcessStatusError || snapshot.Status == terminalProcessStatusCanceled {
+	if snapshot.Status == commandProcessStatusSuccess || snapshot.Status == commandProcessStatusError || snapshot.Status == commandProcessStatusCanceled {
 		out["exit_code"] = snapshot.ExitCode
 	}
 	if snapshot.OutputRef != "" {
@@ -1260,7 +1261,7 @@ func terminalProcessResultPayload(snapshot terminalProcessSnapshot) map[string]a
 	return out
 }
 
-func newTerminalProcessID() (string, error) {
+func newCommandProcessID() (string, error) {
 	var b [12]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err
@@ -1270,7 +1271,7 @@ func newTerminalProcessID() (string, error) {
 
 // Live and historical reads use the same canonical append sequences. The cache
 // remains an observation aid, never the retention owner or a gap repair source.
-func (p *terminalProcess) readPageLocked(ctx context.Context, after, maxBytes int64) (terminalProcessSnapshot, error) {
+func (p *commandProcess) readPageLocked(ctx context.Context, after, maxBytes int64) (commandProcessSnapshot, error) {
 	if p.readOutput == nil {
 		return p.readAfterLocked(after, maxBytes), nil
 	}
@@ -1278,21 +1279,21 @@ func (p *terminalProcess) readPageLocked(ctx context.Context, after, maxBytes in
 	page, err := p.readOutput(ctx, after, maxBytes)
 	p.mu.Lock()
 	if err != nil {
-		return terminalProcessSnapshot{}, err
+		return commandProcessSnapshot{}, err
 	}
 	snapshot := p.snapshotWithOutputLocked("", 0, after, page.LatestSeq, page.HasMore, false)
-	return applyTerminalOutputPage(snapshot, page), nil
+	return applyCommandOutputPage(snapshot, page), nil
 }
 
-func (p *terminalProcess) outputReadWouldWaitLocked(after int64) bool {
+func (p *commandProcess) outputReadWouldWaitLocked(after int64) bool {
 	latest := p.lastSeq
 	if p.readOutput != nil {
 		latest = p.capturedSeq
 	}
-	return latest <= after && p.status == terminalProcessStatusRunning && p.captureReason == "" && p.outputRetention.Reason == ""
+	return latest <= after && p.status == commandProcessStatusRunning && p.captureReason == "" && p.outputRetention.Reason == ""
 }
 
-func applyTerminalOutputPage(snapshot terminalProcessSnapshot, page flruntime.HostWorkOutputChunkPage) terminalProcessSnapshot {
+func applyCommandOutputPage(snapshot commandProcessSnapshot, page flruntime.HostWorkOutputChunkPage) commandProcessSnapshot {
 	var text strings.Builder
 	snapshot.FirstSeq = 0
 	for _, chunk := range page.Chunks {
@@ -1312,7 +1313,7 @@ func applyTerminalOutputPage(snapshot terminalProcessSnapshot, page flruntime.Ho
 	return snapshot
 }
 
-func (p *terminalProcess) accessMode() string {
+func (p *commandProcess) accessMode() string {
 	if p.sandboxed {
 		if p.oneShot {
 			return "workspace_once"

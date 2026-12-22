@@ -9,7 +9,7 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
-  toolActivity: Pick<FlowerToolActivityCopy, 'skill' | 'canvasEdit' | 'parentFileCopy' | 'docsCreate' | 'sheetsCreate' | 'docsPropose'>;
+  toolActivity: Pick<FlowerToolActivityCopy, 'skill' | 'canvasEdit' | 'parentFileCopy' | 'docsCreate' | 'sheetsCreate' | 'docsPropose' | 'sharedTerminalCreate' | 'sharedTerminalSend' | 'commandInput' | 'commandStop'>;
   extensions: ExtensionI18n;
   workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction' | 'reviewUnavailable' | 'reviewImpact' | 'reviewUncertain' | 'reviewConfirmation' | 'reviewScope'>;
   outsideWorkspaceRisk: string;
@@ -37,7 +37,7 @@ export type FlowerApprovalPresentation = Readonly<{
 }>;
 
 const fileMutationTools = new Set(['file_write', 'file_apply_patch']);
-const commandTools = new Set(['terminal_exec', 'floeterm_send_input', 'floeterm_create_session']);
+const commandTools = new Set(['command_run', 'command_write_stdin', 'command_terminate', 'shared_terminal_send_input', 'shared_terminal_create']);
 const networkTools = new Set(['web_fetch', 'web_search_pages']);
 
 function targetsOfKind(targets: readonly FlowerSafeTarget[], ...kinds: readonly string[]): readonly FlowerSafeTarget[] {
@@ -73,7 +73,7 @@ export function presentFlowerApproval(
     displayTargets = fileTargets.map((target) => target.label);
   } else if (operationKind === 'terminal') {
     operationLabel = copy.runCommand;
-    displayTargets = targetsOfKind(targets, 'terminal_session').map(target => target.label);
+    displayTargets = targetsOfKind(targets, 'terminal_session', 'terminal_process').map(target => target.label);
   } else if (operationKind === 'network') {
     operationLabel = copy.accessNetwork;
     displayTargets = networkTargets.map((target) => target.label);
@@ -95,7 +95,15 @@ export function presentFlowerApproval(
   const description = action.summary.description?.trim() || '';
   const reasons = targetsOfKind(targets, 'access_reason').map(target => target.label);
   const label = safeSummaryLabel(action);
-  if (toolName === 'parent_file_copy') {
+  if (toolName === 'shared_terminal_create') {
+    operationLabel = copy.toolActivity.sharedTerminalCreate;
+  } else if (toolName === 'shared_terminal_send_input') {
+    operationLabel = copy.toolActivity.sharedTerminalSend;
+  } else if (toolName === 'command_write_stdin') {
+    operationLabel = copy.toolActivity.commandInput;
+  } else if (toolName === 'command_terminate') {
+    operationLabel = copy.toolActivity.commandStop;
+  } else if (toolName === 'parent_file_copy') {
     operationLabel = copy.toolActivity.parentFileCopy;
   } else if (toolName === 'sheets_create' || toolName === 'docs_create' || toolName === 'docs_propose') {
     const operation = toolName === 'sheets_create' ? copy.toolActivity.sheetsCreate : toolName === 'docs_create' ? copy.toolActivity.docsCreate : copy.toolActivity.docsPropose;

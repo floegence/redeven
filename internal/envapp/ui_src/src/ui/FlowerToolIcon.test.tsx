@@ -33,11 +33,11 @@ describe('semantic tool icons', () => {
  });
  it('uses the same terminal glyph for starting a command and reading its output', () => {
   const host = document.createElement('div');
-  disposers.push(render(() => <><FlowerToolIcon toolName="terminal_exec" running={false} /><FlowerToolIcon toolName="terminal_read" running={false} /></>, host));
+  disposers.push(render(() => <><FlowerToolIcon toolName="command_run" running={false} /><FlowerToolIcon toolName="command_read_output" running={false} /></>, host));
   const [exec, read] = host.querySelectorAll('svg');
   expect(exec.outerHTML).toBe(read.outerHTML);
  });
- it.each(['terminal_exec', 'terminal_read'])('restores the four-square loader only while %s is running', name => {
+ it.each(['command_run', 'command_read_output'])('restores the four-square loader only while %s is running', name => {
   const animate = vi.spyOn(SVGElement.prototype, 'animate');
   const [running, setRunning] = createSignal(false);
   const host = document.createElement('div');

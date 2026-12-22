@@ -88,19 +88,19 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 	result, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolCallID})
 	// Resolve historical names only for display. Preserve the recorded call identity.
 	displayName := toolnames.Historical(result.ToolName)
-	if err != nil || !found || settings == nil && !sharedTerminalTool(displayName) {
+	if err != nil || !found || settings == nil && !toolnames.IsSharedTerminal(displayName) {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
-	if sharedTerminalTool(displayName) && req.Offset == 0 && !req.DescribeOutput && !req.RetainedOutput {
+	if toolnames.IsSharedTerminal(displayName) && req.Offset == 0 && !req.DescribeOutput && !req.RetainedOutput {
 		var envelope struct{ Data map[string]any }
 		if json.Unmarshal([]byte(result.Content), &envelope) != nil {
 			return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 		}
 		preview := FlowerToolPreview{TerminalRef: anyToString(envelope.Data["terminal_ref"]), ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}}
-		if displayName == floetermObserveScreen {
+		if displayName == toolnames.SharedTerminalObserveScreen {
 			preview.Rows = append(preview.Rows, fltools.StructuredActivityRow{Content: result.Content, Format: "text"})
 		}
-		if displayName == floetermSendInput {
+		if displayName == toolnames.SharedTerminalSendInput {
 			var args map[string]any
 			if json.Unmarshal([]byte(result.Arguments), &args) == nil {
 				preview.Inputs = append(preview.Inputs, fltools.StructuredActivityRow{Content: sharedInputDisplay(args), Format: "text"})
@@ -111,7 +111,7 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 	if req.RetainedOutput || req.DescribeOutput {
 		preview := FlowerToolPreview{ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}, OutputUnavailable: result.OutputUnavailable}
 		preview.CanReadOutput = result.OutputRef != "" && result.PreviewOmitted
-		if commandProcessTool(displayName) {
+		if toolnames.IsCommand(displayName) {
 			var envelope struct {
 				Data struct {
 					OutputRef string                         `json:"output_ref"`
@@ -127,7 +127,7 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 				ref.ThreadID = identity.ThreadID(req.ThreadID)
 				result.OutputRef = ref.String()
 				preview.CanReadOutput = false
-				if req.DescribeOutput && result.ToolName == "terminal_exec" && (envelope.Data.Retention == nil || !envelope.Data.Retention.Sealed) {
+				if req.DescribeOutput && displayName == toolnames.CommandRun && (envelope.Data.Retention == nil || !envelope.Data.Retention.Sealed) {
 					envelope.Data.Retention, err = s.terminalPreviewRetention(ctx, req, ref, envelope.Data.Retention)
 					if err != nil {
 						return preview, err
@@ -206,7 +206,7 @@ func (s *Service) savedReadCommand(ctx context.Context, reader flruntime.ThreadT
 		return ""
 	}
 	for _, job := range jobs {
-		if job.WorkID != ref.ID || !job.StreamingOutput || job.ToolName != "terminal_exec" {
+		if job.WorkID != ref.ID || !job.StreamingOutput || toolnames.Historical(job.ToolName) != toolnames.CommandRun {
 			continue
 		}
 		origin, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{
@@ -244,7 +244,7 @@ func (s *Service) terminalPreviewRetention(ctx context.Context, req FlowerToolPr
 		if len(job.Result) == 0 {
 			break
 		}
-		var settled terminalProcessSnapshot
+		var settled commandProcessSnapshot
 		if json.Unmarshal(job.Result, &settled) != nil || settled.ProcessID != ref.ID || settled.RunID != req.RunID || settled.TurnID != req.TurnID || settled.ToolID != req.ToolCallID {
 			return nil, ErrFlowerToolPreviewNotFound
 		}

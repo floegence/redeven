@@ -1,0 +1,9 @@
+{
+  "terminal_exec": "command_run",
+  "terminal_read": "command_read_output",
+  "terminal_write": "command_write_stdin",
+  "terminal_terminate": "command_terminate",
+  "floeterm_create_session": "shared_terminal_create",
+  "floeterm_observe_screen": "shared_terminal_observe_screen",
+  "floeterm_send_input": "shared_terminal_send_input"
+}

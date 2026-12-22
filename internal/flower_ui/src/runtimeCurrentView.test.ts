@@ -194,7 +194,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     const current: FlowerRuntimeCurrentView = {
       thread_id: 'thread-a', view_version: 2, activity: 'active', turn_id: 'turn-a', run_id: 'run-a',
       interactions: [{ id: 'approval-a', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval',
-        approval: { tool_name: 'terminal_exec', tool_call_id: 'tool-a', label: 'Inspect output', command } }],
+        approval: { tool_name: 'command_run', tool_call_id: 'tool-a', label: 'Inspect output', command } }],
     };
     expect(applyFlowerRuntimeCurrentView(summary(), current).approval_actions?.[0].summary.command).toBe(command);
   });
@@ -380,7 +380,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
           activity: {
             item_id: `tool-${index}`,
             tool_id: `call-${index}`,
-            tool_name: 'terminal_exec',
+            tool_name: 'command_run',
             kind: 'tool',
             status: 'success',
             severity: 'normal',
@@ -531,7 +531,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     const tool = (id: string, ordinal: number, status: 'waiting' | 'running' | 'success') => ({
     id: `tool:turn-a:${id}`, turn_id: 'turn-a', run_id: 'run-a', ordinal, kind: 'tool' as const,
       activity: {
-        item_id: id, tool_id: id, tool_name: 'terminal_exec', kind: 'tool', status,
+        item_id: id, tool_id: id, tool_name: 'command_run', kind: 'tool', status,
         severity: status === 'waiting' ? 'blocking' : 'normal', needs_attention: status === 'waiting',
         requires_approval: status === 'waiting',
       },
@@ -668,7 +668,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
       items: [{
     id: 'tool-a', turn_id: 'turn-a', run_id: 'run-a', ordinal: 1, kind: 'tool',
         activity: {
-          item_id: 'tool-a', tool_id: 'call-a', tool_name: 'terminal_exec', kind: 'tool',
+          item_id: 'tool-a', tool_id: 'call-a', tool_name: 'command_run', kind: 'tool',
           status: 'success', severity: 'normal', needs_attention: false, requires_approval: false,
           presentation: {
             label: 'printf hello', description: 'Command completed', renderer: 'terminal',
@@ -685,7 +685,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
 
     expect(result.messages[0]?.blocks?.[0]).toMatchObject({
       items: [{
-        item_id: 'tool-a', tool_id: 'call-a', tool_name: 'terminal_exec',
+        item_id: 'tool-a', tool_id: 'call-a', tool_name: 'command_run',
         label: 'printf hello', description: 'Command completed', renderer: 'terminal',
         chips: [{ kind: 'status', label: 'done', tone: 'positive' }],
         target_refs: [{ kind: 'process', label: 'shell', uri: 'process://shell', line: 0 }],
@@ -703,7 +703,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     const interaction = {
     id: 'approval-a', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval' as const, tool_call_id: 'call-a', resolved: true,
       ...(approved !== undefined ? { approved } : {}),
-      approval: { label: 'Run curl', tool_name: 'terminal_exec', tool_call_id: 'call-a' },
+      approval: { label: 'Run curl', tool_name: 'command_run', tool_call_id: 'call-a' },
       resolution: {
         accepted: outcome !== 'cancelled',
         ...(approved !== undefined ? { approved } : {}),
@@ -717,7 +717,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     { id: 'interaction-a', turn_id: 'turn-a', run_id: 'run-a', ordinal: 1, kind: 'interaction', interaction },
         {
       id: 'tool-a', turn_id: 'turn-a', run_id: 'run-a', ordinal: 2, kind: 'tool', activity: {
-            item_id: 'tool-a', tool_id: 'call-a', tool_name: 'terminal_exec', kind: 'tool',
+            item_id: 'tool-a', tool_id: 'call-a', tool_name: 'command_run', kind: 'tool',
             status: 'success', severity: 'normal', needs_attention: false, requires_approval: false,
             presentation: {
               label: 'curl -s https://example.test', renderer: 'terminal',
@@ -745,7 +745,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     const interaction = {
     id: 'approval-other', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval' as const, tool_call_id: 'call-other', resolved: true,
       approved: false,
-      approval: { label: 'Other command', tool_name: 'terminal_exec', tool_call_id: 'call-other' },
+      approval: { label: 'Other command', tool_name: 'command_run', tool_call_id: 'call-other' },
       resolution: { accepted: true, approved: false },
     };
     const current: FlowerRuntimeCurrentView = {
@@ -755,7 +755,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     { id: 'interaction-other', turn_id: 'turn-a', run_id: 'run-a', ordinal: 1, kind: 'interaction', interaction },
         {
       id: 'tool-a', turn_id: 'turn-a', run_id: 'run-a', ordinal: 2, kind: 'tool', activity: {
-            item_id: 'tool-a', tool_id: 'call-a', tool_name: 'terminal_exec', kind: 'tool',
+            item_id: 'tool-a', tool_id: 'call-a', tool_name: 'command_run', kind: 'tool',
             status: 'success', severity: 'normal', needs_attention: false, requires_approval: false,
             presentation: {
               label: 'curl -s https://example.test', renderer: 'terminal',
@@ -897,12 +897,12 @@ describe('applyFlowerRuntimeCurrentView', () => {
       ...summary(), status: 'waiting_approval', approval_pending: true, approval_pending_count: 2,
       approval_actions: [
         {
-          action_id: 'approval-a', origin: 'main_tool', run_id: 'turn-a', tool_id: 'tool-a', tool_name: 'terminal_exec',
+          action_id: 'approval-a', origin: 'main_tool', run_id: 'turn-a', tool_id: 'tool-a', tool_name: 'command_run',
           state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true,
           queue_order: 1, summary: { label: 'first' },
         },
         {
-          action_id: 'approval-b', origin: 'main_tool', run_id: 'turn-a', tool_id: 'tool-b', tool_name: 'terminal_exec',
+          action_id: 'approval-b', origin: 'main_tool', run_id: 'turn-a', tool_id: 'tool-b', tool_name: 'command_run',
           state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true,
           queue_order: 2, summary: { label: 'second' },
         },
@@ -915,7 +915,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     { id: 'approval-a', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval', tool_call_id: 'tool-a', resolved: true, approved: false },
         {
       id: 'approval-b', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval', tool_call_id: 'tool-b',
-          approval: { label: 'second', tool_name: 'terminal_exec', tool_call_id: 'tool-b' },
+          approval: { label: 'second', tool_name: 'command_run', tool_call_id: 'tool-b' },
         },
     { id: 'input-a', turn_id: 'turn-a', run_id: 'run-a', kind: 'input', resolved: true },
       ],
@@ -933,7 +933,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
       thread_id: 'thread-a', view_version: 11, activity: 'active', run_id: 'run-a', turn_id: 'turn-a',
       interactions: [{
     id: 'approval-a', turn_id: 'turn-a', run_id: 'run-a', kind: 'approval', tool_call_id: 'tool-a',
-        approval: { label: 'Run command', tool_name: 'terminal_exec', tool_call_id: 'tool-a' },
+        approval: { label: 'Run command', tool_name: 'command_run', tool_call_id: 'tool-a' },
       }],
     });
 
@@ -1150,7 +1150,7 @@ describe('Goal activity presentation', () => {
   it('keeps seven parallel calls and their failure when a goal receipt precedes its tool result', () => {
     const receipt = { ...fact, canonical_ordinal: 1, goal: { ...change, source_tool_call_id: 'call-a' } };
     const terminals = Array.from({ length: 7 }, (_, i) => ({ ...call, id: `term-${i}`, ordinal: i + 2, canonical_ordinal: i + 2,
-      activity: { ...call.activity, item_id: `term-${i}`, tool_id: `term-${i}`, tool_name: 'terminal_exec', status: i === 3 ? 'error' : 'success' } }));
+      activity: { ...call.activity, item_id: `term-${i}`, tool_id: `term-${i}`, tool_name: 'command_run', status: i === 3 ? 'error' : 'success' } }));
     const result = { ...call, ordinal: 9, canonical_ordinal: 9, activity: { ...call.activity, presentation: { renderer: 'structured', payload: { goal: { operation: 'set', applied: true } } } } };
     const { entries, snapshot } = project([receipt, ...terminals, result]);
     expect(snapshot.messages).toHaveLength(9);
@@ -1204,7 +1204,7 @@ describe('Goal activity presentation', () => {
     const message = snapshot.messages.find(value => value.id === call.id)!;
     const block = message.blocks![0];
     if (block.type !== 'activity-timeline') throw new Error('Expected tool result');
-    const failed = { ...block.items[0], tool_id: 'terminal', item_id: 'terminal', tool_name: 'terminal_exec', status: 'error' as const };
+    const failed = { ...block.items[0], tool_id: 'terminal', item_id: 'terminal', tool_name: 'command_run', status: 'error' as const };
     const mixed = { ...block, items: [block.items[0], failed] };
     const messages = snapshot.messages.map(value => value === message ? { ...value, blocks: [mixed] } : value);
     const rows = buildFlowerTimelineEntries({ ...snapshot, messages });

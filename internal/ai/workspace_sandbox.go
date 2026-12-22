@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/floegence/redeven/internal/session"
@@ -20,7 +21,7 @@ import (
 
 func workspaceTool(name string) bool {
 	switch name {
-	case "terminal_exec", "terminal_write", "terminal_read", "terminal_terminate", "file_read", "file_read_many", "file_search", "file_write", "file_apply_patch", "file_present", "path_find", "image_read", "attachment_read", "attachment_materialize", "parent_file_copy":
+	case toolnames.CommandRun, toolnames.CommandWriteStdin, toolnames.CommandReadOutput, toolnames.CommandTerminate, "file_read", "file_read_many", "file_search", "file_write", "file_apply_patch", "file_present", "path_find", "image_read", "attachment_read", "attachment_materialize", "parent_file_copy":
 		return true
 	}
 	return false
@@ -47,7 +48,7 @@ func (r *run) workspaceTools(tools []ToolDef, mode FlowerPermissionType) []ToolD
 		if d.Name == "file_search" && d.Source == "builtin" {
 			d.Visibility = ToolVisibilitySharedReadonly
 		}
-		if d.Name == "terminal_exec" && mode == FlowerPermissionAutoApproval && r.canRequestAccess() {
+		if d.Name == toolnames.CommandRun && mode == FlowerPermissionAutoApproval && r.canRequestAccess() {
 			var schema map[string]any
 			if err := json.Unmarshal(d.InputSchema, &schema); err != nil {
 				continue
@@ -494,7 +495,7 @@ type workspaceCommandKey struct{}
 
 // Existing commands keep their launch policy. Later input cannot reuse a
 // one-command approval, another principal's access or a revoked grant.
-func (p *terminalProcess) permitsInput(mode FlowerPermissionType, owner workspaceOwner, current *workspaceGrants) bool {
+func (p *commandProcess) permitsInput(mode FlowerPermissionType, owner workspaceOwner, current *workspaceGrants) bool {
 	if p.oneShot {
 		return false
 	}

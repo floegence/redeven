@@ -73,6 +73,14 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   extension_query: { icon: 'search', cycle: 2400, tracks: [] },
   extension_change: writingPencilMotion,
   environment_projects: { icon: 'layout-grid', cycle: 2400, tracks: [] },
+  project_route: { icon: 'workflow', cycle: 2400, tracks: [] },
+  worker_start: { icon: 'square-play', cycle: 2400, tracks: [] },
+  worker_continue: { icon: 'rotate-cw', cycle: 2400, tracks: [] },
+  role_delegate: { icon: 'git-fork', cycle: 2400, tracks: [] },
+  worker_control: { icon: 'list-todo', cycle: 2400, tracks: [] },
+  worker_result: { icon: 'message-square-text', cycle: 2400, tracks: [] },
+  work_lookup: { icon: 'search', cycle: 2400, tracks: [] },
+  capability_lookup: { icon: 'book-search', cycle: 2400, tracks: [] },
   project_inspect: { icon: 'folder-search-2', cycle: 2400, tracks: [] },
   project_resources: { icon: 'files', cycle: 2400, tracks: [] },
   project_manage: { icon: 'cog', cycle: 2400, tracks: [] },
@@ -706,12 +714,12 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
       }
     ]
   },
-  floeterm_create_session: terminalCommandIcon,
-  floeterm_observe_screen: { icon: 'scan-eye', cycle: 1350, tracks: [] },
-  floeterm_send_input: { icon: 'keyboard', cycle: 1350, tracks: [] },
-  "terminal_exec": terminalCommandIcon,
-  "terminal_read": terminalCommandIcon,
-  "terminal_write": {
+  shared_terminal_create: { icon: 'monitor-play', cycle: 1350, tracks: [] },
+  shared_terminal_observe_screen: { icon: 'scan-eye', cycle: 1350, tracks: [] },
+  shared_terminal_send_input: { icon: 'keyboard', cycle: 1350, tracks: [] },
+  "command_run": terminalCommandIcon,
+  "command_read_output": terminalCommandIcon,
+  "command_write_stdin": {
     "icon": "text-cursor-input",
     "cycle": 2500,
     "tracks": [
@@ -784,7 +792,7 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
       }
     ]
   },
-  "terminal_terminate": {
+  "command_terminate": {
     "icon": "circle-stop",
     "cycle": 2800,
     "tracks": [

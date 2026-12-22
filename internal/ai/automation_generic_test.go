@@ -220,7 +220,7 @@ func TestAutomationDesignerReopenRetainsBoundThreadSettings(t *testing.T) {
 	if facts.WorkingDir != first.WorkingDir || facts.AgentHomeDir != "" || len(facts.FilesystemRoots) != 1 || facts.FilesystemRoots[0].Path != first.WorkingDir {
 		t.Fatal("ambient workspace in model context", facts)
 	}
-	for _, tool := range []string{"terminal_exec", "computer_exec", "subagent_manage"} {
+	for _, tool := range []string{"command_run", "computer_exec", "subagent_manage"} {
 		if err := admitted.authorizeAutomationTool(t.Context(), tool); err == nil {
 			t.Fatal("designer allowed unconfined tool", tool)
 		}

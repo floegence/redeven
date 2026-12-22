@@ -55,9 +55,9 @@ func TestOpenAICompatibleStreamTurn_ProjectsAdvertisedReasoningContent(t *testin
 func TestBuildOpenAIChatMessagesWithCapability_GatesReasoningReplay(t *testing.T) {
 	messages := []Message{{Role: "assistant", Content: []ContentPart{
 		{Type: "reasoning", Text: "inspect first"},
-		{Type: "tool_call", ToolCallID: "call_1", ToolName: "terminal_exec", ArgsJSON: `{"cmd":"pwd"}`},
+		{Type: "tool_call", ToolCallID: "call_1", ToolName: "command_run", ArgsJSON: `{"cmd":"pwd"}`},
 	}}}
-	aliases, err := newProviderToolContract([]ToolDef{{Name: "terminal_exec"}})
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "command_run"}})
 	if err != nil {
 		t.Fatalf("newProviderToolContract: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestBuildOpenAIChatMessagesWithCapability_GatesReasoningReplay(t *testing.T
 }
 
 func TestBuildOpenAIChatMessagesPreservesEmptyContentWithReasoning(t *testing.T) {
-	aliases, err := newProviderToolContract([]ToolDef{{Name: "terminal_exec"}})
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "command_run"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestBuildOpenAIChatMessagesPreservesEmptyContentWithReasoning(t *testing.T)
 			t.Run(fmt.Sprintf("%s/tool=%v", field, toolCall), func(t *testing.T) {
 				parts := []ContentPart{{Type: "reasoning", Text: "Inspect first."}}
 				if toolCall {
-					parts = append(parts, ContentPart{Type: "tool_call", ToolCallID: "call", ToolName: "terminal_exec", ArgsJSON: `{}`})
+					parts = append(parts, ContentPart{Type: "tool_call", ToolCallID: "call", ToolName: "command_run", ArgsJSON: `{}`})
 				}
 				messages, err := buildOpenAIChatMessagesWithCapability([]Message{{Role: "assistant", Content: parts}}, config.AIReasoningCapability{Kind: "toggle", HistoryReplayRequirements: []string{field}}, aliases)
 				if err != nil {

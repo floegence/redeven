@@ -138,7 +138,7 @@ async function next(name, args, rejected = false) {
   await until(() => modelState.pending, name);
   if (
     rejected &&
-    name === 'floeterm_send_input' &&
+    name === 'shared_terminal_send_input' &&
     modelState.pending.output.includes(
       'resource extraction failed: shared terminal unavailable for this turn or permission',
     )
@@ -527,7 +527,7 @@ async function verifyNewConversation(panel) {
   await originalCanvas.click({ position: { x: 2, y: 2 } });
   await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'true');
   const frame = await until(async () => {
-    const screen = await next('floeterm_observe_screen', { terminal_ref: id });
+    const screen = await next('shared_terminal_observe_screen', { terminal_ref: id });
     if (!screen.screen.includes('sample 36')) return false;
     const seq = String(screen.sequence);
     return (
@@ -549,7 +549,7 @@ async function verifyNewConversation(panel) {
   await peer.keyboard.insertText("shared_window=419; printf 'FLOAT-%s\\n' $shared_window");
   await peer.keyboard.press('Enter');
   const fromWindow = await until(async () => {
-    const f = await next('floeterm_observe_screen', { terminal_ref: id });
+    const f = await next('shared_terminal_observe_screen', { terminal_ref: id });
     return f.screen.includes('FLOAT-419') && f;
   }, 'floating input');
   await expect(created.runtime).toHaveAttribute('data-terminal-presentation-sequence', String(fromWindow.sequence));
@@ -563,7 +563,7 @@ async function verifyNewConversation(panel) {
   await expect(here).toBeVisible();
   await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'true');
   const restored = await until(async () => {
-    const f = await next('floeterm_observe_screen', { terminal_ref: id });
+    const f = await next('shared_terminal_observe_screen', { terminal_ref: id });
     return f.screen.includes('ORIGINAL-419') && f;
   }, 'original view reactivated');
   assert.deepEqual([restored.cols, restored.rows], [frame.cols, frame.rows]);
@@ -822,11 +822,11 @@ try {
     input: { text: 'Use a shared terminal.' },
   });
   await until(() => modelState.pending, 'first request');
-  terminal = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
+  terminal = (await next('shared_terminal_create', { title: 'Shared fixture' })).terminal_ref;
   const ref = { terminal_ref: terminal };
-  const observe = () => next('floeterm_observe_screen', ref);
+  const observe = () => next('shared_terminal_observe_screen', ref);
   const input = (frame, text, reject) =>
-    next('floeterm_send_input', { ...ref, observation_ref: frame.observation_ref, text, submit: true }, reject);
+    next('shared_terminal_send_input', { ...ref, observation_ref: frame.observation_ref, text, submit: true }, reject);
   await delay(250);
   const first = await observe();
   assert.deepEqual([first.cols, first.rows], [80, 24]);
@@ -869,13 +869,13 @@ try {
   const prior = await observe();
   await page.keyboard.insertText('shared=241; printf ');
   await until(async () => Number((await runtimeTrace(surface)).sequence) > prior.sequence, 'user edit echoed');
-  const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
+  const extra = (await next('shared_terminal_create', { title: 'Shared fixture' })).terminal_ref;
   const sibling = { terminal_ref: extra };
   const second = await until(async () => {
-    const frame = await next('floeterm_observe_screen', sibling);
+    const frame = await next('shared_terminal_observe_screen', sibling);
     return frame.observation_ref && frame.screen.some((line) => line.trim()) && frame;
   }, 'sibling prompt');
-  await next('floeterm_send_input', {
+  await next('shared_terminal_send_input', {
     ...sibling, observation_ref: second.observation_ref, text: 'printf sibling > parallel', submit: true,
   });
   await until(async () => (await result('parallel')) === 'sibling', 'independent sibling write');
@@ -942,15 +942,15 @@ try {
     await expect(floatingKeyboard).toBeFocused();
     await page.keyboard.insertText('printf shared ');
     const partial = await until(async () => {
-      const f = await next('floeterm_observe_screen', sibling);
+      const f = await next('shared_terminal_observe_screen', sibling);
       return f.screen.join('').includes('printf shared') && f;
     }, 'floating edit visible');
     assert((await observe()).observation_ref);
-    await next('floeterm_send_input', {
+    await next('shared_terminal_send_input', {
       ...sibling, observation_ref: partial.observation_ref, text: '> floating', submit: true,
     });
     await until(async () => (await result('floating')) === 'shared', 'floating keyboard command');
-    await until(async () => (await next('floeterm_observe_screen', sibling)).observation_ref, 'floating shell ready');
+    await until(async () => (await next('shared_terminal_observe_screen', sibling)).observation_ref, 'floating shell ready');
     assert.equal((await api(route)).current.pause_count ?? 0, 0);
     await expect(floatingKeyboard).toBeFocused();
     report.checks.push('floating collaboration completes the active edit and preserves the other terminal and keyboard focus');
@@ -991,7 +991,7 @@ try {
     () => modelState.pending?.context.includes('terminal_ref=' + terminal + ' status=sharing_stopped'),
     'stop reported',
   );
-  await next('floeterm_observe_screen', ref, true);
+  await next('shared_terminal_observe_screen', ref, true);
   await input(rejoined, 'echo REVOKED > revoked', true);
   const share = panel.locator('[data-terminal-share="' + terminal + '"]');
   await share.click();
@@ -1007,7 +1007,7 @@ try {
   const sharedByUser = await observe();
   assert.equal(sharedByUser.input, true);
   assert(sharedByUser.observation_ref && !('history_rows' in sharedByUser));
-  await next('floeterm_observe_screen', { ...ref, history_offset: 0 }, true);
+  await next('shared_terminal_observe_screen', { ...ref, history_offset: 0 }, true);
   const resumed = await observe();
   await input(resumed, "printf 'RESHARED-%s\\n' $shared");
   await delay(200);
@@ -1045,9 +1045,9 @@ try {
   const followUp = await observe();
   assert(followUp.input && followUp.observation_ref && followUp.observation_ref !== resumed.observation_ref);
   assert(!('history_rows' in followUp));
-  await next('floeterm_observe_screen', { terminal_ref: extra }, true);
+  await next('shared_terminal_observe_screen', { terminal_ref: extra }, true);
   report.checks.push('only the shared sibling follows into a new ordinary chat turn while offline');
-  terminal = (await next('floeterm_create_session', { title: 'Second shared fixture' })).terminal_ref;
+  terminal = (await next('shared_terminal_create', { title: 'Second shared fixture' })).terminal_ref;
   assert.notEqual(terminal, ref.terminal_ref);
   ref.terminal_ref = terminal;
   await delay(250);
@@ -1055,7 +1055,7 @@ try {
   await delay(200);
   const live = await observe();
   assert(live.screen.join('\n').includes('HISTORY-45') && live.history_rows > 0);
-  const scrollback = await next('floeterm_observe_screen', { ...ref, history_offset: 0 });
+  const scrollback = await next('shared_terminal_observe_screen', { ...ref, history_offset: 0 });
   assert(!scrollback.observation_ref && scrollback.screen.includes('HISTORY-1'));
   ({ panel, surface } = await attach());
   const active = (await api(route)).current;

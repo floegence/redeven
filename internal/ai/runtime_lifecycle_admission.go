@@ -39,14 +39,14 @@ func (s *Service) SetWorkloadAdmission(admit WorkloadAdmission) {
 	s.workloadAdmission = admit
 	s.workloadMu.Unlock()
 	s.mu.Lock()
-	terminalProcesses := s.terminalProcesses
+	commandProcesses := s.commandProcesses
 	if manager := s.workerAgents; manager != nil {
 		manager.mu.Lock()
 		manager.workloadAdmission = admit
 		manager.mu.Unlock()
 	}
 	s.mu.Unlock()
-	terminalProcesses.SetWorkloadAdmission(admit)
+	commandProcesses.SetWorkloadAdmission(admit)
 }
 
 func aiTurnWorkloadKey(endpointID, threadID, requestID string) string {

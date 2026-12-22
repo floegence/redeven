@@ -1059,7 +1059,7 @@ export function registerEnvAIPageSendTests() {
         {
           id: 'tool-read', turn_id: 'turn-inline', kind: 'tool',
           activity: {
-            item_id: 'tool-read', tool_id: 'tool-read', tool_name: 'terminal_exec', kind: 'tool',
+            item_id: 'tool-read', tool_id: 'tool-read', tool_name: 'command_run', kind: 'tool',
             status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false,
             started_at_unix_ms: 10, ended_at_unix_ms: 1260,
             presentation: { label: 'pwd', renderer: 'terminal', payload: { command: 'pwd', exit_code: 0 } },
@@ -1126,7 +1126,7 @@ export function registerEnvAIPageSendTests() {
       mockCurrentItems([{
         id: 'tool-invalid', turn_id: 'turn-invalid', kind: 'tool',
         activity: {
-          item_id: 'tool-invalid', tool_id: 'tool-invalid', tool_name: 'terminal_exec', kind: 'tool',
+          item_id: 'tool-invalid', tool_id: 'tool-invalid', tool_name: 'command_run', kind: 'tool',
           status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false,
           presentation: {
             label: 'pwd', renderer: 'terminal',
@@ -1152,7 +1152,7 @@ export function registerEnvAIPageSendTests() {
       mockCurrentItems([{
         id: 'tool-invalid-target-ref', turn_id: `turn-invalid-target-ref-${field}`, kind: 'tool',
         activity: {
-          item_id: 'tool-invalid-target-ref', tool_id: 'tool-invalid-target-ref', tool_name: 'terminal_exec', kind: 'tool',
+          item_id: 'tool-invalid-target-ref', tool_id: 'tool-invalid-target-ref', tool_name: 'command_run', kind: 'tool',
           status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false,
           presentation: {
             label: 'pwd', renderer: 'terminal',

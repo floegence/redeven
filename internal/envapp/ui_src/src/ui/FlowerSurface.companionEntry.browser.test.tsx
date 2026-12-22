@@ -522,7 +522,7 @@ describe('Redi companion entry with the published shell', () => {
 
   it.each(['secret', 'computer', 'approval'] as const)('retains an accessible generic action for %s requests', async (kind) => {
     const selected = kind === 'approval' ? thread({ status: 'waiting_approval', approval_actions: [{
-      action_id: 'approval-entry', origin: 'main_tool', run_id: 'run-entry', tool_id: 'tool-entry', tool_name: 'terminal_exec',
+      action_id: 'approval-entry', origin: 'main_tool', run_id: 'run-entry', tool_id: 'tool-entry', tool_name: 'command_run',
       state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true, surface_role: 'primary_action',
       summary: { label: 'Review command', command: 'pwd' },
     }] }) : thread({ status: 'waiting_user', input_request: inputRequest({

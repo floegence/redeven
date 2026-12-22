@@ -21,12 +21,12 @@ func TestOfficialPluginAssetsMatchPublishedSource(t *testing.T) {
 		t.Fatal(plugins, err)
 	}
 	plugin := plugins[0]
-	if plugin.Manifest.Name != "cli-agents" || plugin.Source != officialSource() || plugin.Manifest.Version != "1.1.0" {
+	if plugin.Manifest.Name != "cli-agents" || plugin.Source != officialSource() || plugin.Manifest.Version != "1.1.1" {
 		t.Fatalf("unexpected official package %+v", plugin)
 	}
 	for path, want := range map[string]string{
-		"official/cli-agents/plugin.json":                "d7ee9d6add619063fc8ef2fb960551fe5d5e1faa548a2e888abf6a70b6ca3c9c",
-		"official/cli-agents/skills/cli-agents/SKILL.md": "0cfb4ba961ed433b33ca8dcd86b19e904f0f47a318c42545480e94791c634bc9",
+		"official/cli-agents/plugin.json":                "fddc8555ba0722f153129f614cb6a3254cc706dc4a8254382ed320692dd886b8",
+		"official/cli-agents/skills/cli-agents/SKILL.md": "771eabad9c6659d07c6ee7d18013c22dda12b4cef9731fe4e4ee6582623683a3",
 	} {
 		data, err := officialPackages.ReadFile(path)
 		if err != nil {
@@ -161,5 +161,88 @@ func TestBuiltinSourceRejectedInLegacyRegistry(t *testing.T) {
 	after, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("rejection altered the legacy registry", err)
+	}
+}
+
+func TestBuiltinCommandSkillUpgrade(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		enabled, skill, drift bool
+	}{
+		{"enabled", true, true, false}, {"disabled", false, true, false}, {"disabled-skill", true, false, false}, {"changed-source", true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := t.TempDir()
+			m, err := Open(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { m.Close() })
+			// Reconstruct the exact two-file 1.1.0 package. Check its pinned digest
+			// before inserting the historical installation into a fresh registry.
+			dir := filepath.Join(m.root, "packages", "2ddf5aa20bf047e52f6495b4038d2c9ab2571cabe8827b4bb0f05b5b9444e1db")
+			if err := snapshotBuiltin(t.Context(), dir); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"plugin.json", "skills/cli-agents/SKILL.md"} {
+				path := filepath.Join(dir, name)
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				old := strings.NewReplacer("1.1.1", "1.1.0", "command_run", "terminal_exec", "command_read_output", "terminal_read", "command_terminate", "terminal_terminate").Replace(string(data))
+				if err := os.WriteFile(path, []byte(old), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			digest, err := Digest(dir)
+			if err != nil || digest != filepath.Base(dir) {
+				t.Fatal(digest, err)
+			}
+			pkg, err := Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := officialSource()
+			src.Commit = "5ac2d6fde9beeac5bdc705bda9bda7646b300ce4"
+			src.Ref = src.Commit
+			in := Install{Source: src, Package: pkg, ID: "fa4cb721-87bb-48fa-bf26-570a59fc242e", Revision: 4, Digest: digest, Enabled: tc.enabled, Components: map[string]ComponentState{"skill:cli-agents": {Enabled: tc.skill}}}
+			next := cloneState(m.state)
+			next.Installs = []Install{in}
+			if err := m.saveLocked(next); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if tc.drift {
+				if err := os.WriteFile(filepath.Join(dir, "extra"), []byte("changed"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if restored, err := Open(state); err == nil {
+					restored.Close()
+					t.Fatal("accepted changed source")
+				}
+				if err := os.Remove(filepath.Join(dir, "extra")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 {
+				restored, err := Open(state)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := restored.Get(in.ID)
+				if err != nil || got.Revision != 5 || got.Source != officialSource() || got.Enabled != tc.enabled || got.Components["skill:cli-agents"].Enabled != tc.skill || got.Package.Manifest.Version != "1.1.1" {
+					t.Fatalf("unexpected updated installation %+v", got)
+				}
+				if d, err := Digest(restored.Root(got)); err != nil || d != got.Digest {
+					t.Fatal(d, err)
+				}
+				if err := restored.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 }

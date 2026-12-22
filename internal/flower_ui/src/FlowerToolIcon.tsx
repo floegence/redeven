@@ -94,7 +94,7 @@ const webOperationMotion: Readonly<Record<string, FlowerToolMotionRecipe>> = {
 
 export const FlowerToolIcon: Component<{ toolName?: string; source?: string; webOperation?: string; running: boolean; reducedMotion?: boolean }> = (props) => {
   const toolName = () => historicalToolName(props.toolName ?? '');
-  const runningCommand = () => props.running && (toolName() === 'terminal_exec' || toolName() === 'terminal_read');
+  const runningCommand = () => props.running && (toolName() === 'command_run' || toolName() === 'command_read_output');
   const recipe = createMemo(() => (props.webOperation ? webOperationMotion[props.webOperation] ?? flowerToolMotion.web_search : undefined) ?? flowerToolMotion[toolName()]
     ?? flowerToolMotion[props.source === 'mcp' || props.toolName?.startsWith('mcp_') ? 'mcp' : 'unknown']);
   return <Show when={runningCommand()} fallback={

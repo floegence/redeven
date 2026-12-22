@@ -12,7 +12,7 @@ it('classifies both full details and bounded historical summaries using structur
 });
 it('never infers an interruption from error text or a missing observation alone', () => {
   for (const changes of [{payload:{error:{message:diagnosis.code}}}, {chips:[{kind:'computer_observation',label:'observation',value:'not_observed'}]},
-    {tool_name:'terminal_exec',payload:{error:diagnosis}}, {payload:{error:{code:'SCRIPT_ARGUMENT_ERROR',message:diagnosis.code}}}]) {
+    {tool_name:'command_run',payload:{error:diagnosis}}, {payload:{error:{code:'SCRIPT_ARGUMENT_ERROR',message:diagnosis.code}}}]) {
     expect(computerObservationInterruption(item(changes))).toBeUndefined();
     expect(isPresentedToolFailure(item(changes))).toBe(true);
   }

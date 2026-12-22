@@ -95,7 +95,7 @@ describe('visible structured result rows', () => {
     const reader = createActivityFieldReader({});
     vi.spyOn(reader, 'snapshot').mockImplementation(async (threadID, itemID, path) => ({
       thread_id: threadID, item_id: itemID, turn_id: 'turn', run_id: 'run', path,
-      value: { format: 'code', title: 'terminal_delivery_integration_test.go', meta: '120–144' },
+      value: { format: 'code', title: 'command_delivery_integration_test.go', meta: '120–144' },
       text_fields: [{ path: path + '/content', kind: 'string', source_id: 'code', run_id: 'run', bytes: 65536 }],
     }));
     const chunk = vi.spyOn(reader, 'chunk').mockRejectedValue(new Error('File content must not be read.'));
@@ -106,7 +106,7 @@ describe('visible structured result rows', () => {
       field={{ path: '/payload/rows', kind: 'array', count: 1 }} section="results" copy={DEFAULT_FLOWER_SURFACE_COPY.chat} />, root);
     cleanup.push(() => { dispose(); root.remove(); reader.dispose(); });
     await until(() => Boolean(root.querySelector('[data-activity-row-index="0"]')));
-    expect(root.textContent).toContain('terminal_delivery_integration_test.go');
+    expect(root.textContent).toContain('command_delivery_integration_test.go');
     expect(root.textContent).toContain('120–144');
     expect(root.querySelector('.flower-activity-detail-content')).toBeNull();
     expect(root.querySelector('pre')).toBeNull();

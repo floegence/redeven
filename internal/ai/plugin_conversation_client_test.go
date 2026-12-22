@@ -210,7 +210,7 @@ func TestPluginFlowerExecutionRetainsSourceAndRevokesChangedGrant(t *testing.T) 
 	host := &pluginFlowerTestHost{}
 	svc.SetPluginFlowerHost(host)
 	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "plugin-1"}
-	profile := json.RawMessage(`{"id":"assistant","instructions":"Use the current object","methods":[],"host_tools":["terminal_exec"]}`)
+	profile := json.RawMessage(`{"id":"assistant","instructions":"Use the current object","methods":[],"host_tools":["command_run"]}`)
 	b, err := store.Bind(t.Context(), owner, "one", "assistant", "fingerprint", profile, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -235,10 +235,10 @@ func TestPluginFlowerExecutionRetainsSourceAndRevokesChangedGrant(t *testing.T) 
 	if restored.authority.Source.InvocationID != "original-source" {
 		t.Fatal("source was reconstructed")
 	}
-	if restored.allowsTool(ToolDef{Name: "terminal_exec"}) {
+	if restored.allowsTool(ToolDef{Name: "command_run"}) {
 		t.Fatal("profile self-granted host execution")
 	}
-	if _, err := store.SetGrants(t.Context(), owner, b.ID, b.Revision, json.RawMessage(`{"host_tools":["terminal_exec"]}`)); err != nil {
+	if _, err := store.SetGrants(t.Context(), owner, b.ID, b.Revision, json.RawMessage(`{"host_tools":["command_run"]}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := restored.authorize(t.Context()); !errors.Is(err, pluginflower.ErrUnavailable) {

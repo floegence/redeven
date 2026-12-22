@@ -42,22 +42,22 @@ func TestBuiltInPresentationSpecsCarryProjectionFacts(t *testing.T) {
 		resultPayloadFields []string
 	}{
 		{
-			toolName: "terminal_exec", operation: "exec", labelFields: []string{"description"},
+			toolName: "command_run", operation: "exec", labelFields: []string{"description"},
 			callPayloadFields:   []string{"command", "yield_ms", "description"},
 			resultPayloadFields: []string{"status", "process_id", "command", "description", "exit_code", "duration_ms", "target_id", "execution_location", "timed_out", "output", "first_seq", "last_seq", "latest_seq", "has_more", "total_bytes", "truncated"},
 		},
 		{
-			toolName: "terminal_read", operation: "read", labelFields: []string{"description"},
+			toolName: "command_read_output", operation: "read", labelFields: []string{"description"},
 			callPayloadFields:   []string{"process_id", "command", "after_seq", "description"},
 			resultPayloadFields: []string{"status", "process_id", "command", "description", "exit_code", "duration_ms", "target_id", "execution_location", "timed_out", "output", "first_seq", "last_seq", "latest_seq", "has_more", "total_bytes", "truncated"},
 		},
 		{
-			toolName: "terminal_write", operation: "write", labelFields: []string{"description"},
+			toolName: "command_write_stdin", operation: "write", labelFields: []string{"description"},
 			callPayloadFields:   []string{"process_id", "command", "description"},
 			resultPayloadFields: []string{"status", "process_id", "command", "description", "exit_code", "duration_ms", "target_id", "execution_location", "timed_out", "input_bytes"},
 		},
 		{
-			toolName: "terminal_terminate", operation: "terminate", labelFields: []string{"description"},
+			toolName: "command_terminate", operation: "terminate", labelFields: []string{"description"},
 			callPayloadFields:   []string{"process_id", "command", "description"},
 			resultPayloadFields: []string{"status", "process_id", "command", "description", "exit_code", "duration_ms", "target_id", "execution_location", "timed_out", "output", "first_seq", "last_seq", "latest_seq", "has_more", "total_bytes", "truncated", "terminated"},
 		},

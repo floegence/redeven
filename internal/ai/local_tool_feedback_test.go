@@ -81,10 +81,10 @@ func TestRemovedFileEditHasNoDispatchOrPresentation(t *testing.T) {
 
 type terminalFeedbackHost struct {
 	terminalReadWaitTestHost
-	starts []terminalProcessStartRequest
+	starts []commandProcessStartRequest
 }
 
-func (h *terminalFeedbackHost) Start(req terminalProcessStartRequest) (*terminalProcess, error) {
+func (h *terminalFeedbackHost) Start(req commandProcessStartRequest) (*commandProcess, error) {
 	h.starts = append(h.starts, req)
 	return nil, errors.New("fixture stopped before process creation")
 }
@@ -106,7 +106,7 @@ func (w *terminalFeedbackWork) CompleteHostWork(context.Context, flruntime.Compl
 	return nil
 }
 
-func TestTerminalExecDirectoryArgumentsAtDispatch(t *testing.T) {
+func TestCommandExecDirectoryArgumentsAtDispatch(t *testing.T) {
 	for _, name := range []string{"default", "cwd", "workdir", "equivalent", "symlink", "conflicting"} {
 		t.Run(name, func(t *testing.T) {
 			workspace := t.TempDir()
@@ -137,8 +137,8 @@ func TestTerminalExecDirectoryArgumentsAtDispatch(t *testing.T) {
 			work := &terminalFeedbackWork{}
 			r := &run{agentHomeDir: workspace, workingDir: workspace, sessionMeta: testSendTurnMeta(), host: runHostCapabilities{terminal: host}, threadRuntime: work}
 			bindTargetTestRun(t, r)
-			handler := &builtInToolHandler{r: r, toolName: "terminal_exec"}
-			result, err := handler.Execute(localToolFeedbackContext(t, "terminal_exec"), ToolCall{ID: "call", Name: "terminal_exec", Args: args})
+			handler := &builtInToolHandler{r: r, toolName: "command_run"}
+			result, err := handler.Execute(localToolFeedbackContext(t, "command_run"), ToolCall{ID: "call", Name: "command_run", Args: args})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -157,9 +157,9 @@ func TestTerminalExecDirectoryArgumentsAtDispatch(t *testing.T) {
 	}
 }
 
-func TestTerminalExecSchemaExplainsDirectoryArguments(t *testing.T) {
+func TestCommandExecSchemaExplainsDirectoryArguments(t *testing.T) {
 	for _, definition := range builtInToolDefinitions() {
-		if definition.Name != "terminal_exec" {
+		if definition.Name != "command_run" {
 			continue
 		}
 		var schema struct {
@@ -179,5 +179,5 @@ func TestTerminalExecSchemaExplainsDirectoryArguments(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("missing terminal_exec definition")
+	t.Fatal("missing command_run definition")
 }

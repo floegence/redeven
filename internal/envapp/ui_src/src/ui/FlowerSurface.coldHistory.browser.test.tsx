@@ -248,7 +248,7 @@ it('shows cached reply and composer before a held warm refresh, then displays th
 it('keeps a newly discovered tool sequence folded when paging past a visible standalone tool', async () => {
   const seed = thread({ thread_id: 'tool-reader', messages: [] });
   const tool = (id: string, ordinal: number): FlowerRuntimeCurrentItem => ({ id, ordinal, canonical_ordinal: ordinal, kind: 'tool',
-    turn_id: 'finished', run_id: 'past', activity: { item_id: id, tool_id: id, kind: 'tool', tool_name: 'terminal_exec', status: 'success',
+    turn_id: 'finished', run_id: 'past', activity: { item_id: id, tool_id: id, kind: 'tool', tool_name: 'command_run', status: 'success',
       severity: 'quiet', needs_attention: false, requires_approval: false, presentation: { label: id, renderer: 'terminal', payload: { command: 'pwd' } } } });
   const tools = [tool('older', 1), tool('member', 2)];
   const answer: FlowerRuntimeCurrentItem = { id: 'answer', kind: 'assistant', ordinal: 3, canonical_ordinal: 3, turn_id: 'finished', run_id: 'past', text: 'Final answer.\n\n'.repeat(80) };
@@ -500,7 +500,7 @@ it.each([
     { id: 'ready-neighbor', kind: 'user', ordinal: 3, canonical_ordinal: 3, turn_id: 'ready-turn', run_id: 'ready-run', text: 'Readable neighbor.\n\n'.repeat(5) },
     { id: 'active-user', kind: 'user', ordinal: 4, canonical_ordinal: 4, turn_id: 'active-turn', run_id: 'active-run', text: 'Continue with the next task.' },
     ...Array.from({ length: 24 }, (_, i): FlowerRuntimeCurrentItem => ({ id: `tool-${i}`, kind: 'tool', ordinal: i + 5,
-      turn_id: 'active-turn', run_id: 'active-run', activity: { item_id: `tool-${i}`, tool_id: `tool-${i}`, tool_name: 'terminal_exec',
+      turn_id: 'active-turn', run_id: 'active-run', activity: { item_id: `tool-${i}`, tool_id: `tool-${i}`, tool_name: 'command_run',
         status: 'success', kind: 'tool', severity: 'quiet', needs_attention: false, requires_approval: false } })),
     { id: 'active-answer', kind: 'assistant', ordinal: 29, turn_id: 'active-turn', run_id: 'active-run', live: true,
       text: 'Current progress.\n\n'.repeat(32) },

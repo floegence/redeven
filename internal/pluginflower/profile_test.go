@@ -6,13 +6,13 @@ import (
 )
 
 func TestProfileAndGrantsKeepRequestedCapabilitiesClosed(t *testing.T) {
-	profile, err := DecodeProfile(json.RawMessage(`{"id":"board","instructions":"Inspect the board","methods":["board.status"],"host_tools":["terminal_exec"],"mcp_slots":[{"id":"manual","required":true,"description":"Device documentation"}],"mcp_components":[{"id":"docs","slot":"manual","transport":"streamable_http","url":"https://example.com/mcp"}]}`))
+	profile, err := DecodeProfile(json.RawMessage(`{"id":"board","instructions":"Inspect the board","methods":["board.status"],"host_tools":["command_run"],"mcp_slots":[{"id":"manual","required":true,"description":"Device documentation"}],"mcp_components":[{"id":"docs","slot":"manual","transport":"streamable_http","url":"https://example.com/mcp"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, raw := range []string{
 		`{"host_tools":["file_delete"]}`,
-		`{"host_tools":["terminal_exec","terminal_exec"]}`,
+		`{"host_tools":["command_run","command_run"]}`,
 		`{"skills":["skill-a","skill-a"]}`,
 		`{"mcp":[{"slot":"foreign","id":"docs","revision":1,"resources":true}]}`,
 		`{"mcp":[{"slot":"manual","id":"docs","revision":1,"resources":false,"access":{"resource_uris":["docs://private"]}}]}`,
@@ -24,7 +24,7 @@ func TestProfileAndGrantsKeepRequestedCapabilitiesClosed(t *testing.T) {
 			t.Fatalf("invalid grant accepted: %s", raw)
 		}
 	}
-	if _, err := DecodeGrants(json.RawMessage(`{"host_tools":["terminal_exec"],"skills":["skill-a"],"mcp":[{"slot":"manual","id":"docs","revision":1,"resources":true,"access":{"resource_templates":[{"uri":"docs://{board}/{section}","parameters":{"board":["alpha"]}}]}}]}`), profile); err != nil {
+	if _, err := DecodeGrants(json.RawMessage(`{"host_tools":["command_run"],"skills":["skill-a"],"mcp":[{"slot":"manual","id":"docs","revision":1,"resources":true,"access":{"resource_templates":[{"uri":"docs://{board}/{section}","parameters":{"board":["alpha"]}}]}}]}`), profile); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -62,7 +62,7 @@ func TestExecutionGrantsExcludeOnlyFutureConversationDefaults(t *testing.T) {
 	if ExecutionGrantsDigest(base) != ExecutionGrantsDigest(changed) {
 		t.Fatal("future defaults revoked an admitted turn")
 	}
-	expanded := json.RawMessage(`{"host_tools":["file_read","terminal_exec"],"model_id":"model-a","permission_type":"readonly"}`)
+	expanded := json.RawMessage(`{"host_tools":["file_read","command_run"],"model_id":"model-a","permission_type":"readonly"}`)
 	if ExecutionGrantsDigest(base) == ExecutionGrantsDigest(expanded) {
 		t.Fatal("tool grant changes retained old execution evidence")
 	}

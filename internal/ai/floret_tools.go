@@ -13,6 +13,7 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
@@ -67,7 +68,7 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 				return permission, err
 			}
 		}
-		if (name == "terminal_exec" || reviewableFile(name)) && review != nil && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
+		if (name == toolnames.CommandRun || reviewableFile(name)) && review != nil && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
 			resolve := toolDef.PermissionFor
 			toolDef.PermissionFor = func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
 				permission, err := resolve(req)
@@ -105,7 +106,7 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 				return permission, nil
 			}
 		}
-		if sharedTerminalTool(name) {
+		if toolnames.IsSharedTerminal(name) {
 			toolDef.BatchExclusiveGroup = "shared_terminal"
 		}
 		if isComputerUseTool(name) && name != "computer_list_targets" {
@@ -121,17 +122,17 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
 				// Do not ask the user to approve an input whose observation is
 				// already invalid. Dispatch repeats this check under the grant lock.
-				if inv.Name == floetermSendInput && !r.currentTerminalInput(inv.ThreadID.String(), inv.TurnID.String(), inv.Args) {
+				if inv.Name == toolnames.SharedTerminalSendInput && !r.currentTerminalInput(inv.ThreadID.String(), inv.TurnID.String(), inv.Args) {
 					return nil, ErrTerminalShareUnavailable
 				}
 				if inv.Name == "file_search" {
 					return r.fileSearchResources(inv.RawArgs)
 				}
 				if sandboxedPermission(authorizationSnapshot.PermissionType) {
-					if inv.Name == "terminal_exec" {
+					if inv.Name == toolnames.CommandRun {
 						return r.workspaceTerminalResources(inv, review)
 					}
-					if inv.Name == "terminal_write" && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
+					if inv.Name == toolnames.CommandWriteStdin && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
 						refs, err := floretToolResources(inv)
 						return append(refs, fltools.ResourceRef{Kind: "review_reason", Value: "confirmation"}), err
 					}
@@ -524,7 +525,7 @@ func toolResultPayload(result ToolResult, project bool) (map[string]any, error) 
 		// metadata is projected. Activity keeps the original tool result.
 		return modelPayload, nil
 	}
-	if result.ToolName == "terminal_read" {
+	if result.ToolName == toolnames.CommandReadOutput {
 		if data, ok := modelPayload["data"].(map[string]any); ok {
 			// Activity retains the command and process timing. Model reads carry
 			// incremental output and execution facts without echoing the command.
@@ -533,7 +534,7 @@ func toolResultPayload(result ToolResult, project bool) (map[string]any, error) 
 			}
 		}
 	}
-	if result.ToolName == "terminal_exec" {
+	if result.ToolName == toolnames.CommandRun {
 		if data, ok := modelPayload["data"].(map[string]any); ok && data["preview_omitted"] == true {
 			data["output"] = data["output_preview"]
 			delete(data, "output_preview")
@@ -581,7 +582,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		}
 	}
 	effects := floretToolEffects(def)
-	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != "terminal_exec" && toolName != "subagent_report" && toolName != "worker_result"
+	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != toolnames.CommandRun && toolName != "subagent_report" && toolName != "worker_result"
 	permissionType := authorizationSnapshot.PermissionType
 	if permissionType == "" {
 		return fltools.Definition{}, fmt.Errorf("permission snapshot for Floret tool %s is missing permission type", toolName)
@@ -591,7 +592,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		"source":    strings.TrimSpace(def.Source),
 		"namespace": strings.TrimSpace(def.Namespace),
 	}
-	if toolName == "terminal_read" || toolName == floetermObserveScreen {
+	if toolName == toolnames.CommandReadOutput || toolName == toolnames.SharedTerminalObserveScreen {
 		annotations[fltools.AnnotationRepeatPolicy] = fltools.RepeatPolicyPolling
 	}
 	return fltools.Definition{
@@ -610,8 +611,8 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		},
 		Activity: func(inv fltools.Invocation[any]) (*fltools.ActivityPresentation, error) {
 			args, _ := inv.Args.(map[string]any)
-			if toolName == "terminal_exec" {
-				args = normalizeTerminalExecArgs(args)
+			if toolName == toolnames.CommandRun {
+				args = normalizeCommandExecArgs(args)
 			}
 			activity := floretActivityForToolCall(toolName, args)
 			if (def.Source == "mcp" || def.Source == "plugin") && activity != nil {
@@ -621,8 +622,8 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		},
 		InvalidActivity: func(inv fltools.Invocation[map[string]any]) (*fltools.ActivityPresentation, error) {
 			args := cloneAnyMap(inv.Args)
-			if toolName == "terminal_exec" {
-				args = normalizeTerminalExecArgs(args)
+			if toolName == toolnames.CommandRun {
+				args = normalizeCommandExecArgs(args)
 			}
 			activity := floretActivityForToolCall(toolName, args)
 			if (def.Source == "mcp" || def.Source == "plugin") && activity != nil {
@@ -648,10 +649,10 @@ func floretPermissionForInvocation(permissionType FlowerPermissionType, def Tool
 	toolName := strings.TrimSpace(def.Name)
 	resourceKinds := floretToolResourceKinds(toolName)
 	decision := permissionDecisionForTool(permissionType, def)
-	if toolName == "terminal_exec" && hasAccessRequest(args) && permissionType != FlowerPermissionAutoApproval {
+	if toolName == toolnames.CommandRun && hasAccessRequest(args) && permissionType != FlowerPermissionAutoApproval {
 		decision = ApprovalDecisionDeny
 	}
-	if decision == ApprovalDecisionAllow && permissionType == FlowerPermissionAutoApproval && toolName == "terminal_exec" {
+	if decision == ApprovalDecisionAllow && permissionType == FlowerPermissionAutoApproval && toolName == toolnames.CommandRun {
 		if grants, host := terminalAccess(args); host || len(grants) > 0 {
 			decision = ApprovalDecisionAsk
 		}
@@ -676,13 +677,15 @@ func floretToolResourceKinds(toolName string) []string {
 		return []string{"document"}
 	case "extension_query", "extension_change":
 		return []string{"environment", "extension_request"}
-	case floetermCreateSession:
+	case toolnames.SharedTerminalCreate:
 		return []string{"working_directory"}
-	case floetermSendInput:
+	case toolnames.SharedTerminalSendInput:
 		return []string{"terminal_session", "command"}
-	case floetermObserveScreen:
+	case toolnames.SharedTerminalObserveScreen:
 		return []string{"terminal_session"}
-	case "terminal_exec":
+	case toolnames.CommandReadOutput, toolnames.CommandWriteStdin, toolnames.CommandTerminate:
+		return []string{"terminal_process"}
+	case toolnames.CommandRun:
 		return []string{"command"}
 	case "parent_file_copy", "image_read", "file_read", "file_read_many", "file_search", "path_find", "file_write", "file_present", "file_apply_patch":
 		return []string{"file"}
@@ -708,7 +711,7 @@ func floretToolOpenWorld(def ToolDef) bool {
 		return true
 	}
 	switch strings.TrimSpace(def.Name) {
-	case floetermCreateSession, floetermSendInput, "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "extension_change", "worker_start", "worker_continue", "role_delegate":
+	case toolnames.SharedTerminalCreate, toolnames.SharedTerminalSendInput, toolnames.CommandRun, toolnames.CommandWriteStdin, toolnames.CommandTerminate, "web_search_pages", "extension_change", "worker_start", "worker_continue", "role_delegate":
 		return true
 	default:
 		return false
@@ -750,18 +753,18 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		if locator := strings.TrimSpace(anyToString(args["locator"])); locator != "" {
 			return []fltools.ResourceRef{{Kind: "attachment", Value: locator}}, nil
 		}
-	case floetermCreateSession:
+	case toolnames.SharedTerminalCreate:
 		return []fltools.ResourceRef{{Kind: "working_directory", Value: firstNonEmptyString(anyToString(args["cwd"]), ".")}}, nil
-	case floetermSendInput, floetermObserveScreen:
+	case toolnames.SharedTerminalSendInput, toolnames.SharedTerminalObserveScreen:
 		refs := []fltools.ResourceRef{{Kind: "terminal_session", Value: anyToString(args["terminal_ref"])}}
-		if inv.Name == floetermSendInput {
+		if inv.Name == toolnames.SharedTerminalSendInput {
 			if _, _, err := sharedIntent(args); err != nil {
 				return nil, err
 			}
 			refs = append(refs, fltools.ResourceRef{Kind: "command", Value: sharedInputDisplay(args)})
 		}
 		return refs, nil
-	case "terminal_exec":
+	case toolnames.CommandRun:
 		out := []fltools.ResourceRef{}
 		if command := strings.TrimSpace(anyToString(args["command"])); command != "" {
 			out = append(out, fltools.ResourceRef{Kind: "command", Value: command})
@@ -772,7 +775,7 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		if len(out) > 0 {
 			return out, nil
 		}
-	case "terminal_read", "terminal_write", "terminal_terminate":
+	case toolnames.CommandReadOutput, toolnames.CommandWriteStdin, toolnames.CommandTerminate:
 		if processID := strings.TrimSpace(anyToString(args["process_id"])); processID != "" {
 			return []fltools.ResourceRef{{Kind: "terminal_process", Value: processID}}, nil
 		}
@@ -945,7 +948,7 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite}
 	case "computer_select_target", "computer_exec", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "browser_navigate", "browser_go_back", "browser_reload":
 		return []fltools.Effect{fltools.EffectWrite}
-	case floetermCreateSession, floetermSendInput, "terminal_exec", "terminal_write", "terminal_terminate":
+	case toolnames.SharedTerminalCreate, toolnames.SharedTerminalSendInput, toolnames.CommandRun, toolnames.CommandWriteStdin, toolnames.CommandTerminate:
 		return []fltools.Effect{fltools.EffectShell}
 	case "tessiven_inspect_resource", "tessiven_list_runtimes", "tessiven_inspect_runtime":
 		return []fltools.Effect{fltools.EffectRead, fltools.EffectNetwork}
@@ -1005,7 +1008,7 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 	}
 	// The envelope is already valid JSON. Never slice it a second time.
 	outputPolicy := &fltools.OutputPolicy{VisibleMaxBytes: len(text) + 1, VisibleMaxLines: strings.Count(string(text), "\n") + 1, Strategy: fltools.OutputHeadTail, PreserveFull: true}
-	if name := strings.TrimSpace(result.ToolName); completeReportTool(name) || isComputerUseTool(name) || commandProcessTool(name) || sharedTerminalTool(name) {
+	if name := strings.TrimSpace(result.ToolName); completeReportTool(name) || isComputerUseTool(name) || toolnames.IsCommand(name) || toolnames.IsSharedTerminal(name) {
 		// Keep complete reports and bounded terminal output intact through savepoints and retry.
 		// The normal provider request budget still applies to the full result.
 		outputPolicy = &fltools.OutputPolicy{VisibleMaxBytes: len(text) + 1, VisibleMaxLines: strings.Count(string(text), "\n") + 1, Strategy: fltools.OutputHead, PreserveFull: true}
@@ -1014,15 +1017,15 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 		}
 	}
 	var boundedWait *fltools.BoundedWait
-	if result.ToolName == floetermObserveScreen && status == toolResultStatusSuccess && dispatchErr == nil {
+	if result.ToolName == toolnames.SharedTerminalObserveScreen && status == toolResultStatusSuccess && dispatchErr == nil {
 		data, _ := structured["data"].(map[string]any)
 		if readBoolField(data, "wait_expired") {
 			boundedWait = &fltools.BoundedWait{Timeout: time.Duration(readInt64Field(data, "wait_ms")) * time.Millisecond, TimedOut: true}
 		}
 	}
-	if result.ToolName == "terminal_read" && status == toolResultStatusSuccess && dispatchErr == nil {
+	if result.ToolName == toolnames.CommandReadOutput && status == toolResultStatusSuccess && dispatchErr == nil {
 		data, _ := structured["data"].(map[string]any)
-		if readBoolField(data, "wait_expired") && anyToString(data["status"]) == terminalProcessStatusRunning && readInt64Field(data, "wait_ms") > 0 {
+		if readBoolField(data, "wait_expired") && anyToString(data["status"]) == commandProcessStatusRunning && readInt64Field(data, "wait_ms") > 0 {
 			boundedWait = &fltools.BoundedWait{Timeout: time.Duration(readInt64Field(data, "wait_ms")) * time.Millisecond, TimedOut: true}
 		}
 	}
@@ -1044,10 +1047,10 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 	if (len(result.ruleDelivery) > 0 || len(result.rulePages) > 0) && r != nil {
 		r.ruleScope.issuedDelivery(result.ToolID, text, result.ruleDelivery, result.rulePages)
 	}
-	if r != nil && r.threadRuntime != nil && (result.ToolName == "terminal_exec" || result.ToolName == "terminal_read" || result.ToolName == "terminal_terminate") {
+	if r != nil && r.threadRuntime != nil && (result.ToolName == toolnames.CommandRun || result.ToolName == toolnames.CommandReadOutput || result.ToolName == toolnames.CommandTerminate) {
 		if data, ok := result.Data.(map[string]any); ok {
 			status, _ := data["status"].(string)
-			if status == terminalProcessStatusSuccess || status == terminalProcessStatusError || status == terminalProcessStatusCanceled {
+			if status == commandProcessStatusSuccess || status == commandProcessStatusError || status == commandProcessStatusCanceled {
 				observedHostWork, _ = data["process_id"].(string)
 			}
 		}
@@ -1089,7 +1092,7 @@ func floretToolAttachments(items []ToolAttachment) ([]fltools.ArtifactRef, error
 }
 
 func floretToolResultProgressToken(result ToolResult, structured map[string]any) string {
-	if strings.TrimSpace(result.ToolName) != "terminal_read" || structured == nil {
+	if strings.TrimSpace(result.ToolName) != toolnames.CommandReadOutput || structured == nil {
 		return ""
 	}
 	data, _ := structured["data"].(map[string]any)
@@ -1119,7 +1122,7 @@ func pendingToolActivityFromFlower(result ToolResult, structured map[string]any)
 		label = firstNonEmptyString(toolName, "tool")
 	}
 	payload := cloneAnyMap(structured)
-	payload["status"] = terminalProcessStatusRunning
+	payload["status"] = commandProcessStatusRunning
 	return contractSafeActivityPresentationForTool(toolName, &fltools.ActivityPresentation{
 		Label:    label,
 		Renderer: fltools.ActivityRendererTerminal,
@@ -1532,7 +1535,7 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 	if renderer == fltools.ActivityRendererTerminal {
 		rawPayload["description"] = terminalActivityInput(result.activityInput)["description"]
 		if r != nil {
-			if proc, err := r.terminalProcessForTool(firstNonEmptyString(anyToString(rawPayload["process_id"]), anyToString(result.activityInput["process_id"]))); err == nil {
+			if proc, err := r.commandProcessForTool(firstNonEmptyString(anyToString(rawPayload["process_id"]), anyToString(result.activityInput["process_id"]))); err == nil {
 				snapshot := proc.Snapshot()
 				if strings.TrimSpace(anyToString(rawPayload["command"])) == "" {
 					rawPayload["command"] = snapshot.Command
@@ -1621,7 +1624,7 @@ func floretActivityForToolResult(r *run, result ToolResult) (*fltools.ActivityPr
 		activity.Payload = structured
 	}
 	if status == toolResultStatusSuccess && (r == nil || !r.shouldRouteTargetTool(toolName)) {
-		if sharedTerminalTool(toolName) {
+		if toolnames.IsSharedTerminal(toolName) {
 			if ref := anyToString(rawPayload["terminal_ref"]); ref != "" {
 				activity.TargetRefs = append(activity.TargetRefs, fltools.ActivityTargetRef{Kind: "shared_terminal", ResourceRef: ref, Label: "Terminal"})
 			}

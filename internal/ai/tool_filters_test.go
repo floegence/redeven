@@ -25,7 +25,7 @@ func TestPermissionToolFilter_VisibilityMatrix(t *testing.T) {
 		{Name: "todo_write", Visibility: ToolVisibilityInteraction},
 		{Name: "user_ask", Visibility: ToolVisibilityControl},
 		{Name: "subagent_manage", Visibility: ToolVisibilityDelegationControl},
-		{Name: "terminal_exec", Visibility: ToolVisibilityStandard},
+		{Name: "command_run", Visibility: ToolVisibilityStandard},
 		{Name: "file_write", Visibility: ToolVisibilityStandard, Mutating: true},
 		{Name: "file_apply_patch", Visibility: ToolVisibilityStandard, Mutating: true},
 		{Name: "skill_use", Visibility: ToolVisibilityStandard},
@@ -68,7 +68,7 @@ func TestPermissionToolFilter_VisibilityMatrix(t *testing.T) {
 				"file_read",
 				"file_read_many",
 				"subagent_manage",
-				"terminal_exec",
+				"command_run",
 				"skill_use",
 				"web_search_pages",
 				"web_fetch",
@@ -89,7 +89,7 @@ func TestPermissionToolFilter_VisibilityMatrix(t *testing.T) {
 				"file_read",
 				"file_read_many",
 				"subagent_manage",
-				"terminal_exec",
+				"command_run",
 				"skill_use",
 				"web_search_pages",
 				"web_fetch",
@@ -152,7 +152,7 @@ func TestPermissionSnapshotConsistencyForBuiltinMatrix(t *testing.T) {
 			}
 			names := toolNames(activeTools)
 			if permissionType == FlowerPermissionReadonly {
-				for _, blocked := range []string{"terminal_exec", "file_write", "file_apply_patch", "skill_use"} {
+				for _, blocked := range []string{"command_run", "file_write", "file_apply_patch", "skill_use"} {
 					if containsString(names, blocked) {
 						t.Fatalf("readonly tool set includes %q: %v", blocked, names)
 					}
@@ -174,7 +174,7 @@ func TestPermissionSnapshotConsistencyForBuiltinMatrix(t *testing.T) {
 					t.Fatalf("%s missing shared file tool %s", permissionType, required)
 				}
 			}
-			if !containsString(names, "terminal_exec") || !containsString(names, "subagent_manage") || !containsString(names, "web_fetch") {
+			if !containsString(names, "command_run") || !containsString(names, "subagent_manage") || !containsString(names, "web_fetch") {
 				t.Fatalf("%s tool set missing standard delegation surface: %v", permissionType, names)
 			}
 		})

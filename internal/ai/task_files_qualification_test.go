@@ -124,7 +124,7 @@ func TestE2E_FlowerTaskFilesDeepSeek(t *testing.T) {
 	}
 	send := func(id, threadID, input string) {
 		t.Helper()
-		request := SendUserTurnRequest{StorageGeneration: svc.storageGeneration, ThreadID: threadID, ClientRequestID: id, Input: RunInput{Text: input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 6000, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_write", "file_apply_patch", "file_present", "attachment_read", "attachment_materialize"}}}
+		request := SendUserTurnRequest{StorageGeneration: svc.storageGeneration, ThreadID: threadID, ClientRequestID: id, Input: RunInput{Text: input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 6000, NoUserInteraction: true, ToolAllowlist: []string{"command_run", "command_read_output", "file_write", "file_apply_patch", "file_present", "attachment_read", "attachment_materialize"}}}
 		if id == "report" {
 			request.StagingScopeID = uploadScope.StagingScopeID
 			request.StagingCapability = uploadScope.Capability

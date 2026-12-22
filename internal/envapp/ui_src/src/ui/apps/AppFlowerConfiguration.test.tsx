@@ -16,7 +16,7 @@ afterEach(() => { dispose?.(); dispose = undefined; document.body.replaceChildre
 
 async function mount(loadError = '') {
   api.mockImplementation(async (_path: string, input: RequestInit) => input.method === 'GET' ? {
-    revision: 7, profile: { host_tools: ['terminal_exec', 'file_apply_patch'] }, grants: { host_tools: ['terminal_exec'] },
+    revision: 7, profile: { host_tools: ['command_run', 'file_apply_patch'] }, grants: { host_tools: ['command_run'] },
     models: { current_model: 'provider/model', directory: { models: [] } }, skills: [], mcp: [], mcp_tools: [],
   } : { revision: 8, available: true, unavailable_reasons: [] });
   if (loadError) api.mockRejectedValueOnce(new Error(loadError));
@@ -51,7 +51,7 @@ it('keeps a plugin proposal untrusted and saves only the reviewed selection', as
   container.querySelector<HTMLButtonElement>('[data-app-flower-save]')!.click();
   await expect(pending).resolves.toEqual({ confirmed: true });
   const saved = api.mock.calls.find(([, input]) => input.method === 'PUT');
-  expect(JSON.parse(saved![1].body)).toEqual({ app_instance_id: 'installation', binding_id: 'binding', conversation_id: '', revision: 7, area: 'tools', host_tools: ['terminal_exec', 'file_apply_patch'] });
+  expect(JSON.parse(saved![1].body)).toEqual({ app_instance_id: 'installation', binding_id: 'binding', conversation_id: '', revision: 7, area: 'tools', host_tools: ['command_run', 'file_apply_patch'] });
 });
 
 it('reports a user dismissal without writing configuration', async () => {

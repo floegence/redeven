@@ -388,7 +388,7 @@ describe('Redi final thread cache and workspace transport', () => {
         {
           id: 'child-tool-live', turn_id: 'child-turn', run_id: 'child-run', ordinal: 2,
           kind: 'tool', activity: {
-            item_id: 'child-tool-live', tool_id: 'child-tool-live', tool_name: 'terminal_exec', kind: 'tool',
+            item_id: 'child-tool-live', tool_id: 'child-tool-live', tool_name: 'command_run', kind: 'tool',
             status: 'running', severity: 'normal', needs_attention: false, requires_approval: false,
             presentation: {
               label: 'Run command',
@@ -401,7 +401,7 @@ describe('Redi final thread cache and workspace transport', () => {
         ...(viewVersion >= 12 ? [{
           id: 'child-tool-peer', turn_id: 'child-turn', run_id: 'child-run', ordinal: 3,
           kind: 'tool' as const, activity: {
-            item_id: 'child-tool-peer', tool_id: 'child-tool-peer', tool_name: 'terminal_exec', kind: 'tool',
+            item_id: 'child-tool-peer', tool_id: 'child-tool-peer', tool_name: 'command_run', kind: 'tool',
             status: 'running', severity: 'normal', needs_attention: false, requires_approval: false,
             presentation: {
               label: 'Run command',
@@ -1608,7 +1608,7 @@ describe('Redi final thread cache and workspace transport', () => {
       messages: [{
         id: 'failed-tool-message', turn_id: 'turn-failed-tool', role: 'assistant', content: '', status: 'complete', created_at_ms: 10,
         blocks: [activityTimeline({ thread_id: threadID, turn_id: 'turn-failed-tool', run_id: 'run-failed-tool', items: [activityItem({
-          item_id: 'failed-command', tool_id: 'failed-command', tool_name: 'terminal_exec', renderer: 'terminal',
+          item_id: 'failed-command', tool_id: 'failed-command', tool_name: 'command_run', renderer: 'terminal',
           label: 'Inspect environment status', status: 'error', needs_attention: true,
           payload: { operation: 'exec', command: 'redeven env status --json', output: 'command not found', exit_code: 127, error: { message: 'Terminal process exited with code 127' } },
         })] })],
@@ -1639,7 +1639,7 @@ describe('Redi final thread cache and workspace transport', () => {
       items: [{
         id: 'tool-live-command', ordinal: 1, turn_id: 'turn-live-command', run_id: 'run-live-command', kind: 'tool', live: status === 'running',
         activity: {
-          item_id: 'tool-live-command', tool_id: 'command-call', tool_name: 'terminal_exec', kind: 'tool', status, severity: 'normal', requires_approval: false,
+          item_id: 'tool-live-command', tool_id: 'command-call', tool_name: 'command_run', kind: 'tool', status, severity: 'normal', requires_approval: false,
           needs_attention: status === 'error',
           presentation: { label: 'Inspect environment status', renderer: 'terminal', payload: { operation: 'exec', command: 'printf READY', output, ...(status === 'error' ? { exit_code: 1, error: { message: 'Diagnostic failed' } } : {}) } },
         },
@@ -1705,18 +1705,18 @@ describe('Redi final thread cache and workspace transport', () => {
             activityItem({
               item_id: 'terminal-exec-semantic',
               tool_id: 'terminal-exec-semantic',
-              tool_name: 'terminal_exec',
+              tool_name: 'command_run',
               renderer: 'structured',
-              label: 'terminal_exec',
+              label: 'command_run',
               description: 'Fetch official specifications',
               payload: { command: 'curl -s https://example.test/specifications' },
             }),
             activityItem({
               item_id: 'terminal-terminate-semantic',
               tool_id: 'terminal-terminate-semantic',
-              tool_name: 'terminal_terminate',
+              tool_name: 'command_terminate',
               renderer: 'structured',
-              label: 'terminal_terminate',
+              label: 'command_terminate',
               description: 'Stop the stalled request',
               payload: {},
             }),
@@ -1738,8 +1738,8 @@ describe('Redi final thread cache and workspace transport', () => {
     const terminateRow = runtime.querySelector('[data-flower-activity-item-id="terminal-terminate-semantic"]') as HTMLElement;
     expect(execRow.textContent).toContain('Fetch official specifications');
     expect(terminateRow.textContent).toContain('Stop the stalled request');
-    expect(runtime.textContent).not.toContain('terminal_exec');
-    expect(runtime.textContent).not.toContain('terminal_terminate');
+    expect(runtime.textContent).not.toContain('command_run');
+    expect(runtime.textContent).not.toContain('command_terminate');
     expect(execRow.querySelector('button.flower-activity-inline-button')).not.toBeNull();
     const terminateToggle = terminateRow.querySelector<HTMLButtonElement>('button.flower-activity-inline-button')!;
     expect(terminateToggle).not.toBeNull();
@@ -1797,7 +1797,7 @@ describe('Redi final thread cache and workspace transport', () => {
           resolved: false,
           approval: {
             label: 'Run deployment',
-            tool_name: 'terminal_exec',
+            tool_name: 'command_run',
             tool_call_id: 'tool-a',
           },
         }],
@@ -1820,7 +1820,7 @@ describe('Redi final thread cache and workspace transport', () => {
       origin: 'main_tool' as const,
       run_id: 'turn-a',
       tool_id: 'tool-a',
-      tool_name: 'terminal_exec',
+      tool_name: 'command_run',
       state: 'requested' as const,
       status: 'pending' as const,
       requested_at_ms: 4,
@@ -2004,7 +2004,7 @@ describe('Redi final thread cache and workspace transport', () => {
         origin: 'main_tool',
         run_id: runID,
         tool_id: 'approval-gap-tool',
-        tool_name: 'terminal_exec',
+        tool_name: 'command_run',
         state: 'requested',
         status: 'pending',
         requested_at_ms: 4,
@@ -2036,7 +2036,7 @@ describe('Redi final thread cache and workspace transport', () => {
         interactions: [{
           id: 'approval-gap-action', kind: 'approval', turn_id: turnID, run_id: runID,
           tool_call_id: 'approval-gap-tool', resolved: false,
-          approval: { label: 'Run deployment', tool_name: 'terminal_exec', tool_call_id: 'approval-gap-tool' },
+          approval: { label: 'Run deployment', tool_name: 'command_run', tool_call_id: 'approval-gap-tool' },
         }],
       } : {
         thread_id: threadID,

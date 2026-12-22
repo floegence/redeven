@@ -27,8 +27,8 @@ function currentFor(items: readonly FlowerActivityItem[], version: number) {
   }) };
 }
 
-const write = () => activityItem({ item_id: 'write', tool_id: 'write', tool_name: 'terminal_write', renderer: 'terminal', label: '向 SSH 登录会话提交密码', status: 'success', payload: { operation: 'write', command: 'ssh udesk26', process_id: 'process-1', input_bytes: 12 } });
-const read = () => activityItem({ item_id: 'read', tool_id: 'read', tool_name: 'terminal_read', renderer: 'terminal', label: '检查 GPU/LM Studio 诊断输出', status: 'success', payload: { operation: 'read', command: 'ssh udesk26 nvidia-smi', process_id: 'process-1', output: '', last_seq: 2, latest_seq: 2 } });
+const write = () => activityItem({ item_id: 'write', tool_id: 'write', tool_name: 'command_write_stdin', renderer: 'terminal', label: '向 SSH 登录会话提交密码', status: 'success', payload: { operation: 'write', command: 'ssh udesk26', process_id: 'process-1', input_bytes: 12 } });
+const read = () => activityItem({ item_id: 'read', tool_id: 'read', tool_name: 'command_read_output', renderer: 'terminal', label: '检查 GPU/LM Studio 诊断输出', status: 'success', payload: { operation: 'read', command: 'ssh udesk26 nvidia-smi', process_id: 'process-1', output: '', last_seq: 2, latest_seq: 2 } });
 
 function stream(summary: ReturnType<typeof thread>) {
   const queue: FlowerLiveStreamEnvelope[] = [{ schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [summary] }];
@@ -272,7 +272,7 @@ describe('Activity disclosure interaction', () => {
 
   it.each(['pending', 'waiting', 'running'] as const)('keeps %s tools with attention facts collapsed and shows the running title sweep', async (status) => {
     const tool = activityItem({
-      item_id: 'active-command', tool_id: 'active-command', tool_name: 'terminal_exec',
+      item_id: 'active-command', tool_id: 'active-command', tool_name: 'command_run',
       renderer: 'terminal', label: 'Inspect environment status', status, needs_attention: true,
       payload: { operation: 'exec', command: 'printf READY', output: '' },
     });

@@ -12,7 +12,7 @@ import (
 	fltools "github.com/floegence/floret/v7/tools"
 )
 
-func TestTerminalExecYieldWaitDefaultsAndLimits(t *testing.T) {
+func TestCommandExecYieldWaitDefaultsAndLimits(t *testing.T) {
 	tests := []struct {
 		name      string
 		args      map[string]any
@@ -26,9 +26,9 @@ func TestTerminalExecYieldWaitDefaultsAndLimits(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			args := normalizeTerminalExecArgs(test.args)
+			args := normalizeCommandExecArgs(test.args)
 			yieldMS := int64(parseIntRaw(args["yield_ms"], 0))
-			if got := effectiveTerminalProcessYieldMS(yieldMS); got != test.wantYield {
+			if got := effectiveCommandProcessYieldMS(yieldMS); got != test.wantYield {
 				t.Fatalf("effective yield=%dms, want %dms", got, test.wantYield)
 			}
 		})
@@ -42,22 +42,22 @@ func TestTerminalReadReturnsOnOutputOrProcessExit(t *testing.T) {
 			process.mu.Lock()
 			process.lastSeq = 5
 			process.total += int64(len("new output\n"))
-			process.outputChunks = append(process.outputChunks, terminalProcessOutputChunk{seq: 5, data: []byte("new output\n")})
+			process.outputChunks = append(process.outputChunks, commandProcessOutputChunk{seq: 5, data: []byte("new output\n")})
 			process.cond.Broadcast()
 			process.mu.Unlock()
 		})
 		defer timer.Stop()
 
 		start := time.Now()
-		payload := readTerminalProcessForTest(t, process, 4, 1_000)
+		payload := readCommandProcessForTest(t, process, 4, 1_000)
 		if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
-			t.Fatalf("terminal_read waited %s despite new output", elapsed)
+			t.Fatalf("command_read_output waited %s despite new output", elapsed)
 		}
-		if payload["status"] != terminalProcessStatusRunning || payload["process_id"] != process.id || payload["output"] != "new output\n" {
-			t.Fatalf("terminal_read output result mismatch: %#v", payload)
+		if payload["status"] != commandProcessStatusRunning || payload["process_id"] != process.id || payload["output"] != "new output\n" {
+			t.Fatalf("command_read_output output result mismatch: %#v", payload)
 		}
 		if payload["first_seq"] != int64(5) || payload["last_seq"] != int64(5) || payload["latest_seq"] != int64(5) || payload["has_more"] != false {
-			t.Fatalf("terminal_read cursor changed unexpectedly: %#v", payload)
+			t.Fatalf("command_read_output cursor changed unexpectedly: %#v", payload)
 		}
 		assertTerminalReadHasNoBoundedWait(t, payload)
 	})
@@ -66,7 +66,7 @@ func TestTerminalReadReturnsOnOutputOrProcessExit(t *testing.T) {
 		process := newTerminalReadWaitTestProcess(4)
 		timer := time.AfterFunc(15*time.Millisecond, func() {
 			process.mu.Lock()
-			process.status = terminalProcessStatusSuccess
+			process.status = commandProcessStatusSuccess
 			process.endedAt = time.Now()
 			process.cond.Broadcast()
 			process.mu.Unlock()
@@ -74,15 +74,15 @@ func TestTerminalReadReturnsOnOutputOrProcessExit(t *testing.T) {
 		defer timer.Stop()
 
 		start := time.Now()
-		payload := readTerminalProcessForTest(t, process, 4, 1_000)
+		payload := readCommandProcessForTest(t, process, 4, 1_000)
 		if elapsed := time.Since(start); elapsed >= 500*time.Millisecond {
-			t.Fatalf("terminal_read waited %s despite process exit", elapsed)
+			t.Fatalf("command_read_output waited %s despite process exit", elapsed)
 		}
-		if payload["status"] != terminalProcessStatusSuccess || payload["process_id"] != process.id || payload["completed"] != true {
-			t.Fatalf("terminal_read did not return completed process: %#v", payload)
+		if payload["status"] != commandProcessStatusSuccess || payload["process_id"] != process.id || payload["completed"] != true {
+			t.Fatalf("command_read_output did not return completed process: %#v", payload)
 		}
 		if payload["output"] != "" || payload["last_seq"] != int64(4) || payload["latest_seq"] != int64(4) {
-			t.Fatalf("terminal_read changed cursor without output: %#v", payload)
+			t.Fatalf("command_read_output changed cursor without output: %#v", payload)
 		}
 		assertTerminalReadHasNoBoundedWait(t, payload)
 	})
@@ -92,25 +92,25 @@ func TestTerminalReadTimeoutKeepsRunningCursor(t *testing.T) {
 	process := newTerminalReadWaitTestProcess(4)
 	waitMS := int64(25)
 	start := time.Now()
-	payload := readTerminalProcessForTest(t, process, 4, waitMS)
+	payload := readCommandProcessForTest(t, process, 4, waitMS)
 	elapsed := time.Since(start)
 	if elapsed < time.Duration(waitMS-10)*time.Millisecond || elapsed > time.Second {
-		t.Fatalf("terminal_read wait=%s, expected approximately %dms", elapsed, waitMS)
+		t.Fatalf("command_read_output wait=%s, expected approximately %dms", elapsed, waitMS)
 	}
-	if payload["status"] != terminalProcessStatusRunning || payload["process_id"] != process.id || payload["completed"] != false {
-		t.Fatalf("terminal_read timeout did not preserve running process: %#v", payload)
+	if payload["status"] != commandProcessStatusRunning || payload["process_id"] != process.id || payload["completed"] != false {
+		t.Fatalf("command_read_output timeout did not preserve running process: %#v", payload)
 	}
 	if payload["output"] != "" || payload["first_seq"] != int64(0) || payload["last_seq"] != int64(4) || payload["latest_seq"] != int64(4) {
-		t.Fatalf("terminal_read timeout changed cursor: %#v", payload)
+		t.Fatalf("command_read_output timeout changed cursor: %#v", payload)
 	}
 }
 
 func TestTerminalReadQuietWaitReachesFloretRepeatGuard(t *testing.T) {
 	process := newTerminalReadWaitTestProcess(4)
 	const waitMS = int64(10)
-	payload := readTerminalProcessForTest(t, process, 4, waitMS)
+	payload := readCommandProcessForTest(t, process, 4, waitMS)
 	result, err := floretToolResultFromFlower(nil, ToolResult{
-		ToolID: "quiet-read", ToolName: "terminal_read",
+		ToolID: "quiet-read", ToolName: "command_read_output",
 		Status: toolResultStatusSuccess, Data: payload,
 	})
 	if err != nil {
@@ -137,11 +137,11 @@ func TestTerminalReadCancellationDoesNotStopProcess(t *testing.T) {
 					go func() { time.Sleep(time.Second); cancel() }()
 				}
 				start := time.Now()
-				snapshot, err := process.ReadAfter(ctx, terminalProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: terminalProcessModelReadBytes})
+				snapshot, err := process.ReadAfter(ctx, commandProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: commandProcessModelReadBytes})
 				if !errors.Is(err, context.Canceled) || snapshot.readWaitExpired || time.Since(start) > time.Second {
 					t.Fatalf("cancellation waited for deadline: snapshot=%+v err=%v elapsed=%v", snapshot, err, time.Since(start))
 				}
-				if state := process.Snapshot(); state.Status != terminalProcessStatusRunning || state.LastSeq != 4 {
+				if state := process.Snapshot(); state.Status != commandProcessStatusRunning || state.LastSeq != 4 {
 					t.Fatalf("canceling observation changed process: %+v", state)
 				}
 			})
@@ -155,12 +155,12 @@ func TestTerminalReadDeadlineAndConcurrentReaders(t *testing.T) {
 		canceled, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		type observation struct {
-			snapshot terminalProcessSnapshot
+			snapshot commandProcessSnapshot
 			err      error
 		}
 		first, second := make(chan observation, 1), make(chan observation, 1)
 		read := func(ctx context.Context, out chan observation) {
-			snapshot, err := process.ReadAfter(ctx, terminalProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: terminalProcessModelReadBytes})
+			snapshot, err := process.ReadAfter(ctx, commandProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: commandProcessModelReadBytes})
 			out <- observation{snapshot, err}
 		}
 		go read(canceled, first)
@@ -177,11 +177,11 @@ func TestTerminalReadDeadlineAndConcurrentReaders(t *testing.T) {
 		default:
 		}
 		process.mu.Lock()
-		process.status = terminalProcessStatusSuccess
+		process.status = commandProcessStatusSuccess
 		process.endedAt = time.Now()
 		process.cond.Broadcast()
 		process.mu.Unlock()
-		if got := <-second; got.err != nil || got.snapshot.Status != terminalProcessStatusSuccess || got.snapshot.readWaitExpired {
+		if got := <-second; got.err != nil || got.snapshot.Status != commandProcessStatusSuccess || got.snapshot.readWaitExpired {
 			t.Fatalf("exit observation: %+v", got)
 		}
 	})
@@ -189,7 +189,7 @@ func TestTerminalReadDeadlineAndConcurrentReaders(t *testing.T) {
 		process := newTerminalReadWaitTestProcess(4)
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
-		snapshot, err := process.ReadAfter(ctx, terminalProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: terminalProcessModelReadBytes})
+		snapshot, err := process.ReadAfter(ctx, commandProcessReadRequest{AfterSeq: 4, WaitMS: 60_000, MaxBytes: commandProcessModelReadBytes})
 		if !errors.Is(err, context.DeadlineExceeded) || snapshot.readWaitExpired {
 			t.Fatalf("caller deadline became successful wait: %+v, %v", snapshot, err)
 		}
@@ -198,8 +198,8 @@ func TestTerminalReadDeadlineAndConcurrentReaders(t *testing.T) {
 
 func TestTerminalReadImmediateObservationDoesNotQualifyAsWait(t *testing.T) {
 	process := newTerminalReadWaitTestProcess(4)
-	assertTerminalReadHasNoBoundedWait(t, readTerminalProcessForTest(t, process, 4, 0))
-	assertTerminalReadHasNoBoundedWait(t, readTerminalProcessForTest(t, process, 0, 60_000))
+	assertTerminalReadHasNoBoundedWait(t, readCommandProcessForTest(t, process, 4, 0))
+	assertTerminalReadHasNoBoundedWait(t, readCommandProcessForTest(t, process, 0, 60_000))
 }
 
 func TestTerminalReadHandlerCancellationPreservesProcess(t *testing.T) {
@@ -209,13 +209,13 @@ func TestTerminalReadHandlerCancellationPreservesProcess(t *testing.T) {
 		snapshot := buildPermissionSnapshot(FlowerPermissionFullAccess, builtInToolDefinitions(), nil)
 		snapshot.SnapshotID = "terminal-cancellation"
 		ctx := contextWithToolAuthorizationSnapshot(t.Context(), snapshot)
-		ctx = contextWithFloretToolExecutionAuthorization(ctx, "read", "terminal_read", "read-attempt", snapshot, ApprovalDecisionAllow, true, nil)
+		ctx = contextWithFloretToolExecutionAuthorization(ctx, "read", "command_read_output", "read-attempt", snapshot, ApprovalDecisionAllow, true, nil)
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		go func() { time.Sleep(time.Second); cancel() }()
 		start := time.Now()
-		handler := &builtInToolHandler{r: r, toolName: "terminal_read"}
-		result, err := handler.Execute(ctx, ToolCall{ID: "read", Name: "terminal_read", Args: map[string]any{"process_id": process.id, "after_seq": 4, "description": "Wait for existing command"}})
+		handler := &builtInToolHandler{r: r, toolName: "command_read_output"}
+		result, err := handler.Execute(ctx, ToolCall{ID: "read", Name: "command_read_output", Args: map[string]any{"process_id": process.id, "after_seq": 4, "description": "Wait for existing command"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,7 +223,7 @@ func TestTerminalReadHandlerCancellationPreservesProcess(t *testing.T) {
 		if err != nil || adapted.DispatchErr != nil || adapted.Structured["outcome"] != fltools.ResultOutcomeCanceled || adapted.BoundedWait != nil || time.Since(start) != time.Second {
 			t.Fatalf("handler cancellation lost: result=%+v err=%v elapsed=%s", adapted, err, time.Since(start))
 		}
-		if process.Snapshot().Status != terminalProcessStatusRunning {
+		if process.Snapshot().Status != commandProcessStatusRunning {
 			t.Fatal("canceling read terminated its process")
 		}
 	})
@@ -231,7 +231,7 @@ func TestTerminalReadHandlerCancellationPreservesProcess(t *testing.T) {
 
 func assertTerminalReadHasNoBoundedWait(t *testing.T, payload map[string]any) {
 	t.Helper()
-	result, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "read", ToolName: "terminal_read", Status: toolResultStatusSuccess, Data: payload})
+	result, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "read", ToolName: "command_read_output", Status: toolResultStatusSuccess, Data: payload})
 	if err != nil || result.BoundedWait != nil || payload["wait_expired"] != false {
 		t.Fatalf("early read qualified as a full wait: %#v, %v", result, err)
 	}
@@ -241,8 +241,8 @@ func TestTerminalReadModelOutputIsIncrementalAndActivityKeepsCommand(t *testing.
 	process := newTerminalReadWaitTestProcess(4)
 	process.command = "printf " + strings.Repeat("long-command-", 300)
 	process.cwd = "/task/workspace"
-	payload := readTerminalProcessForTest(t, process, 4, 0)
-	result, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "read", ToolName: "terminal_read", Status: toolResultStatusSuccess, Data: payload})
+	payload := readCommandProcessForTest(t, process, 4, 0)
+	result, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "read", ToolName: "command_read_output", Status: toolResultStatusSuccess, Data: payload})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,60 +265,60 @@ func TestTerminalReadModelOutputIsIncrementalAndActivityKeepsCommand(t *testing.
 }
 
 type terminalReadWaitTestHost struct {
-	process *terminalProcess
+	process *commandProcess
 }
 
-func (h terminalReadWaitTestHost) Start(terminalProcessStartRequest) (*terminalProcess, error) {
+func (h terminalReadWaitTestHost) Start(commandProcessStartRequest) (*commandProcess, error) {
 	return nil, errors.New("unexpected terminal process start")
 }
 
-func (h terminalReadWaitTestHost) Get(processID string) (*terminalProcess, error) {
+func (h terminalReadWaitTestHost) Get(processID string) (*commandProcess, error) {
 	if h.process == nil || h.process.id != processID {
 		return nil, errors.New("terminal process not found")
 	}
 	return h.process, nil
 }
 
-func (h terminalReadWaitTestHost) ProcessesForRun(string) []*terminalProcess {
+func (h terminalReadWaitTestHost) ProcessesForRun(string) []*commandProcess {
 	if h.process == nil {
 		return nil
 	}
-	return []*terminalProcess{h.process}
+	return []*commandProcess{h.process}
 }
 
-func newTerminalReadWaitTestProcess(lastSeq int64) *terminalProcess {
-	process := &terminalProcess{
+func newTerminalReadWaitTestProcess(lastSeq int64) *commandProcess {
+	process := &commandProcess{
 		id:         "terminal-read-test",
 		endpointID: "endpoint-test",
 		threadID:   "thread-test",
 		startedAt:  time.Now(),
-		status:     terminalProcessStatusRunning,
+		status:     commandProcessStatusRunning,
 		lastSeq:    lastSeq,
 	}
 	if lastSeq > 0 {
-		process.outputChunks = []terminalProcessOutputChunk{{seq: lastSeq, data: []byte("previous output\n")}}
+		process.outputChunks = []commandProcessOutputChunk{{seq: lastSeq, data: []byte("previous output\n")}}
 	}
 	process.cond = sync.NewCond(&process.mu)
 	return process
 }
 
-func readTerminalProcessForTest(t *testing.T, process *terminalProcess, afterSeq int64, waitMS int64) map[string]any {
+func readCommandProcessForTest(t *testing.T, process *commandProcess, afterSeq int64, waitMS int64) map[string]any {
 	t.Helper()
 	r := &run{
 		host:       runHostCapabilities{terminal: terminalReadWaitTestHost{process: process}},
 		endpointID: process.endpointID,
 		threadID:   process.threadID,
 	}
-	result, err := r.toolTerminalReadWithWait(t.Context(), process.id, afterSeq, waitMS)
+	result, err := r.toolCommandReadOutputWithWait(t.Context(), process.id, afterSeq, waitMS)
 	if err != nil {
-		t.Fatalf("terminal_read: %v", err)
+		t.Fatalf("command_read_output: %v", err)
 	}
 	payload, ok := result.(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_read returned %T, want map payload", result)
+		t.Fatalf("command_read_output returned %T, want map payload", result)
 	}
 	if payload["operation"] != "read" {
-		t.Fatalf("terminal_read operation=%v, want read", payload["operation"])
+		t.Fatalf("command_read_output operation=%v, want read", payload["operation"])
 	}
 	return payload
 }

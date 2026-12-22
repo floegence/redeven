@@ -206,107 +206,107 @@ func TestBuiltInToolDefinitions_ApplyPatchContractIsCanonical(t *testing.T) {
 func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 	t.Parallel()
 
-	var terminalExec, terminalRead, terminalTerminate, computerTargets ToolDef
+	var commandExec, terminalRead, terminalTerminate, computerTargets ToolDef
 	for _, def := range builtInToolDefinitions() {
 		switch def.Name {
-		case "terminal_exec":
-			terminalExec = def
-		case "terminal_read":
+		case "command_run":
+			commandExec = def
+		case "command_read_output":
 			terminalRead = def
-		case "terminal_terminate":
+		case "command_terminate":
 			terminalTerminate = def
 		case "computer_list_targets":
 			computerTargets = def
 		}
 	}
-	if terminalExec.Name == "" || terminalRead.Name == "" || terminalTerminate.Name == "" {
-		t.Fatalf("terminal definitions missing: exec=%q read=%q terminate=%q", terminalExec.Name, terminalRead.Name, terminalTerminate.Name)
+	if commandExec.Name == "" || terminalRead.Name == "" || terminalTerminate.Name == "" {
+		t.Fatalf("terminal definitions missing: exec=%q read=%q terminate=%q", commandExec.Name, terminalRead.Name, terminalTerminate.Name)
 	}
 
 	var execSchema map[string]any
-	if err := json.Unmarshal(terminalExec.InputSchema, &execSchema); err != nil {
+	if err := json.Unmarshal(commandExec.InputSchema, &execSchema); err != nil {
 		t.Fatalf("parse schema: %v", err)
 	}
 	if ap, ok := execSchema["additionalProperties"].(bool); !ok || ap {
-		t.Fatalf("terminal_exec must keep a closed schema: %#v", execSchema["additionalProperties"])
+		t.Fatalf("command_run must keep a closed schema: %#v", execSchema["additionalProperties"])
 	}
 	execProps, ok := execSchema["properties"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_exec schema missing properties: %#v", execSchema)
+		t.Fatalf("command_run schema missing properties: %#v", execSchema)
 	}
 	yieldSchema, ok := execProps["yield_ms"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_exec schema missing yield_ms: %#v", execProps)
+		t.Fatalf("command_run schema missing yield_ms: %#v", execProps)
 	}
 	if _, ok := execProps["timeout_ms"]; ok {
-		t.Fatalf("terminal_exec schema retained timeout_ms: %#v", execProps)
+		t.Fatalf("command_run schema retained timeout_ms: %#v", execProps)
 	}
 	if fmt.Sprint(yieldSchema["type"]) != "integer" || fmt.Sprint(yieldSchema["maximum"]) != "30000" {
 		t.Fatalf("yield_ms maximum=%v, want 30000", yieldSchema["maximum"])
 	}
 	stdinSchema, ok := execProps["stdin"].(map[string]any)
 	if !ok || !strings.Contains(fmt.Sprint(stdinSchema["description"]), "does not close stdin or send EOF") {
-		t.Fatal("terminal_exec stdin must describe its interactive input boundary")
+		t.Fatal("command_run stdin must describe its interactive input boundary")
 	}
-	if !strings.Contains(terminalExec.Description, "exit_code") || !strings.Contains(terminalExec.Description, "status=running") || !strings.Contains(terminalExec.Description, "process_id") || !strings.Contains(terminalExec.Description, "Waits 5 seconds by default") || !strings.Contains(terminalExec.Description, "not the command's runtime") || !strings.Contains(fmt.Sprint(stdinSchema["description"]), "Echo alone is not command completion") {
-		t.Fatal("terminal_exec must distinguish completion, running processes and PTY echo")
+	if !strings.Contains(commandExec.Description, "exit_code") || !strings.Contains(commandExec.Description, "status=running") || !strings.Contains(commandExec.Description, "process_id") || !strings.Contains(commandExec.Description, "Waits 5 seconds by default") || !strings.Contains(commandExec.Description, "not the command's runtime") || !strings.Contains(fmt.Sprint(stdinSchema["description"]), "Echo alone is not command completion") {
+		t.Fatal("command_run must distinguish completion, running processes and PTY echo")
 	}
-	if !strings.Contains(terminalExec.Description, "without starting a new conversation turn") || !strings.Contains(terminalExec.Description, "Use terminal_read to observe progress and completion") {
-		t.Fatal("terminal_exec must explain passive completion and explicit observation")
+	if !strings.Contains(commandExec.Description, "without starting a new conversation turn") || !strings.Contains(commandExec.Description, "Use command_read_output to observe progress and completion") {
+		t.Fatal("command_run must explain passive completion and explicit observation")
 	}
 	yieldDescription := fmt.Sprint(yieldSchema["description"])
 	for _, phrase := range []string{"foreground", "nohup", "setsid", "PTY process group", "unsupported"} {
-		if !strings.Contains(terminalExec.Description, phrase) {
-			t.Fatalf("terminal_exec must explain process ownership: missing %q", phrase)
+		if !strings.Contains(commandExec.Description, phrase) {
+			t.Fatalf("command_run must explain process ownership: missing %q", phrase)
 		}
 	}
-	if strings.Contains(terminalExec.Description, "managed browser") || !strings.Contains(computerTargets.Description, "managed browser") {
+	if strings.Contains(commandExec.Description, "managed browser") || !strings.Contains(computerTargets.Description, "managed browser") {
 		t.Fatal("managed browser guidance must belong to computer target discovery, not terminal execution")
 	}
 	if !strings.Contains(yieldDescription, "omitted or 0 uses 5000") || !strings.Contains(yieldDescription, "command runtime timeout") {
-		t.Fatalf("terminal_exec yield_ms description must explain its default and scope: %q", yieldDescription)
+		t.Fatalf("command_run yield_ms description must explain its default and scope: %q", yieldDescription)
 	}
 
 	var readSchema map[string]any
 	if err := json.Unmarshal(terminalRead.InputSchema, &readSchema); err != nil {
-		t.Fatalf("parse terminal_read schema: %v", err)
+		t.Fatalf("parse command_read_output schema: %v", err)
 	}
 	readProps, ok := readSchema["properties"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_read schema missing properties: %#v", readSchema)
+		t.Fatalf("command_read_output schema missing properties: %#v", readSchema)
 	}
 	descriptionSchema, ok := readProps["description"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_read schema missing description: %#v", readProps)
+		t.Fatalf("command_read_output schema missing description: %#v", readProps)
 	}
 	if fmt.Sprint(descriptionSchema["minLength"]) != "1" || fmt.Sprint(descriptionSchema["maxLength"]) != "120" {
-		t.Fatalf("terminal_read description bounds=%#v, want 1..120", descriptionSchema)
+		t.Fatalf("command_read_output description bounds=%#v, want 1..120", descriptionSchema)
 	}
 	description := strings.ToLower(fmt.Sprint(descriptionSchema["description"]))
 	if !strings.Contains(description, "user's language") || !strings.Contains(description, "command/task") {
-		t.Fatalf("terminal_read description guidance is incomplete: %q", description)
+		t.Fatalf("command_read_output description guidance is incomplete: %q", description)
 	}
 	afterSeqSchema, ok := readProps["after_seq"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_read schema missing after_seq: %#v", readProps)
+		t.Fatalf("command_read_output schema missing after_seq: %#v", readProps)
 	}
 	afterSeqDescription := strings.ToLower(fmt.Sprint(afterSeqSchema["description"]))
 	if !strings.Contains(afterSeqDescription, "0 for the first read") || !strings.Contains(afterSeqDescription, "previous result's last_seq unchanged") {
-		t.Fatalf("terminal_read after_seq guidance is incomplete: %q", afterSeqDescription)
+		t.Fatalf("command_read_output after_seq guidance is incomplete: %q", afterSeqDescription)
 	}
 	for _, removed := range []string{"wait_ms", "max_bytes"} {
 		if _, exists := readProps[removed]; exists {
-			t.Fatalf("terminal_read schema retained %s: %#v", removed, readProps)
+			t.Fatalf("command_read_output schema retained %s: %#v", removed, readProps)
 		}
 	}
 	required, _ := readSchema["required"].([]any)
 	if !containsAnyString(required, "process_id") || containsAnyString(required, "description") || !containsAnyString(required, "after_seq") {
-		t.Fatalf("terminal_read required=%#v, want process_id and after_seq only", required)
+		t.Fatalf("command_read_output required=%#v, want process_id and after_seq only", required)
 	}
 	toolDescription := strings.ToLower(terminalRead.Description)
 	for _, phrase := range []string{
 		"bounded output page after after_seq",
-		fmt.Sprintf("waits up to %d seconds", terminalProcessModelReadWaitMS/1000),
+		fmt.Sprintf("waits up to %d seconds", commandProcessModelReadWaitMS/1000),
 		"returning sooner on output or exit",
 		"wait_expired does not stop the command",
 		"command completion does not start a new conversation turn",
@@ -315,35 +315,35 @@ func TestBuiltInToolDefinitions_TerminalSchemasAreCanonical(t *testing.T) {
 		"unavailable observation does not prove the command stopped",
 	} {
 		if !strings.Contains(toolDescription, phrase) {
-			t.Fatalf("terminal_read description missing %q: %q", phrase, terminalRead.Description)
+			t.Fatalf("command_read_output description missing %q: %q", phrase, terminalRead.Description)
 		}
 	}
-	if terminalProcessModelReadWaitMS != 60_000 {
-		t.Fatalf("model terminal_read wait=%dms, want 60000ms", terminalProcessModelReadWaitMS)
+	if commandProcessModelReadWaitMS != 60_000 {
+		t.Fatalf("model command_read_output wait=%dms, want 60000ms", commandProcessModelReadWaitMS)
 	}
 
 	var terminateSchema map[string]any
 	if err := json.Unmarshal(terminalTerminate.InputSchema, &terminateSchema); err != nil {
-		t.Fatalf("parse terminal_terminate schema: %v", err)
+		t.Fatalf("parse command_terminate schema: %v", err)
 	}
 	terminateProps, ok := terminateSchema["properties"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_terminate schema missing properties: %#v", terminateSchema)
+		t.Fatalf("command_terminate schema missing properties: %#v", terminateSchema)
 	}
 	terminateDescriptionSchema, ok := terminateProps["description"].(map[string]any)
 	if !ok {
-		t.Fatalf("terminal_terminate schema missing description: %#v", terminateProps)
+		t.Fatalf("command_terminate schema missing description: %#v", terminateProps)
 	}
 	if fmt.Sprint(terminateDescriptionSchema["minLength"]) != "1" || fmt.Sprint(terminateDescriptionSchema["maxLength"]) != "120" {
-		t.Fatalf("terminal_terminate description bounds=%#v, want 1..120", terminateDescriptionSchema)
+		t.Fatalf("command_terminate description bounds=%#v, want 1..120", terminateDescriptionSchema)
 	}
 	terminateDescription := strings.ToLower(fmt.Sprint(terminateDescriptionSchema["description"]))
 	if !strings.Contains(terminateDescription, "user's language") || !strings.Contains(terminateDescription, "command/task being stopped") {
-		t.Fatalf("terminal_terminate description guidance is incomplete: %q", terminateDescription)
+		t.Fatalf("command_terminate description guidance is incomplete: %q", terminateDescription)
 	}
 	terminateRequired, _ := terminateSchema["required"].([]any)
 	if !containsAnyString(terminateRequired, "process_id") || containsAnyString(terminateRequired, "description") {
-		t.Fatalf("terminal_terminate required=%#v, want process_id only", terminateRequired)
+		t.Fatalf("command_terminate required=%#v, want process_id only", terminateRequired)
 	}
 }
 

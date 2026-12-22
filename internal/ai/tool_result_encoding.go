@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/logsafe"
@@ -255,7 +256,7 @@ func ownsModelOutputBoundary(name string) bool {
 	if name == "content_read" {
 		return true
 	}
-	if isComputerUseTool(name) || completeReportTool(name) || commandProcessTool(name) || sharedTerminalTool(name) {
+	if isComputerUseTool(name) || completeReportTool(name) || toolnames.IsCommand(name) || toolnames.IsSharedTerminal(name) {
 		return true
 	}
 	switch name {

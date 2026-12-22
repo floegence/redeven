@@ -78,7 +78,7 @@ await session.run(async () => {
         const id = 'inspect-' + index;
         item = {
           type: 'function_call',
-          name: 'terminal_exec',
+          name: 'command_run',
           id,
           call_id: id,
           arguments: JSON.stringify({

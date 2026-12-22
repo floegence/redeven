@@ -799,7 +799,7 @@ it('prepares a reopened child against its new baseline without exposing the cach
 
 function reviewedCommand(done: boolean): FlowerRuntimeCurrentItem {
   const source = tool('reviewed', done ? 'success' : 'running');
-  return { ...source, activity: { ...source.activity!, tool_name: 'terminal_exec', presentation: {
+  return { ...source, activity: { ...source.activity!, tool_name: 'command_run', presentation: {
     renderer: 'terminal', label: 'Check report', payload: { operation: 'exec', command: 'cat report.txt', output: done ? 'ready' : '' },
     chips: done ? [{ kind: 'workspace_review', label: 'Workspace review', value: 'allow' }] : [],
   } } };

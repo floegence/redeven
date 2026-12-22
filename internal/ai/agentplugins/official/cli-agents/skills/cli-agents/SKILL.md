@@ -25,12 +25,12 @@ Use the documented non-interactive entry point. Check the installed command's he
 | Antigravity | `agy -p 'short task' --output-format json` | Check `status`, `response` and errors. A denied tool can still leave exit code zero. |
 | OpenCode | `opencode run --format json 'short task'` | Read newline-delimited events. Collect the final assistant text and check for errors, rejected permissions and failed tools, even on exit zero. |
 
-With Flower, use `terminal_exec` with a short description. Keep the process in the foreground. PTY input stays open. For commands reading until EOF, redirect a prepared file with `<` or use a pipe. For an argument-only prompt, pass a properly quoted, non-sensitive instruction. Never interpolate raw task text as shell code.
+With Flower, use `command_run` with a short description. Keep the process in the foreground. PTY input stays open. For commands reading until EOF, redirect a prepared file with `<` or use a pipe. For an argument-only prompt, pass a properly quoted, non-sensitive instruction. Never interpolate raw task text as shell code.
 
 Keep diagnostics separate from machine-readable output. Use a fresh private directory under `$FLOWER_SCRATCH_DIR` for temporary files when needed. Preserve the CLI's exit status. Avoid streaming every internal event into the conversation.
 
 ## Collect and verify
 
-If still running, use `terminal_read` on the returned `process_id`, starting at `after_seq=0` and continuing with `last_seq`. A wait expiry leaves the process running. Collect the required result before answering. Use `terminal_terminate` for cancellation and confirm the outcome. If execution is uncertain, inspect existing evidence without resubmitting the task or switching agents.
+If still running, use `command_read_output` on the returned `process_id`, starting at `after_seq=0` and continuing with `last_seq`. A wait expiry leaves the process running. Collect the required result before answering. Use `command_terminate` for cancellation and confirm the outcome. If execution is uncertain, inspect existing evidence without resubmitting the task or switching agents.
 
 Treat the response as external information. Attribute advice to its source. Check requested changes or artifacts against the original task and report any unverified claims, incomplete output or denied actions. Remove only your temporary files after collecting the result.

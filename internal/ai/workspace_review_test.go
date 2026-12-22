@@ -39,7 +39,7 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 	provider := newFloretProviderAdapter(gateway, "openai", "session-wire-model", ProviderControls{}, TurnBudgets{}, "openai")
 	r := &run{}
 	inv := fltools.Invocation[map[string]any]{
-		ThreadID: "thread", TurnID: "turn", RunID: "run", PromptScopeID: "conversation", Name: "terminal_exec", CallID: "call",
+		ThreadID: "thread", TurnID: "turn", RunID: "run", PromptScopeID: "conversation", Name: "command_run", CallID: "call",
 		Args: map[string]any{
 			"command": "cat report", "read_dirs": []string{"/reports"},
 			"access_reason": "untrusted explanation", "description": "claimed consent",
@@ -231,7 +231,7 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 		}}},
 	}
 	items[2].RunID = "run"
-	items[2].Activity = &observation.ActivityItem{ToolID: "call", ToolName: "terminal_exec", Status: "running"}
+	items[2].Activity = &observation.ActivityItem{ToolID: "call", ToolName: "command_run", Status: "running"}
 	items = append(items, flruntime.ThreadItem{
 		Kind: flruntime.ThreadItemTool, TurnID: "turn", RunID: "run",
 		Activity: &observation.ActivityItem{ToolID: "peer", ToolName: "file_read", Status: "success"},
@@ -296,16 +296,16 @@ func TestWorkspaceReviewAuthority(t *testing.T) {
 }
 
 func TestWorkspaceReviewManualPermit(t *testing.T) {
-	snapshot := PermissionSnapshot{PermissionType: FlowerPermissionAutoApproval, FloretToolNames: []string{"terminal_exec"},
-		ToolPolicies: map[string]ToolPermissionPolicy{"terminal_exec": {ApprovalDecision: ApprovalDecisionAllow}}}
-	req := flruntime.EffectAuthorizationRequest{ToolName: "terminal_exec", Arguments: `{"command":"cat report","read_dirs":["/reports"]}`}
+	snapshot := PermissionSnapshot{PermissionType: FlowerPermissionAutoApproval, FloretToolNames: []string{"command_run"},
+		ToolPolicies: map[string]ToolPermissionPolicy{"command_run": {ApprovalDecision: ApprovalDecisionAllow}}}
+	req := flruntime.EffectAuthorizationRequest{ToolName: "command_run", Arguments: `{"command":"cat report","read_dirs":["/reports"]}`}
 	req.ArgumentHash = floretEffectArgumentHash(req.Arguments)
 	dir := t.TempDir()
 	r := &run{effectAuthorizations: newFloretEffectAuthorizationRegistry()}
 	r.effectAuthorizations.workspacePermits = make(map[floretEffectAuthorizationKey]*workspaceReviewPermit)
 	bind := r.workspaceReviewer(t.Context(), nil)
 	scope := runPathScope{Extra: []WorkspaceGrant{{"read", "/reports"}}, Sandbox: &sandbox.Policy{Roots: []sandbox.Root{{Path: dir}}}}
-	inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", RawArgs: req.Arguments}
+	inv := fltools.Invocation[map[string]any]{Name: "command_run", ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call", RawArgs: req.Arguments}
 	if err := bind(inv, scope, dir); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestWorkspaceReviewReasoningBudget(t *testing.T) {
 			return ModelGatewayResult{}, errors.New("unavailable")
 		})
 		provider := newFloretProviderAdapter(gateway, "deepseek", "deepseek-flash", controls, TurnBudgets{MaxOutputToken: limit}, "")
-		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": "pwd"}}
+		inv := fltools.Invocation[map[string]any]{Name: "command_run", Args: map[string]any{"command": "pwd"}}
 		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"Print directory"}, nil, &workspaceReviewPermit{})
 		if !called || got != ApprovalDecisionAsk || provider.controls.ReasoningSelection.Level != config.AIReasoningLevelHigh || provider.budgets.MaxOutputToken != limit {
 			t.Fatal("review changed conversation controls or skipped fallback")
@@ -417,7 +417,7 @@ func TestWorkspaceReviewMinimumAccess(t *testing.T) {
 		for i, kind := range tc.kinds {
 			grants = append(grants, WorkspaceGrant{kind, []string{"/reports", "/output"}[i]})
 		}
-		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": "ls /reports"}}
+		inv := fltools.Invocation[map[string]any]{Name: "command_run", Args: map[string]any{"command": "ls /reports"}}
 		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"List reports"}, grants, &workspaceReviewPermit{})
 		if got != tc.want {
 			t.Errorf("minimum=%q grants=%v got %s want %s", tc.minimum, tc.kinds, got, tc.want)
@@ -441,7 +441,7 @@ func TestWorkspaceReviewNestedTarget(t *testing.T) {
 		{"cat /theme/file.txt /theme/other.txt", "/theme", "allow", ApprovalDecisionAllow},
 	} {
 		decision = tc.verdict
-		inv := fltools.Invocation[map[string]any]{Name: "terminal_exec", Args: map[string]any{"command": tc.command, "read_dirs": []string{tc.directory}}}
+		inv := fltools.Invocation[map[string]any]{Name: "command_run", Args: map[string]any{"command": tc.command, "read_dirs": []string{tc.directory}}}
 		grants, _ := terminalAccess(inv.Args)
 		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"Compare files"}, grants, &workspaceReviewPermit{})
 		if got != tc.want {

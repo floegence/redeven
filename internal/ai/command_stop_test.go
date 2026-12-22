@@ -23,12 +23,12 @@ func TestTerminalStopPreservesConcurrentNormalExit(t *testing.T) {
 			}
 			drained := make(chan struct{})
 			close(drained)
-			process := &terminalProcess{cmd: cmd, status: terminalProcessStatusRunning, terminationRequested: true, readDone: drained, reapedDone: make(chan struct{})}
+			process := &commandProcess{cmd: cmd, status: commandProcessStatusRunning, terminationRequested: true, readDone: drained, reapedDone: make(chan struct{})}
 			process.cond = sync.NewCond(&process.mu)
 			process.waitLoop()
-			want := terminalProcessStatusSuccess
+			want := commandProcessStatusSuccess
 			if exit == "1" {
-				want = terminalProcessStatusError
+				want = commandProcessStatusError
 			}
 			if got := process.Snapshot().Status; got != want {
 				t.Fatalf("concurrent exit %s became %s", exit, got)
@@ -38,7 +38,7 @@ func TestTerminalStopPreservesConcurrentNormalExit(t *testing.T) {
 				if snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeCommandFailed || snapshot.ExitCode != 1 {
 					t.Fatalf("normal exit classified as runtime uncertainty: %#v", snapshot)
 				}
-				if terminalProcessResultPayload(snapshot)["completed"] != true {
+				if commandProcessResultPayload(snapshot)["completed"] != true {
 					t.Fatal("normal nonzero exit did not retain completion")
 				}
 			}
@@ -47,7 +47,7 @@ func TestTerminalStopPreservesConcurrentNormalExit(t *testing.T) {
 }
 
 func TestTerminalStopReturnsTerminationFailureWithoutWaiting(t *testing.T) {
-	process := &terminalProcess{status: terminalProcessStatusRunning, reapedDone: make(chan struct{})}
+	process := &commandProcess{status: commandProcessStatusRunning, reapedDone: make(chan struct{})}
 	process.cond = sync.NewCond(&process.mu)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -56,7 +56,7 @@ func TestTerminalStopReturnsTerminationFailureWithoutWaiting(t *testing.T) {
 	if err == nil || errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Fatalf("termination failure was hidden or blocked: %v", err)
 	}
-	if snapshot.Status != terminalProcessStatusRunning || process.terminationRequested {
+	if snapshot.Status != commandProcessStatusRunning || process.terminationRequested {
 		t.Fatalf("failed termination was marked confirmed: %#v", snapshot)
 	}
 }
@@ -66,7 +66,7 @@ func TestTerminalStopRequiresOutputDrain(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	process := &terminalProcess{cmd: cmd, status: terminalProcessStatusRunning, readDone: make(chan struct{}), reapedDone: make(chan struct{})}
+	process := &commandProcess{cmd: cmd, status: commandProcessStatusRunning, readDone: make(chan struct{}), reapedDone: make(chan struct{})}
 	process.cond = sync.NewCond(&process.mu)
 	process.waitLoop()
 	_, err := process.WaitForYieldContext(t.Context(), 10000)
@@ -76,11 +76,11 @@ func TestTerminalStopRequiresOutputDrain(t *testing.T) {
 }
 
 func TestTerminalGrepNoMatchesRetainsCompletedOutput(t *testing.T) {
-	manager := newTerminalProcessManager()
+	manager := newCommandProcessManager()
 	t.Cleanup(func() { _ = manager.Close(context.Background()) })
-	process, err := manager.Start(terminalProcessStartRequest{
+	process, err := manager.Start(commandProcessStartRequest{
 		ProcessID: "grep-no-matches", EndpointID: "env", ThreadID: "thread", RunID: "run", TurnID: "turn",
-		ToolID: "tool", ToolName: "terminal_exec", Command: "printf 'absent\n' | /usr/bin/grep -c present", CwdAbs: t.TempDir(), Shell: "/bin/sh", Env: []string{"HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"},
+		ToolID: "tool", ToolName: "command_run", Command: "printf 'absent\n' | /usr/bin/grep -c present", CwdAbs: t.TempDir(), Shell: "/bin/sh", Env: []string{"HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestTerminalGrepNoMatchesRetainsCompletedOutput(t *testing.T) {
 		t.Fatal("grep did not finish")
 	}
 	snapshot := process.Snapshot()
-	if snapshot.ExitCode != 1 || strings.TrimSpace(snapshot.Output) != "0" || snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeCommandFailed || terminalProcessResultPayload(snapshot)["completed"] != true {
+	if snapshot.ExitCode != 1 || strings.TrimSpace(snapshot.Output) != "0" || snapshot.Error == nil || snapshot.Error.Code != aitools.ErrorCodeCommandFailed || commandProcessResultPayload(snapshot)["completed"] != true {
 		t.Fatalf("grep completion facts lost: %+v", snapshot)
 	}
 }

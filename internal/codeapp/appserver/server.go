@@ -2622,7 +2622,7 @@ func auditURLHost(raw string) (scheme string, host string) {
 	return strings.TrimSpace(u.Scheme), strings.TrimSpace(u.Host)
 }
 
-func terminalProcessAuditDetail(processID string, inputBytes *int) map[string]any {
+func commandProcessAuditDetail(processID string, inputBytes *int) map[string]any {
 	detail := map[string]any{
 		"process_id": strings.TrimSpace(processID),
 	}
@@ -5726,13 +5726,13 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			if !ok || !g.requireAIService(w, aiSvc) {
 				return
 			}
-			_, err := aiSvc.TerminateTerminalProcess(r.Context(), meta, parts[2], parts[3], threadID)
+			_, err := aiSvc.TerminateCommandProcess(r.Context(), meta, parts[2], parts[3], threadID)
 			if err != nil {
-				g.appendAudit(meta, "ai_terminal_process_terminate", "failure", terminalProcessAuditDetail(parts[3], nil), err)
+				g.appendAudit(meta, "ai_terminal_process_terminate", "failure", commandProcessAuditDetail(parts[3], nil), err)
 				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "command stop unconfirmed"})
 				return
 			}
-			g.appendAudit(meta, "ai_terminal_process_terminate", "success", terminalProcessAuditDetail(parts[3], nil), nil)
+			g.appendAudit(meta, "ai_terminal_process_terminate", "success", commandProcessAuditDetail(parts[3], nil), nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true})
 			return
 		case action == "task-materials" && len(parts) == 2 && r.Method == http.MethodGet:
@@ -6991,13 +6991,13 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid after_seq"})
 				return
 			}
-			out, err := aiSvc.ReadTerminalProcess(r.Context(), meta, runID, processID, afterSeq, query.Get("thread_id"))
+			out, err := aiSvc.ReadCommandProcess(r.Context(), meta, runID, processID, afterSeq, query.Get("thread_id"))
 			if err != nil {
-				g.appendAudit(meta, "ai_terminal_process_read", "failure", terminalProcessAuditDetail(processID, nil), err)
+				g.appendAudit(meta, "ai_terminal_process_read", "failure", commandProcessAuditDetail(processID, nil), err)
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "terminal live output unavailable"})
 				return
 			}
-			g.appendAudit(meta, "ai_terminal_process_read", "success", terminalProcessAuditDetail(processID, nil), nil)
+			g.appendAudit(meta, "ai_terminal_process_read", "success", commandProcessAuditDetail(processID, nil), nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
 			return
 
@@ -7015,25 +7015,25 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
 				return
 			}
-			out, err := aiSvc.WriteTerminalProcess(r.Context(), meta, runID, processID, body.Input)
+			out, err := aiSvc.WriteCommandProcess(r.Context(), meta, runID, processID, body.Input)
 			inputBytes := len(body.Input)
 			if err != nil {
-				g.appendAudit(meta, "ai_terminal_process_write", "failure", terminalProcessAuditDetail(processID, &inputBytes), err)
+				g.appendAudit(meta, "ai_terminal_process_write", "failure", commandProcessAuditDetail(processID, &inputBytes), err)
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "terminal action failed"})
 				return
 			}
-			g.appendAudit(meta, "ai_terminal_process_write", "success", terminalProcessAuditDetail(processID, &inputBytes), nil)
+			g.appendAudit(meta, "ai_terminal_process_write", "success", commandProcessAuditDetail(processID, &inputBytes), nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
 			return
 
 		case "terminate":
-			out, err := aiSvc.TerminateTerminalProcess(r.Context(), meta, runID, processID)
+			out, err := aiSvc.TerminateCommandProcess(r.Context(), meta, runID, processID)
 			if err != nil {
-				g.appendAudit(meta, "ai_terminal_process_terminate", "failure", terminalProcessAuditDetail(processID, nil), err)
+				g.appendAudit(meta, "ai_terminal_process_terminate", "failure", commandProcessAuditDetail(processID, nil), err)
 				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "terminal action failed"})
 				return
 			}
-			g.appendAudit(meta, "ai_terminal_process_terminate", "success", terminalProcessAuditDetail(processID, nil), nil)
+			g.appendAudit(meta, "ai_terminal_process_terminate", "success", commandProcessAuditDetail(processID, nil), nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: out})
 			return
 

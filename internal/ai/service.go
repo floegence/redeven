@@ -268,7 +268,7 @@ type Service struct {
 	workflowExtensions map[string]*Service // extension-only managers, keyed by Store-issued workflow ID
 	skillManager       *skillManager
 	mcpManager         *mcpManager
-	terminalProcesses  *terminalProcessManager
+	commandProcesses   *commandProcessManager
 	workerAgents       *workerAgentManager
 
 	flowerReadStateCleaner    FlowerReadStateCleaner
@@ -704,8 +704,8 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		svc.publishCanonicalThreadSummary,
 		svc.handleCanonicalThreadSummaryFailure,
 	)
-	svc.terminalProcesses = newTerminalProcessManager()
-	svc.terminalProcesses.SetWorkloadAdmission(opts.WorkloadAdmission)
+	svc.commandProcesses = newCommandProcessManager()
+	svc.commandProcesses.SetWorkloadAdmission(opts.WorkloadAdmission)
 	if opts.ProjectThreads != nil && opts.ProjectWorkers != nil && opts.temporaryParent == nil {
 		svc.workerAgents = newWorkerAgentManager(lifecycleCtx, opts.WorkloadAdmission)
 		svc.workerAgents.store = opts.ProjectWorkers
@@ -765,10 +765,10 @@ func (s *Service) closeService() error {
 		t.release()
 	}
 	responsesPool := s.openAIConnections
-	terminalProcesses := s.terminalProcesses
+	commandProcesses := s.commandProcesses
 	workerAgents := s.workerAgents
 	targetExecutor := s.targetToolExecutor
-	s.terminalProcesses = nil
+	s.commandProcesses = nil
 	s.workerAgents = nil
 	ts := s.threadsDB
 	closeFloret := s.closeFloret
@@ -812,9 +812,9 @@ func (s *Service) closeService() error {
 	s.releaseAllAIWorkloadLeases()
 
 	var terminalCloseErr error
-	if terminalProcesses != nil {
+	if commandProcesses != nil {
 		closeCtx, closeCancel := context.WithTimeout(context.Background(), waitTO)
-		terminalCloseErr = terminalProcesses.Close(closeCtx)
+		terminalCloseErr = commandProcesses.Close(closeCtx)
 		closeCancel()
 	}
 	var targetCloseErr error

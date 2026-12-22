@@ -24,9 +24,9 @@ it('shows the current tool heading on a folded published sequence until the turn
   const older: ReadingNode = { ...process, key: { kind: 'sequence', id: 'older' }, tool_count: 12 };
   let version = 1, settled = false;
   const heading = (id: number) => id === 3
-    ? { item_id: 'tool-3', name: 'terminal_read', renderer: 'terminal', description: 'Check command output', status: 'running' }
+    ? { item_id: 'tool-3', name: 'command_read_output', renderer: 'terminal', description: 'Check command output', status: 'running' }
     : id === 4 ? { item_id: 'tool-4', name: 'file_apply_patch', renderer: 'patch', status: 'running', edit: { display_name: 'App.tsx', line: 13322, files: 1, additions: 13, deletions: 22 } }
-    : { item_id: `tool-${id}`, name: 'terminal_exec', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' };
+    : { item_id: `tool-${id}`, name: 'command_run', renderer: 'terminal', description: `Inspect build ${id}`, status: 'running' };
   const group = (): ReadingNode => ({ ...process, key: { kind: 'sequence', id: 'current' }, tool_count: 320, sequence_previews: settled ? undefined : version === 2 ? [heading(2), heading(1)] : [heading(version)] });
   const example = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `tool-${version}` }, tool: heading(version) });
   const standalone = (): ReadingNode => ({ ...process, key: { kind: 'item', id: `single-${version}` }, tool: { ...heading(version), description: `Verify result ${version}` } });
@@ -101,7 +101,7 @@ it.each(['single', 'agent-goal'])('excludes reasoning from the process edge and 
   const trailing: ReadingNode = { ...group, key: { kind: 'sequence', id: 'trailing' }, tool_count: 2 };
   const grouped = shape === 'single' ? [group] : [goal, group, receipt, trailing];
   const tools = (prefix: string, count: number): ReadingNode[] => Array.from({ length: count }, (_, index) => ({ ...process,
-    key: { kind: 'item', id: `${prefix}-${index}` }, tool: { name: 'terminal_exec', status: 'success', description: `Inspect ${prefix} ${index}` } }));
+    key: { kind: 'item', id: `${prefix}-${index}` }, tool: { name: 'command_run', status: 'success', description: `Inspect ${prefix} ${index}` } }));
   let stage = 0, revision: number | undefined;
   const history = () => publishedTranscript(seed, [process], 0, { leaf: `leaf-${Math.min(stage, 2)}`, current: { view_version: stage + 1, activity: 'active', turn_id: 'turn', run_id: 'run', run_progress: { phase: 'streaming' },
     items: stage === 0 ? [thought('first')] : stage >= 3 ? [thought('second')] : [] }, turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
@@ -190,7 +190,7 @@ it('keeps the reply paragraphs and table stationary as the active draft is publi
 
 it('folds the agent goal and both adjacent sequences into one six-call disclosure', async () => {
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
-  const tool = (id: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status: 'success', description: id } });
+  const tool = (id: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'command_run', status: 'success', description: id } });
   const goal: ReadingNode = { ...tool('goal-item'), tool: { name: 'goal_manage', status: 'success', facts: 8, goal: { operation: 'set', version: 0, applied: true } } };
   const sequence = (id: string, count: number): ReadingNode => ({ ...process, key: { kind: 'sequence', id }, tool_count: count });
   const first = sequence('first', 3), second = sequence('second', 2);
@@ -224,7 +224,7 @@ it('shows a published single call with its receipt directly, including after reo
   }));
   const first: ReadingNode = { ...process, revision: 3, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', canonical_ordinal: 2, thinking_detail_bytes: content.length,
     output_started_at: process.created_at, output_ended_at: '2026-11-29T16:01:59.999Z', text: 'Private historical reasoning' } };
-  const call: ReadingNode = { ...process, key: { kind: 'item', id: 'call' }, tool: { name: 'terminal_exec', status: 'success', description: 'List files' } };
+  const call: ReadingNode = { ...process, key: { kind: 'item', id: 'call' }, tool: { name: 'command_run', status: 'success', description: 'List files' } };
   const { root, requests } = await openPublishedProcess([process], new Map([[readingIdentity(process.key), [text, sequence]],
     [readingIdentity(sequence.key), [first, call]]]), { turn: turn() }, undefined, read);
   const toggle = root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!;
@@ -284,7 +284,7 @@ it('retains the five weather tools and their failures with two private sources r
 it('separates single and grouped tools from surrounding prose with quiet titles', async () => {
   const base: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const prose = (id: string): ReadingNode => ({ ...base, key: { kind: 'item', id }, item: { kind: 'assistant', text: id, canonical_ordinal: 1 } });
-  const single: ReadingNode = { ...base, key: { kind: 'item', id: 'tool' }, tool: { name: 'terminal_exec', renderer: 'terminal', description: 'Inspect build', status: 'success' } };
+  const single: ReadingNode = { ...base, key: { kind: 'item', id: 'tool' }, tool: { name: 'command_run', renderer: 'terminal', description: 'Inspect build', status: 'success' } };
   const group: ReadingNode = { ...base, key: { kind: 'sequence', id: 'tools' }, tool_count: 99 };
   const rows = [prose('before'), single, prose('middle'), group, prose('after')];
   const { root } = await openPublishedProcess([base], new Map([[readingIdentity(base.key), rows]]), { turn: turn() });
@@ -308,7 +308,7 @@ it.each([{ width: 1200, touch: false }, { width: 390, touch: true }])('spaces pr
   const review: ReadingNode = { ...process, key: { kind: 'item', id: 'review' }, tool: { name: 'goal_manage', status: 'success', facts: 8, goal: { operation: 'review', outcome: 'completed', applied: true, version: 2 } } };
   const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'done' }, item: { kind: 'goal', canonical_ordinal: 5, goal: { operation: 'completed', actor: 'model', at: process.created_at, goal: { version: 2, status: 'completed', actor: 'model', text: 'Verify the results' } } } };
   const final: ReadingNode = { ...process, key: { kind: 'item', id: 'final' }, item: { kind: 'assistant', canonical_ordinal: 6, final: true, text: 'All checks passed.' } };
-  const members: ReadingNode[] = ['one', 'two'].map(id => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status: 'success' } }));
+  const members: ReadingNode[] = ['one', 'two'].map(id => ({ ...process, key: { kind: 'item', id }, tool: { name: 'command_run', status: 'success' } }));
   const children = new Map([[readingIdentity(process.key), [intro, group, review, receipt]], [readingIdentity(group.key), members]]);
   const { root } = await openPublishedProcess([process, final], children, { turn: turn() });
   root.style.height = '780px';
@@ -525,7 +525,7 @@ function current(terminal = false, changes: Partial<FlowerRuntimeCurrentView> = 
       { id: 'thinking', turn_id: 'turn', run_id: 'run', ordinal: 2, kind: 'thinking', text: 'Inspecting the evidence.', live: !terminal },
       { id: 'progress', turn_id: 'turn', run_id: 'run', ordinal: 3, kind: 'assistant', text: 'Intermediate progress report.' },
       { id: 'tool', turn_id: 'turn', run_id: 'run', ordinal: 4, kind: 'tool', activity: {
-        item_id: 'tool', tool_id: 'tool', tool_name: 'terminal_exec', kind: 'tool', status: 'error', severity: 'error', needs_attention: false,
+        item_id: 'tool', tool_id: 'tool', tool_name: 'command_run', kind: 'tool', status: 'error', severity: 'error', needs_attention: false,
         requires_approval: false, presentation: { label: 'Inspect files', renderer: 'terminal', payload: { operation: 'exec', command: 'ls', output: 'Command failed' } },
       } },
       { id: 'final-a', turn_id: 'turn', run_id: 'run', ordinal: 5, kind: 'assistant', text: 'Final conclusion with a stable node.', live: !terminal },

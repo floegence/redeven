@@ -385,8 +385,8 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 		RunID     string `json:"run_id"`
 		ProcessID string `json:"process_id"`
 		AfterSeq  int64  `json:"after_seq"`
-	}) (*terminalProcessSnapshot, error) {
-		return s.ReadTerminalProcess(ctx, m, in.RunID, in.ProcessID, in.AfterSeq, id)
+	}) (*commandProcessSnapshot, error) {
+		return s.ReadCommandProcess(ctx, m, in.RunID, in.ProcessID, in.AfterSeq, id)
 	}),
 	"goal.manage": pluginOperation("execute", func(ctx context.Context, c pluginClientScope, in ThreadGoalRequest) (pluginGoalResult, error) {
 		if in.NewThread != nil || in.ThreadID == "" || !validClientRequestID(in.ClientRequestID) {

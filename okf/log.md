@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Separate [independent commands and shared terminals](ai/terminal-tool-runtime.md). Upgrade execution allowlists and the bundled [CLI Agents Skill](ai/flower-agent-plugins.md) without rewriting conversations.
 - Preserve [Redi follow](ui/flower-follow.md) through Send and history loading, and keep [confirmed tool titles](ui/flower-tool-sequences.md) visible between calls.
 - Keep the [terminal sidebar](ui/flower-terminal-activity.md#shared-shell-controls) free of duplicate unread indicators and check the actual first-send frames.
 - Keep [first-send presentation](ui/flower-streaming-stability.md#shared-conversation-presentation) stable through early terminal bindings and delayed thread detail.

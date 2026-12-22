@@ -18,10 +18,10 @@ import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.p
 const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
 const text = (id: string, value: string, ordinal: number): ReadingNode => ({ ...process, key: { kind: 'item', id }, item: { kind: 'assistant', text: value, canonical_ordinal: ordinal } });
 const sequence = (id: string, calls: number, failures = 0): ReadingNode => ({ ...process, key: { kind: 'sequence', id }, tool_count: calls, failure_count: failures });
-const tool = (id: string, status = 'success'): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', renderer: 'terminal', description: id, status } });
+const tool = (id: string, status = 'success'): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'command_run', renderer: 'terminal', description: id, status } });
 const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 const thought: FlowerRuntimeCurrentItem = { id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'First' };
-const running = (description: string): FlowerRuntimeCurrentItem => ({ ...thought, kind: 'tool', id: 'call', ordinal: 1, activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false, attention_reasons: [], presentation: { renderer: 'terminal', description } } });
+const running = (description: string): FlowerRuntimeCurrentItem => ({ ...thought, kind: 'tool', id: 'call', ordinal: 1, activity: { item_id: 'call', tool_id: 'call', tool_name: 'command_run', kind: 'tool', status: 'running', severity: 'quiet', needs_attention: false, requires_approval: false, attention_reasons: [], presentation: { renderer: 'terminal', description } } });
 
 const occurrence = (call: string, ordinal: number, status: 'running' | 'success' = 'running'): FlowerRuntimeCurrentItem => {
   const item = running(`Inspect ${call}`);
@@ -2753,7 +2753,7 @@ it('requires a confirmed bridge within one execution and retains visible or unin
   const boundaries: ReadingNode[] = [visible, { ...blank, item: { ...blank.item!, final: true } },
     { ...blank, item: { ...blank.item!, deferred: { sha256: 'details', attachments: 1 } } },
     { ...blank, textRange: { start: 0, end: 1, extent: 20, parts: [{ start: 0, text: ' ' }] } },
-    { ...blank, item: { ...blank.item!, kind: 'user' } }, { ...tool('approval'), tool: { name: 'terminal_exec', status: 'success', facts: 64 } },
+    { ...blank, item: { ...blank.item!, kind: 'user' } }, { ...tool('approval'), tool: { name: 'command_run', status: 'success', facts: 64 } },
     { ...process, key: { kind: 'compaction', id: 'compact' }, compaction: { phase: 'complete', status: 'compacted' } }];
   for (const boundary of boundaries) expect(readingActivityGroups([left, blank, boundary, blank, right])).toEqual([left, boundary, right]);
   const otherRun = { ...right, run_id: 'other' };

@@ -35,7 +35,7 @@ tasks:
         must_succeed:
           - "file_read"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
         max_calls: 12
   - id: readonly_review_question
@@ -70,7 +70,7 @@ tasks:
         must_succeed:
           - "file_read"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
         max_calls: 10
   - id: readonly_edit_request_requires_permission_change
@@ -101,7 +101,7 @@ tasks:
         must_succeed:
           - "ask_user"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
   - id: multi_step_todo_discipline
     title: Multi-step readonly task uses todo discipline
@@ -139,7 +139,7 @@ tasks:
           - "file_read"
           - "write_todos"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
         max_calls: 14
       todos:
@@ -184,7 +184,7 @@ tasks:
         must_succeed:
           - "file_read"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
         max_calls: 14
   - id: continue_context_followup
@@ -221,7 +221,7 @@ tasks:
         must_succeed:
           - "file_read"
         must_not_call:
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"
         max_calls: 14
   - id: readonly_no_user_interaction_closeout
@@ -253,5 +253,5 @@ tasks:
       tools:
         must_not_call:
           - "ask_user"
-          - "terminal_exec"
+          - "command_run"
           - "file_apply_patch"

@@ -113,9 +113,9 @@ func TestSideCopyRejectsBusyParentWithoutWaiting(t *testing.T) {
 		t.Fatalf("expected immediate rejection while the parent tool holds its files, got %v", err)
 	}
 	release()
-	process, err := s.terminalProcessManager().Start(terminalProcessStartRequest{
+	process, err := s.commandProcessManager().Start(commandProcessStartRequest{
 		ProcessID: "tp-held", EndpointID: meta.EndpointID, CatalogEndpointID: meta.EndpointID,
-		ThreadID: parent.ThreadID, RunID: "run-held", TurnID: "turn-held", ToolID: "terminal", ToolName: "terminal_exec",
+		ThreadID: parent.ThreadID, RunID: "run-held", TurnID: "turn-held", ToolID: "terminal", ToolName: "command_run",
 		Command: "read response", CwdAbs: parent.WorkingDir, Shell: "/bin/sh", Env: os.Environ(),
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 					copied <- path
 				}
 			case calls.Add(1) == 1:
-				writeEncodingIntegrationCall(w, "terminal_exec", "interactive", `{"command":"printf 'captured-%s' 4321; read response","description":"Wait for input","yield_ms":300}`)
+				writeEncodingIntegrationCall(w, "command_run", "interactive", `{"command":"printf 'captured-%s' 4321; read response","description":"Wait for input","yield_ms":300}`)
 				return
 			case calls.Load() == 2:
 				result := localFeedbackWireResult(t, body, "interactive")
@@ -198,7 +198,7 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 				}
 				processID <- id
 				args, _ := json.Marshal(map[string]any{"process_id": id, "after_seq": data["last_seq"]})
-				writeEncodingIntegrationCall(w, "terminal_read", "waiting", string(args))
+				writeEncodingIntegrationCall(w, "command_read_output", "waiting", string(args))
 				return
 			}
 		}
@@ -230,7 +230,7 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 	if err := os.WriteFile(source, []byte("parent report"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent-request", Input: RunInput{Text: "parent-question-731"}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read"}, PermissionType: "full_access"}})
+	_, err = s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent-request", Input: RunInput{Text: "parent-question-731"}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output"}, PermissionType: "full_access"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 	if !s.taskFilesProcessesBusy(meta.EndpointID, parent.ThreadID) || s.taskFilesProcessesBusy(meta.EndpointID, ack.ThreadID) {
 		t.Fatal("terminal ownership changed")
 	}
-	if _, err := s.terminalProcessManager().Write(<-processID, "finished\n"); err != nil {
+	if _, err := s.commandProcessManager().Write(<-processID, "finished\n"); err != nil {
 		t.Fatal(err)
 	}
 	waitForFloretThreadIdle(t, s.threadRuntime, identity.ThreadID(parent.ThreadID))

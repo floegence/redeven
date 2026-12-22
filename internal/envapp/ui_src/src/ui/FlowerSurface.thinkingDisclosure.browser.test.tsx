@@ -21,7 +21,7 @@ const turn = (outcome?: FlowerRuntimeTurn['outcome']): FlowerRuntimeTurn => ({
 const question: FlowerRuntimeCurrentItem = { ...identity, id: 'user', ordinal: 1, kind: 'user', text: 'Inspect this request.' };
 const thought: FlowerRuntimeCurrentItem = { ...identity, id: 'thinking', ordinal: 2, kind: 'thinking', text: 'Private reasoning first.', live: true };
 const tool: FlowerRuntimeCurrentItem = { ...identity, id: 'inspect', ordinal: 3, kind: 'tool', activity: {
-  item_id: 'inspect', tool_id: 'inspect', tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'info',
+  item_id: 'inspect', tool_id: 'inspect', tool_name: 'command_run', kind: 'tool', status: 'success', severity: 'info',
   needs_attention: false, requires_approval: false, presentation: { label: 'Inspect files', renderer: 'terminal',
     payload: { operation: 'exec', command: 'ls', output: 'Public result', exit_code: 0 } },
 } };

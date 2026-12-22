@@ -19,7 +19,7 @@ export function skillPresentation(item: SkillCatalogEntry, i18n: ExtensionI18n, 
   return { title, summary: item.description || i18n.t('skillsSettings.noDescription') };
 }
 
-export const cliAgentsVersion = '1.1.0';
+export const cliAgentsVersion = '1.1.1';
 
 export function pluginDescription(manifest: AgentPluginPackage['manifest'], official: boolean, t: (key: string) => string) {
   if (official && manifest.name === 'cli-agents') {

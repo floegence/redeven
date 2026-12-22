@@ -5724,6 +5724,11 @@
         "outputNext": "下一頁",
         "outputBytes": "已保留 UTF-8 位元組：{count}",
         "outputComplete": "擷取完整",
+        "sharedTerminalCreate": "建立共用終端機",
+        "sharedTerminalObserve": "檢視共用終端機",
+        "sharedTerminalSend": "傳送輸入至共用終端機",
+        "commandInput": "傳送輸入至指令",
+        "commandStop": "停止指令",
         "outputIncomplete": "僅保留了部分輸出。",
         "outputUnavailable": "無法查看其餘輸出。"
       },

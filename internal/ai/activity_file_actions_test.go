@@ -293,7 +293,7 @@ func TestSanitizeActivityTimelineMessageJSONFiltersTerminalHostPaths(t *testing.
 			"items":[{
 				"item_id":"tool_terminal",
 				"tool_id":"tool_terminal",
-				"tool_name":"terminal_exec",
+				"tool_name":"command_run",
 				"kind":"tool",
 				"status":"success",
 				"severity":"quiet",

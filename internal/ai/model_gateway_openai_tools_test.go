@@ -197,8 +197,8 @@ func TestOpenAIWireToolName_WebSearchAvoidsHostedCollision(t *testing.T) {
 	if got := openAIWireToolName("web.search"); got != "web_search_tool" {
 		t.Fatalf("openAIWireToolName(web.search)=%q, want web_search_tool", got)
 	}
-	if got := openAIWireToolName("terminal_read"); got != "terminal_read" {
-		t.Fatalf("openAIWireToolName(terminal_read)=%q, want terminal_read", got)
+	if got := openAIWireToolName("command_read_output"); got != "command_read_output" {
+		t.Fatalf("openAIWireToolName(command_read_output)=%q, want command_read_output", got)
 	}
 }
 
@@ -236,12 +236,12 @@ func TestProviderToolContract_RejectNonCanonicalTerminalName(t *testing.T) {
 }
 
 func TestBuildAnthropicTools_PreservesCanonicalName(t *testing.T) {
-	wire, err := anthropicWireForTest(t, ModelGatewayRequest{Tools: []ToolDef{{Name: "terminal_read", InputSchema: json.RawMessage(`{"type":"object"}`)}}})
+	wire, err := anthropicWireForTest(t, ModelGatewayRequest{Tools: []ToolDef{{Name: "command_read_output", InputSchema: json.RawMessage(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tools := wire["tools"].([]any)
-	if len(tools) != 1 || tools[0].(map[string]any)["name"] != "terminal_read" {
+	if len(tools) != 1 || tools[0].(map[string]any)["name"] != "command_read_output" {
 		t.Fatalf("tools=%v", tools)
 	}
 }
@@ -277,7 +277,7 @@ func TestOpenAICompatibleResponses_TerminalReadToolAliasRoundTrip(t *testing.T) 
 				"type":      "function_call",
 				"id":        "fc_terminal_read_alias",
 				"call_id":   "call_terminal_read_alias",
-				"name":      "terminal_read",
+				"name":      "command_read_output",
 				"arguments": `{"process_id":"proc-1","description":"Read curl output","after_seq":0}`,
 			},
 		})
@@ -288,7 +288,7 @@ func TestOpenAICompatibleResponses_TerminalReadToolAliasRoundTrip(t *testing.T) 
 				"type":      "function_call",
 				"id":        "fc_terminal_read_alias",
 				"call_id":   "call_terminal_read_alias",
-				"name":      "terminal_read",
+				"name":      "command_read_output",
 				"arguments": `{"process_id":"proc-1","description":"Read curl output","after_seq":0}`,
 			},
 		})
@@ -318,7 +318,7 @@ func TestOpenAICompatibleResponses_TerminalReadToolAliasRoundTrip(t *testing.T) 
 		Model:    "gpt-5-mini",
 		Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "read"}}}},
 		Tools: []ToolDef{
-			{Name: "terminal_read", InputSchema: json.RawMessage(`{"type":"object"}`)},
+			{Name: "command_read_output", InputSchema: json.RawMessage(`{"type":"object"}`)},
 		},
 	}, func(event StreamEvent) {
 		if event.ToolCall != nil {
@@ -331,8 +331,8 @@ func TestOpenAICompatibleResponses_TerminalReadToolAliasRoundTrip(t *testing.T) 
 	if len(res.ToolCalls) != 1 {
 		t.Fatalf("tool calls=%d, want 1", len(res.ToolCalls))
 	}
-	if got := strings.TrimSpace(res.ToolCalls[0].Name); got != "terminal_read" {
-		t.Fatalf("tool name=%q, want terminal_read", got)
+	if got := strings.TrimSpace(res.ToolCalls[0].Name); got != "command_read_output" {
+		t.Fatalf("tool name=%q, want command_read_output", got)
 	}
 	if len(events) == 0 {
 		t.Fatal("missing streamed tool call events")
@@ -343,8 +343,8 @@ func TestOpenAICompatibleResponses_TerminalReadToolAliasRoundTrip(t *testing.T) 
 	seenTypes := map[StreamEventType]bool{}
 	for _, event := range events {
 		seenTypes[event.Type] = true
-		if got := strings.TrimSpace(event.ToolCall.Name); got != "terminal_read" {
-			t.Fatalf("streamed tool name=%q, want terminal_read", got)
+		if got := strings.TrimSpace(event.ToolCall.Name); got != "command_read_output" {
+			t.Fatalf("streamed tool name=%q, want command_read_output", got)
 		}
 	}
 	for _, eventType := range []StreamEventType{StreamEventToolCallStart, StreamEventToolCallDelta, StreamEventToolCallEnd} {
@@ -393,7 +393,7 @@ func TestOpenAICompatibleResponses_PreservesUnregisteredWireToolName(t *testing.
 	result, err := adapter.StreamTurn(context.Background(), ModelGatewayRequest{
 		Model:    "gpt-5-mini",
 		Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "search"}}}},
-		Tools:    []ToolDef{{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Tools:    []ToolDef{{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}, nil)
 	if err != nil {
 		t.Fatalf("StreamTurn: %v", err)
@@ -406,7 +406,7 @@ func TestOpenAICompatibleResponses_PreservesUnregisteredWireToolName(t *testing.
 func TestBuildOpenAIInput_ReplaysUnknownToolCallAndResult(t *testing.T) {
 	t.Parallel()
 
-	aliases, err := newProviderToolContract([]ToolDef{{Name: "terminal_exec"}})
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "command_run"}})
 	if err != nil {
 		t.Fatalf("newProviderToolContract: %v", err)
 	}
@@ -467,7 +467,7 @@ func TestOpenAICompatibleChat_PreservesUnregisteredWireToolName(t *testing.T) {
 	result, err := adapter.StreamTurn(context.Background(), ModelGatewayRequest{
 		Model:    "compat-model",
 		Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "run"}}}},
-		Tools:    []ToolDef{{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Tools:    []ToolDef{{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}, func(event StreamEvent) {
 		if event.ToolCall != nil {
 			events = append(events, event)
@@ -549,7 +549,7 @@ func TestOpenAICompatibleChat_ReplaysUnknownToolCallAndResult(t *testing.T) {
 	result, err := adapter.StreamTurn(context.Background(), ModelGatewayRequest{
 		Model:    "compat-model",
 		Messages: history,
-		Tools:    []ToolDef{{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Tools:    []ToolDef{{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}, nil)
 	if err != nil {
 		t.Fatalf("StreamTurn: %v", err)

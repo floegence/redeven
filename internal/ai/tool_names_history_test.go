@@ -174,12 +174,12 @@ func TestAnthropicHistoricalNamesPreserveSignedNativeHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.PreviousState = &restored
-	req.Tools = []ToolDef{{Name: "terminal_exec", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)}}
+	req.Tools = []ToolDef{{Name: "command_run", InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)}}
 	req.Messages = append(req.Messages, Message{Role: "assistant", Content: []ContentPart{{Type: "reasoning", Text: old.Reasoning}, {Type: "tool_call", ToolCallID: "old", ToolName: "terminal.exec", ArgsJSON: "{}"}}}, Message{Role: "tool", Content: []ContentPart{{Type: "tool_result", ToolCallID: "old", ToolName: "terminal.exec", Text: "confirmed historical result"}}})
 	if _, err = adapter.StreamTurn(t.Context(), req, nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(bodies) != 2 || !bytes.Contains(bodies[1], []byte("signed-old-tool")) || !bytes.Contains(bodies[1], []byte(`"name":"terminal.exec"`)) || !bytes.Contains(bodies[1], []byte(`"name":"terminal_exec"`)) {
+	if len(bodies) != 2 || !bytes.Contains(bodies[1], []byte("signed-old-tool")) || !bytes.Contains(bodies[1], []byte(`"name":"terminal.exec"`)) || !bytes.Contains(bodies[1], []byte(`"name":"command_run"`)) {
 		t.Fatal("new definitions altered signed history")
 	}
 }
@@ -236,7 +236,7 @@ func TestReleasedToolNamesUpgradePreservesPendingInteractions(t *testing.T) {
 					t.Fatal(err)
 				}
 				service, err := host.ThreadService(flruntime.AgentFactoryFunc(func(context.Context, flruntime.AgentRequest) (*flruntime.Agent, error) {
-					name := "terminal_exec"
+					name := "command_run"
 					tool := fltools.Define[map[string]any](fltools.Definition{Name: name, InputSchema: fltools.StrictObject(nil, nil), Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(context.Context, fltools.Invocation[map[string]any]) (fltools.Result, error) {
 						effects.Add(1)
 						return fltools.Result{Text: "must not dispatch old call"}, nil

@@ -10,13 +10,13 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
-func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
-	manager := newTerminalProcessManager()
+func TestCommandExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
+	manager := newCommandProcessManager()
 	t.Cleanup(func() { _ = manager.Close(context.Background()) })
 
-	process, err := manager.Start(terminalProcessStartRequest{
+	process, err := manager.Start(commandProcessStartRequest{
 		ProcessID: "terminal-exec-yield-test", EndpointID: "endpoint-test", ThreadID: "thread-test",
-		RunID: "run-test", TurnID: "turn-test", ToolID: "tool-test", ToolName: "terminal_exec",
+		RunID: "run-test", TurnID: "turn-test", ToolID: "tool-test", ToolName: "command_run",
 		Command: "read input; printf 'finished:%s\\n' \"$input\"", CwdAbs: t.TempDir(), Shell: "/bin/sh",
 		Env: []string{"HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"},
 	})
@@ -28,11 +28,11 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Status != terminalProcessStatusRunning || snapshot.ProcessID != "terminal-exec-yield-test" {
+	if snapshot.Status != commandProcessStatusRunning || snapshot.ProcessID != "terminal-exec-yield-test" {
 		t.Fatalf("yield did not return the live process: %+v", snapshot)
 	}
-	if terminalProcessResultPayload(snapshot)["completed"] != false {
-		t.Fatal("running terminal_exec result was marked completed")
+	if commandProcessResultPayload(snapshot)["completed"] != false {
+		t.Fatal("running command_run result was marked completed")
 	}
 	if commands := manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID); len(commands) != 0 {
 		t.Fatal("initial exec wait appeared as background work")
@@ -66,8 +66,8 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Status != terminalProcessStatusSuccess || terminalProcessResultPayload(snapshot)["completed"] != true {
-		t.Fatalf("completed terminal_exec result not returned: %+v", snapshot)
+	if snapshot.Status != commandProcessStatusSuccess || commandProcessResultPayload(snapshot)["completed"] != true {
+		t.Fatalf("completed command_run result not returned: %+v", snapshot)
 	}
 	if snapshot.ProcessID != "terminal-exec-yield-test" || snapshot.ExitCode != 0 {
 		t.Fatalf("completed process identity or exit code lost: %+v", snapshot)
@@ -77,15 +77,15 @@ func TestTerminalExecYieldReturnsRunningProcessThenFinalStatus(t *testing.T) {
 	}
 }
 
-func TestTerminalExecStopDuringInitialOutput(t *testing.T) {
-	manager := newTerminalProcessManager()
+func TestCommandExecStopDuringInitialOutput(t *testing.T) {
+	manager := newCommandProcessManager()
 	t.Cleanup(func() { _ = manager.Close(context.Background()) })
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	reads := 0
-	process, err := manager.Start(terminalProcessStartRequest{
+	process, err := manager.Start(commandProcessStartRequest{
 		ProcessID: "stop-during-output", EndpointID: "endpoint", ThreadID: "thread",
-		RunID: "run", TurnID: "turn", ToolID: "tool", ToolName: "terminal_exec",
+		RunID: "run", TurnID: "turn", ToolID: "tool", ToolName: "command_run",
 		Command: "read answer", CwdAbs: t.TempDir(), Shell: "/bin/sh",
 		ReadOutput: func(readCtx context.Context, _, _ int64) (flruntime.HostWorkOutputChunkPage, error) {
 			reads++
@@ -99,7 +99,7 @@ func TestTerminalExecStopDuringInitialOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot, err := process.WaitForYieldContext(ctx, 5)
-	if err != nil || snapshot.Status != terminalProcessStatusCanceled || reads != 2 {
+	if err != nil || snapshot.Status != commandProcessStatusCanceled || reads != 2 {
 		t.Fatalf("initial stop: status=%s reads=%d error=%v", snapshot.Status, reads, err)
 	}
 	select {

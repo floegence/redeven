@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/floegence/redeven/internal/ai/permissionsnapshot"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 )
 
 type FlowerPermissionType = permissionsnapshot.PermissionType
@@ -189,7 +190,7 @@ func permissionDecisionForTool(permissionType FlowerPermissionType, def ToolDef)
 }
 
 func permissionDecisionForToolPolicy(permissionType FlowerPermissionType, def ToolDef) ApprovalDecisionKind {
-	if sharedTerminalTool(def.Name) && sandboxedPermission(permissionType) {
+	if toolnames.IsSharedTerminal(def.Name) && sandboxedPermission(permissionType) {
 		return ApprovalDecisionDeny
 	}
 	switch permissionType {
@@ -201,7 +202,7 @@ func permissionDecisionForToolPolicy(permissionType FlowerPermissionType, def To
 			return ApprovalDecisionDeny
 		}
 	case FlowerPermissionWorkspace, FlowerPermissionAutoApproval:
-		if permissionType == FlowerPermissionAutoApproval && def.Name == "terminal_write" {
+		if permissionType == FlowerPermissionAutoApproval && def.Name == toolnames.CommandWriteStdin {
 			return ApprovalDecisionAsk
 		}
 		if def.Source == "builtin" && workspaceTool(def.Name) {

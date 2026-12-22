@@ -18,7 +18,7 @@ const tool = (id: string, overrides: Partial<FlowerActivityItem> = {}): Message 
   type: 'activity', key: id, block_index: 0, block: { type: 'activity-timeline', schema_version: 1,
     thread_id: 'thread', run_id: 'run', turn_id: 'turn',
     summary: { status: 'success', severity: 'quiet', needs_attention: false, total_items: 1, counts: { success: 1 } },
-    items: [{ item_id: id, tool_id: id, tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false, ...overrides }],
+    items: [{ item_id: id, tool_id: id, tool_name: 'command_run', kind: 'tool', status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false, ...overrides }],
   },
 }] });
 const scopedTool = (id: string, runID: string, overrides: Partial<FlowerActivityItem> = {}): Message => {
@@ -59,7 +59,7 @@ describe('consecutive tool presentation', () => {
     const base = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
     const left: ReadingNode = { ...base, key: { kind: 'sequence', id: 'left' }, tool_count: 3 };
     const right = { ...left, key: { ...left.key, id: 'right' }, failure_count: 1 };
-    const command: ReadingNode = { ...base, key: { kind: 'item', id: 'command' }, tool: { name: 'terminal_exec', status: 'canceled', facts: 32 } };
+    const command: ReadingNode = { ...base, key: { kind: 'item', id: 'command' }, tool: { name: 'command_run', status: 'canceled', facts: 32 } };
     expect(readingActivityGroups([left, command, right])).toMatchObject([{ key: left.key, parts: [left, command, right], tool_count: 7, failure_count: 1, canceled_count: 1 }]);
     for (const facts of [33, 96, 160]) {
       const boundary = { ...command, tool: { ...command.tool!, facts } };
@@ -69,7 +69,7 @@ describe('consecutive tool presentation', () => {
   });
   it('only synthesizes a settled heading for the known trailing tool of the active process', () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
-    const call = (id: string, status = 'success'): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status } });
+    const call = (id: string, status = 'success'): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'command_run', status } });
     const blank: ReadingNode = { ...process, key: { kind: 'item', id: 'blank' }, item: { kind: 'assistant', text: ' ', canonical_ordinal: 2 } };
     const project = (rows: ReadingNode[], after = false, owner = process) => projectReadingProcess({
       initialized: () => true, hasMore: (_, direction) => after && direction === 'after', rows: () => rows,

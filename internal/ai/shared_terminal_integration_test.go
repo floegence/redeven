@@ -17,6 +17,7 @@ import (
 	termgo "github.com/floegence/floeterm/terminal-go"
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/terminal"
@@ -55,7 +56,28 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 			writeEncodingIntegrationCall(w, name, fmt.Sprintf("shared-%d", n), string(b))
 		}
 		if n == 1 {
-			send("floeterm_create_session", map[string]any{"title": "Shared fixture"})
+			seen := map[string]bool{}
+			for _, v := range tools {
+				tool := v.(map[string]any)
+				name, _ := tool["name"].(string)
+				if !toolnames.IsCommand(name) && !toolnames.IsSharedTerminal(name) || seen[name] {
+					t.Errorf("unexpected callable %q", name)
+				}
+				seen[name] = true
+			}
+			if len(seen) != 7 {
+				t.Errorf("missing command or shared terminal tools: %v", seen)
+			}
+			raw, _ := json.Marshal(body)
+			for _, old := range []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "floeterm_create_session", "floeterm_observe_screen", "floeterm_send_input", "builtin.floeterm", "builtin.terminal"} {
+				if strings.Contains(string(raw), old) {
+					t.Errorf("stale guidance: %s", old)
+				}
+			}
+			if !strings.Contains(string(raw), "A snapshot provides context only") {
+				t.Error("missing sharing boundary")
+			}
+			send("shared_terminal_create", map[string]any{"title": "Shared fixture"})
 			return
 		}
 		if withdraw && n == 4 {
@@ -87,18 +109,18 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 				return
 			}
 			time.Sleep(100 * time.Millisecond)
-			send("floeterm_observe_screen", map[string]any{"terminal_ref": id})
+			send("shared_terminal_observe_screen", map[string]any{"terminal_ref": id})
 		case 3:
 			if data["cols"] != float64(80) || data["rows"] != float64(24) || data["observation_ref"] == nil {
 				t.Errorf("wrong frame %v", result)
 			}
-			send("floeterm_send_input", map[string]any{"terminal_ref": id, "observation_ref": data["observation_ref"], "text": "printf 'OUT-%s\\n' 7321", "submit": true})
+			send("shared_terminal_send_input", map[string]any{"terminal_ref": id, "observation_ref": data["observation_ref"], "text": "printf 'OUT-%s\\n' 7321", "submit": true})
 		case 4:
 			if data["delivered_to_pty"] != true {
 				t.Errorf("delivery: %v", result)
 			}
 			time.Sleep(100 * time.Millisecond)
-			send("floeterm_observe_screen", map[string]any{"terminal_ref": id, "after_sequence": data["observed_sequence"], "wait_ms": 2000})
+			send("shared_terminal_observe_screen", map[string]any{"terminal_ref": id, "after_sequence": data["observed_sequence"], "wait_ms": 2000})
 		case 5:
 			if !strings.Contains(fmt.Sprint(data["screen"]), "OUT-7321") {
 				t.Errorf("model missed shell output: %v", result)
@@ -126,7 +148,7 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: "shared-terminal", SubmissionMode: "steer", Input: RunInput{Text: "Use a shared terminal"}, Options: RunOptions{ToolAllowlist: []string{"floeterm_create_session", "floeterm_observe_screen", "floeterm_send_input"}, PermissionType: mode, MaxOutputTokens: 8192}})
+	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: "shared-terminal", SubmissionMode: "steer", Input: RunInput{Text: "Use a shared terminal"}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output", "command_write_stdin", "command_terminate", "shared_terminal_create", "shared_terminal_observe_screen", "shared_terminal_send_input"}, PermissionType: mode, MaxOutputTokens: 8192}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,11 +176,11 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 				t.Fatal("wrong owner approved tool")
 			}
 			switch i.Approval.ToolName {
-			case "floeterm_create_session":
+			case "shared_terminal_create":
 				if approvals != 1 {
 					t.Fatal("unexpected create")
 				}
-			case "floeterm_send_input":
+			case "shared_terminal_send_input":
 				id := ref.Load().(string)
 				targets := strings.Join(i.Approval.Targets, " ")
 				if !strings.Contains(targets, "7321") || !strings.Contains(targets, id) {
@@ -263,7 +285,7 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	r := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: task.thread, host: runHostCapabilities{sharing: b, authorityThreadID: task.thread}, permissionType: task.mode, floretEventIdentity: floretRuntimeEventIdentity{threadID: task.thread, turnID: task.turn}}
 	args := map[string]any{"terminal_ref": shell.ID}
 	observe := func() (map[string]any, error) {
-		v, err := r.execSharedTerminal(ctx, "floeterm_observe_screen", args)
+		v, err := r.execSharedTerminal(ctx, "shared_terminal_observe_screen", args)
 		m, _ := v.(map[string]any)
 		return m, err
 	}
@@ -387,7 +409,7 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	}
 	req.Revision = ""
 	change("control", true)
-	if _, err := r.execSharedTerminal(ctx, "floeterm_send_input", map[string]any{"terminal_ref": shell.ID, "text": "stale", "observation_ref": old}); err == nil {
+	if _, err := r.execSharedTerminal(ctx, "shared_terminal_send_input", map[string]any{"terminal_ref": shell.ID, "text": "stale", "observation_ref": old}); err == nil {
 		t.Fatal("observation survived re-sharing")
 	}
 	req.Revision = b.grants[shell.ID].revision
@@ -720,7 +742,7 @@ func TestSharedTerminalCooperativeInput(t *testing.T) {
 	}
 	ctrl := a.EnsureSemanticController("view", "local", 1)
 	observe := func(s *termgo.Session) map[string]any {
-		v, e := r.execSharedTerminal(ctx, floetermObserveScreen, map[string]any{"terminal_ref": s.ID})
+		v, e := r.execSharedTerminal(ctx, toolnames.SharedTerminalObserveScreen, map[string]any{"terminal_ref": s.ID})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -737,10 +759,10 @@ func TestSharedTerminalCooperativeInput(t *testing.T) {
 	if !r.currentTerminalInput(task.thread, task.turn, args) {
 		t.Fatal("human edit blocked a current observation")
 	}
-	if _, err := r.execSharedTerminal(ctx, floetermSendInput, args); err != nil {
+	if _, err := r.execSharedTerminal(ctx, toolnames.SharedTerminalSendInput, args); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.execSharedTerminal(ctx, floetermSendInput, args); err == nil {
+	if _, err := r.execSharedTerminal(ctx, toolnames.SharedTerminalSendInput, args); err == nil {
 		t.Fatal("accepted replay")
 	}
 	if v := observe(c); v["observation_ref"] == nil || v["input"] != true {
@@ -780,10 +802,10 @@ func exerciseSharedTerminalContinuation(t *testing.T, resume bool) {
 				writeEncodingIntegrationCall(w, "user_ask", "which", `{"evidence_refs":[],"questions":[{"id":"target","header":"Target","question":"Which terminal?","response_mode":"write","is_secret":false,"write_label":"Target","write_placeholder":"Enter a target"}]}`)
 				return
 			case 2:
-				if !strings.Contains(fmt.Sprint(tools), floetermCreateSession) || !strings.Contains(fmt.Sprint(tools), floetermSendInput) {
+				if !strings.Contains(fmt.Sprint(tools), toolnames.SharedTerminalCreate) || !strings.Contains(fmt.Sprint(tools), toolnames.SharedTerminalSendInput) {
 					t.Error("missing live terminal tools")
 				}
-				writeEncodingIntegrationCall(w, floetermObserveScreen, "read-current", fmt.Sprintf(`{"terminal_ref":%q,"description":"Read the shared shell"}`, target.Load()))
+				writeEncodingIntegrationCall(w, toolnames.SharedTerminalObserveScreen, "read-current", fmt.Sprintf(`{"terminal_ref":%q,"description":"Read the shared shell"}`, target.Load()))
 				return
 			case 3:
 				feedback := localFeedbackWireResult(t, req, "read-current")
@@ -898,9 +920,9 @@ func TestSharedTerminalThreadConsent(t *testing.T) {
 	launch := func(id string, who *session.Meta, mode FlowerPermissionType) string {
 		t.Helper()
 		r := &run{sessionMeta: who, endpointID: who.EndpointID, threadID: first.thread, host: runHostCapabilities{sharing: b, authorityThreadID: first.thread}, followTerminalShares: true, permissionType: mode}
-		visible := []string{floetermObserveScreen}
+		visible := []string{toolnames.SharedTerminalObserveScreen}
 		if mode != FlowerPermissionReadonly {
-			visible = append(visible, floetermSendInput)
+			visible = append(visible, toolnames.SharedTerminalSendInput)
 		}
 		snapshot := &flruntime.ModelContextSnapshot{}
 		err := r.shareContext(ctx, flruntime.ToolSurfaceRequest{ThreadID: identity.ThreadID(first.thread), TurnID: identity.TurnID(id)}, runToolSurface{PermissionType: mode, PermissionSnapshot: PermissionSnapshot{VisibleToolNames: visible}}, snapshot)

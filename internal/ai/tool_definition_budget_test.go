@@ -113,7 +113,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 						slices.Sort(computerNames)
 						required := []string{"file_read", "file_read_many", "path_find", "goal_manage", "subagent_manage", "user_ask", "attachment_read", "file_present", "image_read", "okf_get_index", "okf_open", "okf_search", "subagent_read_events", "thread_query", "content_read", "tool_output_search", "web_fetch"}
 						if fixture.permission == config.AIPermissionFullAccess {
-							required = append(required, "skill_use", "attachment_materialize", "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "file_write", "file_apply_patch")
+							required = append(required, "skill_use", "attachment_materialize", "command_run", "command_read_output", "command_write_stdin", "command_terminate", "file_write", "file_apply_patch")
 						}
 						if fixture.canvas {
 							required = append(required, "tessiven_inspect_resource", "tessiven_list_canvases", "tessiven_read_canvas", "tessiven_inspect_runtime", "tessiven_list_runtimes", "tessiven_read_schema", "tessiven_search_canvas", "tessiven_validate_canvas", "tessiven_list_versions")
@@ -143,7 +143,7 @@ func TestFlowerToolDefinitionBudget(t *testing.T) {
 							t.Errorf("computer tools=%v want=%v", computerNames, wantComputer)
 						}
 						if fixture.permission == config.AIPermissionReadonly {
-							for _, name := range []string{"file_write", "file_apply_patch", "terminal_exec"} {
+							for _, name := range []string{"file_write", "file_apply_patch", "command_run"} {
 								if slices.Contains(names, name) {
 									t.Errorf("readonly surface gained %s", name)
 								}

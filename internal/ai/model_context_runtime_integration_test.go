@@ -65,7 +65,7 @@ func TestModelContextRefreshAfterConfirmedToolAndSafeRetry(t *testing.T) {
 						}
 					}
 					args, _ := json.Marshal(map[string]any{"command": "printf 'once\n' >> '" + effectPath + "'"})
-					item := map[string]any{"type": "function_call", "id": "fc_context_effect", "call_id": "call_context_effect", "name": "terminal_exec", "arguments": string(args)}
+					item := map[string]any{"type": "function_call", "id": "fc_context_effect", "call_id": "call_context_effect", "name": "command_run", "arguments": string(args)}
 					writeOpenAISSEJSON(w, flusher, map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
 					writeOpenAISSEJSON(w, flusher, map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
 					writeAskUserIntegrationCompletedResponse(w, flusher, "resp_context_effect")

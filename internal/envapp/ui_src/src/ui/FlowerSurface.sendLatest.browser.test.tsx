@@ -49,7 +49,7 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' | 'delayed' =
       const execution = { turn_id: 'new-turn', run_id: 'new-run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
       const process: ReadingNode = { ...execution, key: { kind: 'process', id: execution.turn_id } };
       const tool = (id: string, status = 'success'): ReadingNode => ({ ...execution, key: { kind: 'item', id },
-        tool: { name: 'terminal_exec', renderer: 'terminal', description: id, status } });
+        tool: { name: 'command_run', renderer: 'terminal', description: id, status } });
       const children = new Map<string, ReadingNode[]>();
       if (checkpoint) {
         const last = tool('third');
@@ -135,7 +135,7 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' | 'delayed' =
     publishTool: () => {
       version++;
       items.push({ id: 'new-tool', ordinal: items.length + 1, kind: 'tool', turn_id: 'new-turn', run_id: 'new-run',
-        activity: { item_id: 'new-tool', tool_id: 'new-tool', kind: 'tool', tool_name: 'terminal_exec', status: 'running',
+        activity: { item_id: 'new-tool', tool_id: 'new-tool', kind: 'tool', tool_name: 'command_run', status: 'running',
           severity: 'quiet', needs_attention: false, requires_approval: false,
           presentation: { label: 'Inspect the workspace', renderer: 'terminal', payload: { command: 'pwd' } } } });
       publish();

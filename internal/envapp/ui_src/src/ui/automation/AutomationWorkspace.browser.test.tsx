@@ -127,7 +127,7 @@ vi.mock("../services/sessionHTTP", () => ({
         default_model_id: "provider/research",
         models: [{ id: "provider/model", label: "Test model" }, { id: "provider/research", label: "Research model", reasoning_capability:{kind:'effort',supported_levels:['low','high']} }],
         default_directory: "/work",
-        tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "terminal_exec"].map(name => ({ name, schema: { type: "object" }, capabilities: [name.startsWith("web_") ? "readonly_network" : name === "file_read" ? "readonly_local" : name === "terminal_exec" ? "shell" : "mutation"] })),
+        tools: ["web_search_pages", "web_fetch", "file_read", "file_write", "command_run"].map(name => ({ name, schema: { type: "object" }, capabilities: [name.startsWith("web_") ? "readonly_network" : name === "file_read" ? "readonly_local" : name === "command_run" ? "shell" : "mutation"] })),
       };
     const definition: Definition = state.saved ?? {
       title: "Morning research",
@@ -1925,9 +1925,9 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   await page.getByText("Authorization details", { exact: true }).click();
   await expect.element(page.getByRole("checkbox", { name: "file_write", exact: true })).toBeChecked();
   await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("terminal");
-  await userEvent.click(page.getByRole("checkbox", { name: "terminal_exec", exact: true }).element().closest("label")!);
+  await userEvent.click(page.getByRole("checkbox", { name: "command_run", exact: true }).element().closest("label")!);
   await page.getByRole("dialog").getByRole("button", { name: "Publish version", exact: true }).click();
-  await expect.poll(() => state.publishBody?.tools).toContain("terminal_exec");
+  await expect.poll(() => state.publishBody?.tools).toContain("command_run");
   await userEvent.keyboard("{Escape}");
   await page.getByRole("button", { name: "Scheduled", exact: true }).click();
   await page.getByText("Advanced settings", { exact: true }).click();

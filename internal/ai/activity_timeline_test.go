@@ -81,7 +81,7 @@ func TestSnapshotAssistantMessagePreservesBlockIndexesForAnchors(t *testing.T) {
 					Items: []observation.ActivityItem{{
 						ItemID:           "tool:anchor",
 						ToolID:           "anchor",
-						ToolName:         "terminal_exec",
+						ToolName:         "command_run",
 						Kind:             observation.ActivityKindTool,
 						Status:           observation.ActivityStatusSuccess,
 						Severity:         observation.ActivitySeverityNormal,
@@ -130,7 +130,7 @@ func TestSnapshotAssistantMessagePreservesBlockIndexesForAnchors(t *testing.T) {
 func TestToolStartActivityPresentationShowsRunningTerminalCommand(t *testing.T) {
 	t.Parallel()
 
-	presentation := toolStartActivityPresentation("terminal_exec", map[string]any{
+	presentation := toolStartActivityPresentation("command_run", map[string]any{
 		"command":  "pwd; sleep 5; ls -1",
 		"yield_ms": int64(2000),
 	})
@@ -155,11 +155,11 @@ func TestToolStartActivityPresentationShowsRunningTerminalCommand(t *testing.T) 
 func TestToolStartActivityPresentationUsesToolNameWithoutCommand(t *testing.T) {
 	t.Parallel()
 
-	presentation := toolStartActivityPresentation("terminal_exec", map[string]any{})
+	presentation := toolStartActivityPresentation("command_run", map[string]any{})
 	if presentation == nil {
 		t.Fatal("presentation is nil")
 	}
-	if presentation.Label != "terminal_exec" || presentation.Description != "" || presentation.Renderer != fltools.ActivityRendererTerminal {
+	if presentation.Label != "command_run" || presentation.Description != "" || presentation.Renderer != fltools.ActivityRendererTerminal {
 		t.Fatalf("presentation=%+v", presentation)
 	}
 	payload := activityPayloadMap(presentation.Payload)
@@ -366,7 +366,7 @@ func TestToolStartActivityPresentationTrimsLabelToContract(t *testing.T) {
 	t.Parallel()
 
 	command := "printf " + strings.Repeat("x", 260)
-	presentation := toolStartActivityPresentation("terminal_exec", map[string]any{
+	presentation := toolStartActivityPresentation("command_run", map[string]any{
 		"command": command,
 	})
 	if presentation == nil {
@@ -381,7 +381,7 @@ func TestToolStartActivityPresentationTrimsLabelToContract(t *testing.T) {
 	timeline := observation.BuildActivityTimeline(observation.ActivityRunMeta{RunID: "run_start_label"}, []observation.Event{{
 		Type:     observation.EventTypeToolCall,
 		ToolID:   "tool_start_label",
-		ToolName: "terminal_exec",
+		ToolName: "command_run",
 		Activity: presentation,
 	}}, 1000)
 	if err := observation.ValidateActivityTimeline(timeline); err != nil {
@@ -648,7 +648,7 @@ func TestActivityTimelineBlockJSONUsesSnakeCase(t *testing.T) {
 		Items: []observation.ActivityItem{{
 			ItemID:         "tool:tool_json",
 			ToolID:         "tool_json",
-			ToolName:       "terminal_exec",
+			ToolName:       "command_run",
 			Kind:           observation.ActivityKindTool,
 			Status:         observation.ActivityStatusSuccess,
 			Severity:       observation.ActivitySeverityNormal,

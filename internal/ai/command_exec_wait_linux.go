@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func terminalExecGroupRunning(pid int) (bool, error) {
+func commandExecGroupRunning(pid int) (bool, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return false, err
@@ -42,7 +42,7 @@ func terminalExecGroupRunning(pid int) (bool, error) {
 	return false, nil
 }
 
-func terminalExecExitWaiter(cmd *exec.Cmd) func() error {
+func commandExecExitWaiter(cmd *exec.Cmd) func() error {
 	return func() error {
 		for {
 			var info unix.Siginfo

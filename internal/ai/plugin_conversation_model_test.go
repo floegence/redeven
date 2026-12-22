@@ -37,7 +37,7 @@ func TestPluginFlowerModelSeesProfileAndOnlySelectedMethods(t *testing.T) {
 			writeDeepSeekIntegrationTextResponse(w, flusher, "title", "Plugin Agent")
 			return
 		}
-		if !slices.Contains(names, "plugin_board_status") || slices.Contains(names, "terminal_exec") || slices.Contains(names, "file_read") || slices.Contains(names, "thread_list") {
+		if !slices.Contains(names, "plugin_board_status") || slices.Contains(names, "command_run") || slices.Contains(names, "file_read") || slices.Contains(names, "thread_list") {
 			t.Errorf("incorrect tool grants: %v", names)
 		}
 		raw, _ := json.Marshal(body)
@@ -74,7 +74,7 @@ func TestPluginFlowerModelSeesProfileAndOnlySelectedMethods(t *testing.T) {
 	svc.SetPluginFlowerHost(host)
 	meta := testSendTurnMeta()
 	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "plugin-board"}
-	profile := json.RawMessage(`{"id":"board","instructions":"PROFILE_INSTRUCTION","methods":["board.status"],"host_tools":["terminal_exec"],"skills":[{"name":"board-guide","description":"Board operations","content":"PLUGIN_SKILL_CONTENT"}]}`)
+	profile := json.RawMessage(`{"id":"board","instructions":"PROFILE_INSTRUCTION","methods":["board.status"],"host_tools":["command_run"],"skills":[{"name":"board-guide","description":"Board operations","content":"PLUGIN_SKILL_CONTENT"}]}`)
 	b, err := store.Bind(t.Context(), owner, "board-alpha", "board", "fp", profile, 0)
 	if err != nil {
 		t.Fatal(err)

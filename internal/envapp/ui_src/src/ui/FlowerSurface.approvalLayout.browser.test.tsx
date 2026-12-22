@@ -24,7 +24,7 @@ function mountApprovals(count: number, options: { timeline?: boolean; workspace?
     permission_type: options.workspace ? 'auto_approval' : 'approval_required',
     approval_actions: Array.from({ length: count }, (_, index) => ({
       action_id: `approval-${index}`, turn_id: 'turn-fixture', origin: 'main_tool' as const, run_id: 'run-layout',
-      tool_id: `tool-${index}`, tool_name: 'terminal_exec', state: 'requested' as const,
+      tool_id: `tool-${index}`, tool_name: 'command_run', state: 'requested' as const,
       status: 'pending' as const, requested_at_ms: 1, can_approve: true, queue_order: index,
       summary: { label: `Inspect installed development tools ${index + 1}`,
         command: options.command ?? 'for c in node npm pnpm yarn python3 pip3 pipx go cargo rustc; do command -v "$c"; done' },

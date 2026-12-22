@@ -29,7 +29,7 @@ func TestBuildAssistantHistoryMessage_MixedTurn(t *testing.T) {
 	msg, ok := buildAssistantHistoryMessage("checked file", "verify cwd before command execution", []ToolCall{
 		{
 			ID:   "call_1",
-			Name: "terminal_exec",
+			Name: "command_run",
 			Args: map[string]any{"command": "pwd", "cwd": "/tmp"},
 		},
 	})
@@ -59,7 +59,7 @@ func TestBuildToolCallMessages(t *testing.T) {
 	calls := []ToolCall{
 		{
 			ID:   "call_1",
-			Name: "terminal_exec",
+			Name: "command_run",
 			Args: map[string]any{"command": "pwd", "cwd": "/tmp"},
 		},
 	}
@@ -88,8 +88,8 @@ func TestBuildToolCallMessages(t *testing.T) {
 	if part.ToolCallID != "call_1" {
 		t.Fatalf("tool_call_id=%q, want call_1", part.ToolCallID)
 	}
-	if part.ToolName != "terminal_exec" {
-		t.Fatalf("tool_name=%q, want terminal_exec", part.ToolName)
+	if part.ToolName != "command_run" {
+		t.Fatalf("tool_name=%q, want command_run", part.ToolName)
 	}
 	if part.ArgsJSON == "" {
 		t.Fatalf("args_json must not be empty")
@@ -105,7 +105,7 @@ func TestBuildOpenAIInput_EncodesFunctionCallAndOutput(t *testing.T) {
 			Content: []ContentPart{{
 				Type:       "tool_call",
 				ToolCallID: "call_1",
-				ToolName:   "terminal_read",
+				ToolName:   "command_read_output",
 				ArgsJSON:   `{"process_id":"proc-1","description":"Read command output","after_seq":0}`,
 			}},
 		},
@@ -119,7 +119,7 @@ func TestBuildOpenAIInput_EncodesFunctionCallAndOutput(t *testing.T) {
 		},
 	}
 
-	aliases, err := newProviderToolContract([]ToolDef{{Name: "terminal_read"}})
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "command_read_output"}})
 	if err != nil {
 		t.Fatalf("newProviderToolContract: %v", err)
 	}
@@ -139,8 +139,8 @@ func TestBuildOpenAIInput_EncodesFunctionCallAndOutput(t *testing.T) {
 	if items[0].OfFunctionCall.CallID != "call_1" {
 		t.Fatalf("function_call call_id=%q, want call_1", items[0].OfFunctionCall.CallID)
 	}
-	if items[0].OfFunctionCall.Name != "terminal_read" {
-		t.Fatalf("function_call name=%q, want terminal_read", items[0].OfFunctionCall.Name)
+	if items[0].OfFunctionCall.Name != "command_read_output" {
+		t.Fatalf("function_call name=%q, want command_read_output", items[0].OfFunctionCall.Name)
 	}
 	if items[0].OfFunctionCall.Arguments != `{"process_id":"proc-1","description":"Read command output","after_seq":0}` {
 		t.Fatalf("function_call arguments=%q", items[0].OfFunctionCall.Arguments)
@@ -194,12 +194,12 @@ func TestBuildOpenAIInput_AssistantMixedTurnPreservesTextAndFunctionCall(t *test
 			Content: []ContentPart{
 				{Type: "text", Text: "checked file"},
 				{Type: "reasoning", Text: "verify cwd before command execution"},
-				{Type: "tool_call", ToolCallID: "call_1", ToolName: "terminal_exec", ArgsJSON: `{"command":"pwd","cwd":"/tmp"}`},
+				{Type: "tool_call", ToolCallID: "call_1", ToolName: "command_run", ArgsJSON: `{"command":"pwd","cwd":"/tmp"}`},
 			},
 		},
 	}
 
-	aliases, err := newProviderToolContract([]ToolDef{{Name: "terminal_exec"}})
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "command_run"}})
 	if err != nil {
 		t.Fatalf("newProviderToolContract: %v", err)
 	}

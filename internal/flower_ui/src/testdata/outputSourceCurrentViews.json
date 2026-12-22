@@ -215,7 +215,7 @@
         "activity": {
           "item_id": "source-5",
           "tool_id": "call-3",
-          "tool_name": "terminal_exec",
+          "tool_name": "command_run",
           "kind": "tool",
           "status": "success",
           "severity": "normal",
@@ -324,7 +324,7 @@
         "activity": {
           "item_id": "source-5",
           "tool_id": "call-3",
-          "tool_name": "terminal_exec",
+          "tool_name": "command_run",
           "kind": "tool",
           "status": "success",
           "severity": "",
@@ -375,7 +375,7 @@
         "activity": {
           "item_id": "source-7",
           "tool_id": "call-4",
-          "tool_name": "terminal_exec",
+          "tool_name": "command_run",
           "kind": "tool",
           "status": "success",
           "severity": "",

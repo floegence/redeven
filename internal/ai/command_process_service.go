@@ -9,17 +9,18 @@ import (
 
 	"github.com/floegence/floret/v7/identity"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/session"
 )
 
-func (s *Service) terminalProcessManager() *terminalProcessManager {
+func (s *Service) commandProcessManager() *commandProcessManager {
 	if s == nil {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.terminalProcesses
+	return s.commandProcesses
 }
 
 type FlowerRunningCommand struct {
@@ -53,16 +54,16 @@ func (s *Service) RunningCommands(ctx context.Context, meta *session.Meta, threa
 		}
 		return nil, errors.New("thread unavailable")
 	}
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return nil, errors.New("terminal process manager unavailable")
 	}
 	return manager.runningCommands(meta.EndpointID, settings.EndpointID, threadID), nil
 }
 
-func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID string) []FlowerRunningCommand {
+func (m *commandProcessManager) runningCommands(endpoint, catalog, threadID string) []FlowerRunningCommand {
 	m.mu.Lock()
-	var matches []*terminalProcess
+	var matches []*commandProcess
 	for _, proc := range m.processes {
 		if proc.endpointID == endpoint && proc.catalogEndpointID == catalog && proc.threadID == threadID {
 			matches = append(matches, proc)
@@ -77,7 +78,7 @@ func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID str
 			continue
 		}
 		proc.mu.Lock()
-		if proc.status == terminalProcessStatusRunning && !proc.reaped {
+		if proc.status == commandProcessStatusRunning && !proc.reaped {
 			command, truncated := contractSafeString(proc.command, activityPayloadStringLimit)
 			latest := proc.lastSeq
 			if proc.captureOutput != nil {
@@ -100,11 +101,11 @@ func (m *terminalProcessManager) runningCommands(endpoint, catalog, threadID str
 	return commands
 }
 
-func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string, afterSeq int64, threadIDs ...string) (*terminalProcessSnapshot, error) {
+func (s *Service) ReadCommandProcess(ctx context.Context, meta *session.Meta, runID string, processID string, afterSeq int64, threadIDs ...string) (*commandProcessSnapshot, error) {
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return nil, errors.New("terminal process manager unavailable")
 	}
@@ -117,7 +118,7 @@ func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, r
 		if err != nil || settings == nil {
 			return nil, errors.New("terminal process not found")
 		}
-		snapshot, err := readSealedTerminal(ctx, s.threadRuntime, identity.ThreadID(threadIDs[0]), processID, afterSeq, terminalProcessUIReadBytes)
+		snapshot, err := readSealedCommandOutput(ctx, s.threadRuntime, identity.ThreadID(threadIDs[0]), processID, afterSeq, commandProcessUIReadBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -126,13 +127,13 @@ func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, r
 		if snapshot.EndpointID == "" {
 			snapshot.EndpointID = settings.EndpointID
 		}
-		if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), snapshot); err != nil {
+		if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), snapshot); err != nil {
 			return nil, err
 		}
 		return &snapshot, nil
 	}
 	before := proc.Snapshot()
-	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+	if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
 		return nil, err
 	}
 	if len(threadIDs) > 1 || len(threadIDs) == 1 && strings.TrimSpace(threadIDs[0]) != before.ThreadID {
@@ -142,30 +143,30 @@ func (s *Service) ReadTerminalProcess(ctx context.Context, meta *session.Meta, r
 	if err != nil || settings == nil {
 		return nil, errors.New("terminal process not found")
 	}
-	snapshot, err := proc.ReadAfter(ctx, terminalProcessReadRequest{
+	snapshot, err := proc.ReadAfter(ctx, commandProcessReadRequest{
 		ProcessID: strings.TrimSpace(processID),
 		AfterSeq:  afterSeq,
-		WaitMS:    terminalProcessUIReadWaitMS,
-		MaxBytes:  terminalProcessUIReadBytes,
+		WaitMS:    commandProcessUIReadWaitMS,
+		MaxBytes:  commandProcessUIReadBytes,
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), snapshot); err != nil {
+	if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), snapshot); err != nil {
 		return nil, err
 	}
-	s.logTerminalOutputEncodingRepair(snapshot, "read")
+	s.logCommandOutputEncodingRepair(snapshot, "read")
 	return &snapshot, nil
 }
 
-func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string, input string) (*terminalProcessSnapshot, error) {
+func (s *Service) WriteCommandProcess(ctx context.Context, meta *session.Meta, runID string, processID string, input string) (*commandProcessSnapshot, error) {
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
 	if len(input) > 200_000 {
 		return nil, errors.New("input too large")
 	}
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return nil, errors.New("terminal process manager unavailable")
 	}
@@ -174,7 +175,7 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 		return nil, errors.New("terminal process not found")
 	}
 	before := proc.Snapshot()
-	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+	if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
 		return nil, err
 	}
 	if s == nil || s.threadsDB == nil {
@@ -186,7 +187,7 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 	}
 	defer boundary.RUnlock()
 	before = proc.Snapshot()
-	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+	if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
 		return nil, err
 	}
 	if err := s.threadsDB.RequireThreadSettingsWritable(ctxOrBackground(ctx), before.EndpointID, before.ThreadID); err != nil {
@@ -201,18 +202,18 @@ func (s *Service) WriteTerminalProcess(ctx context.Context, meta *session.Meta, 
 		return nil, errors.New("terminal input unavailable for a different access scope")
 	}
 	snapshot, err := proc.Write(input)
-	s.logTerminalOutputEncodingRepair(snapshot, "write")
+	s.logCommandOutputEncodingRepair(snapshot, "write")
 	if err != nil {
 		return &snapshot, err
 	}
 	return &snapshot, nil
 }
 
-func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Meta, runID string, processID string, expectedThread ...string) (*terminalProcessSnapshot, error) {
+func (s *Service) TerminateCommandProcess(ctx context.Context, meta *session.Meta, runID string, processID string, expectedThread ...string) (*commandProcessSnapshot, error) {
 	if err := requireRWX(meta); err != nil {
 		return nil, err
 	}
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return nil, errors.New("terminal process manager unavailable")
 	}
@@ -221,7 +222,7 @@ func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Me
 		return nil, errors.New("terminal process not found")
 	}
 	before := proc.Snapshot()
-	if err := validateTerminalProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
+	if err := validateCommandProcessAccess(meta, strings.TrimSpace(runID), before); err != nil {
 		return nil, err
 	}
 	if len(expectedThread) > 1 || len(expectedThread) == 1 && expectedThread[0] != before.ThreadID {
@@ -238,14 +239,14 @@ func (s *Service) TerminateTerminalProcess(ctx context.Context, meta *session.Me
 		return nil, err
 	}
 	snapshot, err := proc.Terminate(ctx)
-	s.logTerminalOutputEncodingRepair(snapshot, "terminate")
+	s.logCommandOutputEncodingRepair(snapshot, "terminate")
 	if err != nil {
 		return &snapshot, err
 	}
 	return &snapshot, nil
 }
 
-func (s *Service) logTerminalOutputEncodingRepair(snapshot terminalProcessSnapshot, source string) {
+func (s *Service) logCommandOutputEncodingRepair(snapshot commandProcessSnapshot, source string) {
 	if s == nil || s.log == nil || !snapshot.outputUTF8Repaired {
 		return
 	}
@@ -262,7 +263,7 @@ func (s *Service) logTerminalOutputEncodingRepair(snapshot terminalProcessSnapsh
 	)
 }
 
-func validateTerminalProcessAccess(meta *session.Meta, runID string, snapshot terminalProcessSnapshot) error {
+func validateCommandProcessAccess(meta *session.Meta, runID string, snapshot commandProcessSnapshot) error {
 	if meta == nil {
 		return errors.New("invalid session")
 	}
@@ -284,10 +285,10 @@ func (s *Service) persistTimeout() time.Duration {
 
 // Callers select a complete-chunk output frame before projecting Activity.
 // Display text is bounded separately without changing execution arguments.
-func terminalProcessActivity(snapshot terminalProcessSnapshot) *fltools.ActivityPresentation {
+func commandProcessActivity(snapshot commandProcessSnapshot) *fltools.ActivityPresentation {
 	snapshot.Command, _ = contractSafeString(snapshot.Command, activityPayloadStringLimit)
-	payload := terminalProcessResultPayload(snapshot)
-	activity := contractSafeActivityPresentationForTool("terminal_exec", &fltools.ActivityPresentation{
+	payload := commandProcessResultPayload(snapshot)
+	activity := contractSafeActivityPresentationForTool(toolnames.CommandRun, &fltools.ActivityPresentation{
 		Description: activityPresentationDescription(snapshot.Description),
 		Renderer:    fltools.ActivityRendererTerminal,
 		Chips: []fltools.ActivityChip{

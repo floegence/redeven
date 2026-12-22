@@ -243,7 +243,7 @@ await session.run(async () => {
         ],
         [
           'terminal',
-          'terminal_exec',
+          'command_run',
           {
             command: "printf 'Canvas verification complete\\n'",
             description: 'Verify the saved change',

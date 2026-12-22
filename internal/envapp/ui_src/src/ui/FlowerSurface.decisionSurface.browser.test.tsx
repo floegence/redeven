@@ -156,7 +156,7 @@ describe('Redi bottom decision surface', () => {
     origin: 'main_tool' as const,
     run_id: 'run-decision-surface',
     tool_id: `tool-${id}`,
-    tool_name: 'terminal_exec',
+    tool_name: 'command_run',
     state: 'requested' as const,
     status: 'pending' as const,
     requested_at_ms: 20_000,
@@ -602,7 +602,7 @@ describe('Redi bottom decision surface', () => {
       origin: 'main_tool' as const,
       run_id: 'run-decision-surface',
       tool_id: 'tool-decision-surface',
-      tool_name: 'terminal_exec',
+      tool_name: 'command_run',
       state: 'requested' as const,
       status: 'pending' as const,
       revision: 3,
@@ -717,7 +717,7 @@ describe('Redi bottom decision surface', () => {
     expect(surface.textContent).not.toContain('Review before this runs');
     expect(surface.querySelector('.flower-approval-question')).toBeNull();
     expect(surface.querySelector('.flower-approval-intro')).toBeNull();
-    expect(surface.textContent).not.toContain('terminal_exec');
+    expect(surface.textContent).not.toContain('command_run');
     expect(surface.querySelector('.flower-approval-operation-label')?.textContent).toContain('Validate the release endpoint');
     expect(surface.querySelector('.flower-approval-operation-description')).toBeNull();
     expect(surface.querySelector('.flower-approval-risk')?.textContent).not.toContain('Validate the release endpoint');
@@ -910,7 +910,7 @@ describe('Redi bottom decision surface', () => {
       origin: 'main_tool' as const,
       run_id: 'run-preserved-draft',
       tool_id: 'tool-preserved-draft',
-      tool_name: 'terminal_exec',
+      tool_name: 'command_run',
       state: 'requested' as const,
       status: 'pending' as const,
       revision: 1,

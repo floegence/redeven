@@ -304,8 +304,8 @@ func firstWorkspaceScopeViolation(toolName string, calls []canonicalToolCall, wo
 
 func findWorkspaceScopeViolation(toolName string, args any, workspacePath string) string {
 	switch toolName {
-	case "terminal_exec":
-		return findTerminalExecWorkspaceScopeViolation(args, workspacePath)
+	case "command_run":
+		return findCommandExecWorkspaceScopeViolation(args, workspacePath)
 	case "file_apply_patch":
 		return findApplyPatchWorkspaceScopeViolation(args, workspacePath)
 	case "file.read", "file_write":
@@ -316,7 +316,7 @@ func findWorkspaceScopeViolation(toolName string, args any, workspacePath string
 	return ""
 }
 
-func findTerminalExecWorkspaceScopeViolation(args any, workspacePath string) string {
+func findCommandExecWorkspaceScopeViolation(args any, workspacePath string) string {
 	obj, _ := args.(map[string]any)
 	if len(obj) == 0 {
 		return ""

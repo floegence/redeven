@@ -12,7 +12,7 @@ func TestHistoricalCatalogIsPortableAndUnambiguous(t *testing.T) {
 			t.Fatal(err)
 		}
 		seen[current] = true
-		if Historical(current) != current {
+		if previousName(current) != current || Historical(Historical(old)) != Historical(old) {
 			t.Fatalf("mapping is not idempotent: %s", current)
 		}
 	}

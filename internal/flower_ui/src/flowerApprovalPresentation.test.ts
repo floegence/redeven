@@ -49,15 +49,19 @@ describe('presentFlowerApproval', () => {
 
   it('shows the shared shell identity and exact input before approval', () => {
     const input = JSON.stringify({ text: 'printf "  "', submit: true });
-    const result = presentFlowerApproval(action({ tool_name: 'floeterm_send_input', summary: {
+    const result = presentFlowerApproval(action({ tool_name: 'shared_terminal_send_input', summary: {
       label: 'Send input', targets: [{kind: 'terminal_session', label: 'session-one'}, {kind: 'command', label: input}],
     } }), copy);
-    expect(result).toMatchObject({operationKind: 'terminal', command: input, targets: ['session-one']});
+    expect(result).toMatchObject({operationKind: 'terminal', operationLabel: 'Send input to shared terminal', command: input, targets: ['session-one']});
+  });
+
+  it.each([['command_write_stdin', 'Send input to command'], ['command_terminate', 'Stop command'], ['shared_terminal_create', 'Create shared terminal']])('identifies %s independently of the model label', (tool_name, operationLabel) => {
+    expect(presentFlowerApproval(action({ tool_name }), copy)).toMatchObject({ operationKind: 'terminal', operationLabel });
   });
 
   it('preserves command whitespace for exact inspection and copying', () => {
     const command = '  printf "first line"\n\nprintf "second line"\n';
-    expect(presentFlowerApproval(action({ tool_name: 'terminal_exec', summary: { label: command.trim(), command } }), copy)).toMatchObject({
+    expect(presentFlowerApproval(action({ tool_name: 'command_run', summary: { label: command.trim(), command } }), copy)).toMatchObject({
       command, operationLabel: 'Run command',
     });
   });
@@ -92,7 +96,7 @@ describe('presentFlowerApproval', () => {
 
   it('presents commands and their working directory separately', () => {
     const presentation = presentFlowerApproval(action({
-      tool_name: 'terminal_exec',
+      tool_name: 'command_run',
       summary: {
         label: 'Run shell command', command: 'pnpm test', description: 'Run the focused test suite',
         targets: [
@@ -150,7 +154,7 @@ it('owns tool classification and uses only declared risk facts', () => {
   expect(presentFlowerApproval(action({ tool_name: 'computer_click', summary: { label: 'Click', effects: ['write'] } }), copy).risk).toBeUndefined();
   expect(presentFlowerApproval(action({ tool_name: 'file_write', summary: { label: '', effects: ['write'], flags: ['open_world'] } }), copy))
     .toMatchObject({ operationKind: 'file', operationLabel: 'Edit file', risk: 'Outside workspace Changes files' });
-  expect(presentFlowerApproval(action({ tool_name: 'terminal_exec', summary: { label: '', command: 'rm file', risk: 'Declared risk' } }), copy).risk).toBe('Declared risk');
+  expect(presentFlowerApproval(action({ tool_name: 'command_run', summary: { label: '', command: 'rm file', risk: 'Declared risk' } }), copy).risk).toBe('Declared risk');
 });
 
 it('uses standalone operation copy independently of target position in a locale', () => {

@@ -482,7 +482,7 @@ it.each([['en-US', 1100, 'light'], ['zh-CN', 390, 'light'], ['en-US', 1100, 'dar
     { id: 'goal-user-set', ordinal: 3, canonical_ordinal: 3, kind: 'goal', goal: { goal: { ...goal, status: 'active', actor: 'user' }, operation: 'set', actor: 'user', at: '2026-10-18T00:00:30Z' } },
     { id: 'goal-done', ordinal: 4, canonical_ordinal: 4, kind: 'goal', goal: { goal, operation: 'completed', actor: 'model', at: '2026-10-18T00:01:00Z' } },
     { id: 'goal-alignment-prose', ordinal: 5, canonical_ordinal: 5, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'assistant', text: 'Goal history shares this transcript edge.' },
-    { id: 'workspace-tool', ordinal: 6, canonical_ordinal: 6, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'tool', activity: { item_id: 'workspace-call', tool_id: 'workspace-call', tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'normal' } },
+    { id: 'workspace-tool', ordinal: 6, canonical_ordinal: 6, turn_id: 'goal-turn', run_id: 'goal-run', kind: 'tool', activity: { item_id: 'workspace-call', tool_id: 'workspace-call', tool_name: 'command_run', kind: 'tool', status: 'success', severity: 'normal' } },
   ] };
   const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [snapshot], loadThread: async () => ({ thread: applyFlowerRuntimeCurrentView(snapshot, current), current }) }, { copy, focusThreadRequest: focus });
   surface.style.cssText = 'width:100%;height:800px;position:relative;';
@@ -787,7 +787,7 @@ it('keeps pasted Goal text intact without long-text conversion or IME submission
 it.each(['question', 'approval'] as const)('submits Goal during %s without resolving the original interaction', async kind => {
   const base = adapter(true);
   let snapshot = kind === 'question' ? thread({ status: 'waiting_user', input_request: inputRequest() }) : thread({
-    status: 'waiting_approval', approval_actions: [{ action_id: 'approve-goal', turn_id: 'turn-1', origin: 'main_tool', run_id: 'run:thread-1', tool_id: 'write', tool_name: 'terminal_exec', state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true, summary: { label: 'Write result', command: 'touch result' } }],
+    status: 'waiting_approval', approval_actions: [{ action_id: 'approve-goal', turn_id: 'turn-1', origin: 'main_tool', run_id: 'run:thread-1', tool_id: 'write', tool_name: 'command_run', state: 'requested', status: 'pending', requested_at_ms: 1, can_approve: true, summary: { label: 'Write result', command: 'touch result' } }],
   });
   let version = 20;
   const manageGoal = vi.fn(async (input: FlowerGoalInput) => {

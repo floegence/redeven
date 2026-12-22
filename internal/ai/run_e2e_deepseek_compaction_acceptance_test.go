@@ -326,7 +326,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 						if request.Kind != "summary" || !summarySearchDisabled(request) || request.HasPreviousResponseID {
 							t.Fatal("changed permissions reused the old execution surface")
 						}
-						if canonicalWriterAvailable() && (request.ToolCount == 0 || !containsString(request.DefinitionToolNames, "file_read") || containsString(request.DefinitionToolNames, "file_write") || containsString(request.DefinitionToolNames, "terminal_exec")) {
+						if canonicalWriterAvailable() && (request.ToolCount == 0 || !containsString(request.DefinitionToolNames, "file_read") || containsString(request.DefinitionToolNames, "file_write") || containsString(request.DefinitionToolNames, "command_run")) {
 							t.Fatal("read-only summary lost read tools or exposed a write tool")
 						}
 					}

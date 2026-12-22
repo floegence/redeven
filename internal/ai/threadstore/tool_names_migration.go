@@ -19,6 +19,10 @@ func migrateFloetermAllowlist(tx *sql.Tx) error {
 	return migrateExecutionAllowlists(tx, 25, toolnames.MigrateFloetermName)
 }
 
+func migrateCommandAllowlist(tx *sql.Tx) error {
+	return migrateExecutionAllowlists(tx, 26, toolnames.MigrateCommandName)
+}
+
 func migrateExecutionAllowlists(tx *sql.Tx, from int, rename func(string) string) error {
 	if err := verifyProductSchemaVersion(tx, from); err != nil {
 		return err
@@ -38,7 +42,7 @@ func migrateExecutionAllowlists(tx *sql.Tx, from int, rename func(string) string
 		if u.old == "" {
 			continue
 		}
-		u.next, err = migrateToolAllowlist(u.old, rename)
+		u.next, err = migrateToolAllowlist(u.old, rename, from)
 		if err != nil {
 			rows.Close()
 			return err
@@ -68,7 +72,7 @@ func migrateExecutionAllowlists(tx *sql.Tx, from int, rename func(string) string
 	return verifyProductSchemaVersion(tx, from+1)
 }
 
-func migrateToolAllowlist(raw string, rename func(string) string) (string, error) {
+func migrateToolAllowlist(raw string, rename func(string) string, from int) (string, error) {
 	// Request retries compare the frozen configuration byte for byte. Locate
 	// just Options.tool_allowlist so unrelated keys retain their original order.
 	if !json.Valid([]byte(raw)) {
@@ -110,9 +114,17 @@ func migrateToolAllowlist(raw string, rename func(string) string) (string, error
 		return "", err
 	}
 	changed := false
+	seen := make(map[string]bool, len(names))
 	for i, n := range names {
-		if next := rename(n); next != n {
-			names[i] = next
+		target := rename(n)
+		if from == 26 {
+			if target == "" || seen[target] {
+				return "", errors.New("invalid or ambiguous tool allowlist")
+			}
+			seen[target] = true
+		}
+		if target != n {
+			names[i] = target
 			changed = true
 		}
 	}

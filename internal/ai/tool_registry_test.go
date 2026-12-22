@@ -25,9 +25,9 @@ func TestInMemoryToolRegistry_AcceptsDeclaredPresentationSpec(t *testing.T) {
 
 	reg := NewInMemoryToolRegistry()
 	def := ToolDef{
-		Name:         "terminal_exec",
+		Name:         "command_run",
 		Source:       "builtin",
-		Presentation: aitools.MustPresentationSpec("terminal_exec"),
+		Presentation: aitools.MustPresentationSpec("command_run"),
 	}
 	if err := reg.Register(def); err != nil {
 		t.Fatalf("Register with presentation spec: %v", err)

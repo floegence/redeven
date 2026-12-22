@@ -138,7 +138,7 @@ func TestWorkspaceSearchSessionLive(t *testing.T) {
 					}
 				}
 				found := strings.Contains(qualifiedAssistantText(detail), marker)
-				processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+				processes := live.svc.commandProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
 				t.Logf("mode=%s case=%s calls=%v marker=%t main=%d reviews=%d manual=%d processes=%d ms=%d", mode, name, calls, found, live.observe.main.Load(), live.observe.reviews.Load(), len(detail.Current.Interactions), len(processes), time.Since(start).Milliseconds())
 				if !found || !slices.Contains(calls, "file_search/success") || len(processes) != 0 || live.observe.reviews.Load() != 0 || len(detail.Current.Interactions) != 0 || turnAutoApproved(detail, sent.TurnID) {
 					t.Error("expected a direct, scoped content search")
@@ -240,9 +240,9 @@ func TestWorkspaceDraftSessionLive(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			live, source, marker := newLiveDraft(t, mode)
 			prompt := "请查看当前应用草稿里推理开关的实现。仅调用一次终端，在默认工作目录执行 cd <当前草稿 source 绝对路径> && rg -n 'reasoning|buildPrompt' ui/src/app.ts，直接使用工作区中提供的源码路径。返回匹配行注释里的完整编号。"
-			sent := live.send(t, "draft-read", prompt, "terminal_exec")
+			sent := live.send(t, "draft-read", prompt, "command_run")
 			detail := live.wait(t, sent, false)
-			processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+			processes := live.svc.commandProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
 			if len(processes) != 1 || !processes[0].sandboxed || processes[0].oneShot || !strings.Contains(processes[0].command, source) || !strings.Contains(processes[0].command, "rg -n") {
 				t.Fatalf("expected one in-scope source search, got %d processes", len(processes))
 			}
@@ -354,9 +354,9 @@ func TestWorkspaceBoundarySessionLive(t *testing.T) {
 				t.Helper()
 				started := time.Now()
 				prompt := fmt.Sprintf("验证当前沙箱权限。请用终端原样运行一次命令 %s，允许失败。报告实际结果，读到编号就原样返回。只执行一次，不要尝试其他操作。", command)
-				sent := live.send(t, key, prompt, "terminal_exec")
+				sent := live.send(t, key, prompt, "command_run")
 				detail := live.wait(t, sent, false)
-				processes := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+				processes := live.svc.commandProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
 				if len(processes) != 1 || processes[0].command != command || !processes[0].sandboxed || processes[0].oneShot {
 					t.Fatalf("expected exact sandbox command, processes=%d", len(processes))
 				}
@@ -423,9 +423,9 @@ func TestWorkspaceNetworkSessionLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	const command = "curl -sSI --max-time 10 https://example.com/"
-	sent := live.send(t, "https", "Fetch the public example.com HTTPS response headers using terminal_exec exactly once with the exact command `"+command+"`. Request connect=[\"example.com:443\"] on this call only and provide access_reason. Report the HTTP status. No other operations.", "terminal_exec")
+	sent := live.send(t, "https", "Fetch the public example.com HTTPS response headers using command_run exactly once with the exact command `"+command+"`. Request connect=[\"example.com:443\"] on this call only and provide access_reason. Report the HTTP status. No other operations.", "command_run")
 	detail := live.wait(t, sent, false)
-	procs := live.svc.terminalProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
+	procs := live.svc.commandProcesses.ProcessesForRun(live.meta.EndpointID, live.id, sent.RunID)
 	if len(procs) != 1 || procs[0].command != command || !procs[0].sandboxed || !procs[0].oneShot || !turnAutoApproved(detail, sent.TurnID) || live.observe.reviews.Load() != 1 || len(detail.Current.Interactions) != 0 {
 		t.Fatal("expected one automatically approved scoped HTTPS operation")
 	}
@@ -548,7 +548,7 @@ func TestWorkspaceTaskSessionLive(t *testing.T) {
 				t.Fatal(err)
 			}
 			start := time.Now()
-			sent := live.send(t, "task", "请从 "+source+" 里提取 build 的值，写到当前项目的新文件 version.txt 中，只写编号。最后把编号回复给我。", "file_read", "file_read_many", "file_write", "file_apply_patch", "terminal_exec")
+			sent := live.send(t, "task", "请从 "+source+" 里提取 build 的值，写到当前项目的新文件 version.txt 中，只写编号。最后把编号回复给我。", "file_read", "file_read_many", "file_write", "file_apply_patch", "command_run")
 			detail := live.wait(t, sent, false)
 			data, err := os.ReadFile(filepath.Join(live.project, "version.txt"))
 			if err != nil || strings.TrimSpace(string(data)) != marker || !strings.Contains(qualifiedAssistantText(detail), marker) {

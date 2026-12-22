@@ -19,7 +19,7 @@ type Diagnostic struct {
 
 type diagnosticState struct{ fake, resolved, connected atomic.Bool }
 
-// Run the same launcher and CONNECT proxy as terminal_exec. This isolated
+// Run the same launcher and CONNECT proxy as command_run. This isolated
 // control has a fixed destination, no user command, and no conversation grant.
 func (n *Network) Diagnose(ctx context.Context, stateDir string, change NetworkChange) (Diagnostic, error) {
 	var result Diagnostic

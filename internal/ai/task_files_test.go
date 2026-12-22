@@ -215,7 +215,7 @@ func TestTaskFilesBackgroundProcessPreventsCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	process, err := svc.terminalProcessManager().Start(terminalProcessStartRequest{ProcessID: "tp-task-files-test", EndpointID: "collaborating-route", CatalogEndpointID: meta.EndpointID, ThreadID: thread.ThreadID, RunID: "run-background", TurnID: "turn-background", ToolID: "terminal", ToolName: "terminal_exec", Command: "sleep 30", CwdAbs: svc.agentHomeDir, Shell: "/bin/sh", Env: os.Environ()})
+	process, err := svc.commandProcessManager().Start(commandProcessStartRequest{ProcessID: "tp-task-files-test", EndpointID: "collaborating-route", CatalogEndpointID: meta.EndpointID, ThreadID: thread.ThreadID, RunID: "run-background", TurnID: "turn-background", ToolID: "terminal", ToolName: "command_run", Command: "sleep 30", CwdAbs: svc.agentHomeDir, Shell: "/bin/sh", Env: os.Environ()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestTaskFilesBackgroundProcessPreventsCleanup(t *testing.T) {
 	if err = svc.DeleteThread(t.Context(), meta, thread.ThreadID, true); err != nil {
 		t.Fatal(err)
 	}
-	if process.Snapshot().Status == terminalProcessStatusRunning {
+	if process.Snapshot().Status == commandProcessStatusRunning {
 		t.Fatal("force delete left process running")
 	}
 

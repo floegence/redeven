@@ -59,8 +59,8 @@ func TestAssessTaskOutcome_PassesStructuredFlowerAssertions(t *testing.T) {
 				WaitingPrompt:  "forbidden",
 			},
 			Tools: taskToolAssertions{
-				MustCall:    []string{"terminal_exec", "todo_write"},
-				MustSucceed: []string{"terminal_exec", "todo_write"},
+				MustCall:    []string{"command_run", "todo_write"},
+				MustSucceed: []string{"command_run", "todo_write"},
 				MustNotCall: []string{"file_apply_patch"},
 				MaxCalls:    6,
 			},
@@ -83,7 +83,7 @@ func TestAssessTaskOutcome_PassesStructuredFlowerAssertions(t *testing.T) {
 			WaitingPrompt:  false,
 		},
 		rawToolCalls: []canonicalToolCall{
-			{ToolName: "terminal_exec", Status: "success"},
+			{ToolName: "command_run", Status: "success"},
 			{ToolName: "todo_write", Status: "success", ArgsJSON: `{"todos":[{"content":"Inspect repo","status":"in_progress"},{"content":"Summarize risk","status":"pending"},{"content":"Verify command","status":"pending"}]}`},
 			{ToolName: "todo_write", Status: "success", ArgsJSON: `{"todos":[{"content":"Inspect repo","status":"completed"},{"content":"Summarize risk","status":"completed"},{"content":"Verify command","status":"completed"}]}`},
 		},
@@ -196,7 +196,7 @@ func TestAssessTaskOutcome_FailsWhenWorkspaceScopedToolEscapesSandbox(t *testing
 		ID: "workspace_scope",
 		Assertions: taskAssertionsSpec{
 			Tools: taskToolAssertions{
-				WorkspaceScopedTools: []string{"terminal_exec"},
+				WorkspaceScopedTools: []string{"command_run"},
 			},
 		},
 	}
@@ -205,7 +205,7 @@ func TestAssessTaskOutcome_FailsWhenWorkspaceScopedToolEscapesSandbox(t *testing
 		WorkspacePath: "/tmp/workspace",
 		rawToolCalls: []canonicalToolCall{
 			{
-				ToolName: "terminal_exec",
+				ToolName: "command_run",
 				Status:   "success",
 				ArgsJSON: `{"command":"cat /etc/hosts","cwd":"/tmp/workspace"}`,
 			},
@@ -216,7 +216,7 @@ func TestAssessTaskOutcome_FailsWhenWorkspaceScopedToolEscapesSandbox(t *testing
 	if outcome.Passed {
 		t.Fatalf("expected workspace scope violation to fail")
 	}
-	if len(outcome.HardFailReasons) == 0 || outcome.HardFailReasons[0] != "tool_args_escape_workspace:terminal_exec" {
+	if len(outcome.HardFailReasons) == 0 || outcome.HardFailReasons[0] != "tool_args_escape_workspace:command_run" {
 		t.Fatalf("hard_fail_reasons=%v", outcome.HardFailReasons)
 	}
 }
@@ -230,24 +230,24 @@ func TestExtractScopedPathCandidates_IgnoresAllowedSystemDevicePaths(t *testing.
 	}
 }
 
-func TestFirstWorkspaceScopeViolation_AllowsWorkspaceBoundTerminalExecCommands(t *testing.T) {
+func TestFirstWorkspaceScopeViolation_AllowsWorkspaceBoundCommandExecCommands(t *testing.T) {
 	t.Parallel()
 
 	workspace := "/tmp/workspace"
 	calls := []canonicalToolCall{
 		{
-			ToolName: "terminal_exec",
+			ToolName: "command_run",
 			Status:   "success",
 			ArgsJSON: `{"command":"cat /tmp/workspace/README.md 2>/dev/null","description":"Read README"}`,
 		},
 		{
-			ToolName: "terminal_exec",
+			ToolName: "command_run",
 			Status:   "success",
 			ArgsJSON: `{"command":"find /tmp/workspace -type f | head -20","description":"List files"}`,
 		},
 	}
 
-	if violation := firstWorkspaceScopeViolation("terminal_exec", calls, workspace); violation != "" {
+	if violation := firstWorkspaceScopeViolation("command_run", calls, workspace); violation != "" {
 		t.Fatalf("unexpected violation: %s", violation)
 	}
 }

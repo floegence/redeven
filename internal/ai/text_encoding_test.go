@@ -18,9 +18,9 @@ func TestContractSafeStringNormalizesUTF8BeforeLengthCheck(t *testing.T) {
 }
 
 func TestTerminalSnapshotNormalizesOutputWithoutChangingRawAccounting(t *testing.T) {
-	validSplit := &terminalProcess{
-		id: "process-valid", status: terminalProcessStatusSuccess,
-		outputChunks: []terminalProcessOutputChunk{
+	validSplit := &commandProcess{
+		id: "process-valid", status: commandProcessStatusSuccess,
+		outputChunks: []commandProcessOutputChunk{
 			{seq: 1, data: []byte{0xe5}},
 			{seq: 2, data: []byte{0x9b, 0x9e}},
 		},
@@ -33,9 +33,9 @@ func TestTerminalSnapshotNormalizesOutputWithoutChangingRawAccounting(t *testing
 	}
 
 	raw := append([]byte("prefix "), 0xe8, 0xa2)
-	incomplete := &terminalProcess{
-		id: "process-incomplete", status: terminalProcessStatusSuccess,
-		outputChunks: []terminalProcessOutputChunk{{seq: 1, data: raw}},
+	incomplete := &commandProcess{
+		id: "process-incomplete", status: commandProcessStatusSuccess,
+		outputChunks: []commandProcessOutputChunk{{seq: 1, data: raw}},
 		lastSeq:      1,
 		total:        int64(len(raw)),
 	}
@@ -46,7 +46,7 @@ func TestTerminalSnapshotNormalizesOutputWithoutChangingRawAccounting(t *testing
 	if snapshot.TotalBytes != int64(len(raw)) || snapshot.FirstSeq != 1 || snapshot.LastSeq != 1 {
 		t.Fatalf("raw accounting changed: snapshot=%#v raw_bytes=%d", snapshot, len(raw))
 	}
-	payload := terminalProcessResultPayload(snapshot)
+	payload := commandProcessResultPayload(snapshot)
 	if output, _ := payload["output"].(string); !utf8.ValidString(output) {
 		t.Fatalf("terminal result payload output=%q is not valid UTF-8", output)
 	}

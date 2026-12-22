@@ -123,8 +123,8 @@ func TestReceiptReturnsWhileIdleSampleIsBlocked(t *testing.T) {
 	})
 }
 
-func TestHostedTerminalProcessLeaseEndsAfterProcessReap(t *testing.T) {
-	manager := newTerminalProcessManager()
+func TestHostedCommandProcessLeaseEndsAfterProcessReap(t *testing.T) {
+	manager := newCommandProcessManager()
 	var released atomic.Int32
 	manager.SetWorkloadAdmission(func(workload runtimeservice.ManagedWorkload) (func(), error) {
 		if workload.Kind != "ai_terminal_process" || workload.Identity != "ai_terminal_process:process-leased" || !workload.Protected {
@@ -132,9 +132,9 @@ func TestHostedTerminalProcessLeaseEndsAfterProcessReap(t *testing.T) {
 		}
 		return func() { released.Add(1) }, nil
 	})
-	process, err := manager.Start(terminalProcessStartRequest{
+	process, err := manager.Start(commandProcessStartRequest{
 		ProcessID: "process-leased", EndpointID: "env", ThreadID: "thread", RunID: "run", TurnID: "turn",
-		ToolID: "tool", ToolName: "terminal_exec", Command: "exit 0", CwdAbs: t.TempDir(), Shell: "/bin/sh",
+		ToolID: "tool", ToolName: "command_run", Command: "exit 0", CwdAbs: t.TempDir(), Shell: "/bin/sh",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -149,15 +149,15 @@ func TestHostedTerminalProcessLeaseEndsAfterProcessReap(t *testing.T) {
 	}
 }
 
-func TestHostedTerminalProcessRejectsWorkloadAdmissionBeforeSpawn(t *testing.T) {
-	manager := newTerminalProcessManager()
+func TestHostedCommandProcessRejectsWorkloadAdmissionBeforeSpawn(t *testing.T) {
+	manager := newCommandProcessManager()
 	admissionErr := errors.New("workload admission denied")
 	manager.SetWorkloadAdmission(func(runtimeservice.ManagedWorkload) (func(), error) {
 		return nil, admissionErr
 	})
-	_, err := manager.Start(terminalProcessStartRequest{
+	_, err := manager.Start(commandProcessStartRequest{
 		ProcessID: "process-fenced", EndpointID: "env", ThreadID: "thread", RunID: "run", TurnID: "turn",
-		ToolID: "tool", ToolName: "terminal_exec", Command: "exit 0", CwdAbs: t.TempDir(), Shell: "/bin/sh",
+		ToolID: "tool", ToolName: "command_run", Command: "exit 0", CwdAbs: t.TempDir(), Shell: "/bin/sh",
 	})
 	if !errors.Is(err, admissionErr) {
 		t.Fatalf("Start error = %v", err)

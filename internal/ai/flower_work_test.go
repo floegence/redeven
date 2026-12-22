@@ -10,7 +10,7 @@ import (
 
 func TestProjectRoleOnlyCoordinates(t *testing.T) {
 	work := &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "project.role"}, Profile: flowerWorkProfile("project.role")}
-	for _, name := range []string{"terminal_exec", "file_read", "computer_use", "skill_use", "web_fetch", "mcp_fixture", "subagent_manage", "future_tool"} {
+	for _, name := range []string{"command_run", "file_read", "computer_use", "skill_use", "web_fetch", "mcp_fixture", "subagent_manage", "future_tool"} {
 		if flowerWorkToolAllowed(work, name) || !flowerWorkToolAllowed(nil, name) {
 			t.Errorf("unexpected authority for %s", name)
 		}

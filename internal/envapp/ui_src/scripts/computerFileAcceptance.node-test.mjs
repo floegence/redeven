@@ -27,7 +27,7 @@ test('acceptance requires structured completed facts and a real successful provi
     imageToolOutput: true, animationFacts: [{call_id:'pause',target_id:'fixture',completed:true,click_confirmed:true}, ...facts.slice(0,1), {call_id:'resume',target_id:'fixture',completed:true,click_confirmed:true}, ...facts.slice(1)], calls: [{ tool: 'computer_exec', url_type: 'file:' }] };
   assertFileAnimationEvidence([record]);
   for (const change of [{ model: 'fixture' }, { httpStatus: 500 }, { streamStatus: 'interrupted' }, { providerCompleted: false },
-    { imageToolOutput: false }, { animationFacts: facts.slice(0,1) }, { calls: [{ tool: 'terminal_exec', url_type: 'file:' }] }]) {
+    { imageToolOutput: false }, { animationFacts: facts.slice(0,1) }, { calls: [{ tool: 'command_run', url_type: 'file:' }] }]) {
     assert.throws(() => assertFileAnimationEvidence([{ ...record, ...change }]));
   }
   assert.throws(() => assertFileAnimationEvidence([{...record,animationFacts:record.animationFacts.filter(fact=>!fact.click_confirmed)}]));

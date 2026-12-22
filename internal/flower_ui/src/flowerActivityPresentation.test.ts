@@ -10,7 +10,7 @@ function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
   return {
     item_id: 'tool-1',
     tool_id: 'tool-1',
-    tool_name: 'terminal_exec',
+    tool_name: 'command_run',
     kind: 'tool',
     status: 'success',
     severity: 'quiet',
@@ -19,6 +19,12 @@ function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
     ...overrides,
   };
 }
+
+it.each([['floeterm_observe_screen', 'View shared terminal'], ['shared_terminal_send_input', 'Send input to shared terminal'], ['shared_terminal_create', 'Create shared terminal']])('shows the shared operation without replacing the call identity for %s', (tool_name, label) => {
+  const saved = item({tool_name, label: tool_name, renderer: 'structured'});
+  expect(presentFlowerActivityItem(saved).label).toBe(label);
+  expect(saved.tool_name).toBe(tool_name);
+});
 
 it('presents a parent file copy without implying an edit to the source', () => {
   const result = presentFlowerActivityItem(item({ tool_name: 'parent_file_copy', renderer: 'file',
@@ -181,7 +187,7 @@ function approvalAction(overrides: Partial<FlowerApprovalAction> = {}): FlowerAp
     origin: 'main_tool',
     run_id: 'run-1',
     tool_id: 'tool-1',
-    tool_name: 'terminal_exec',
+    tool_name: 'command_run',
     state: 'requested',
     status: 'pending',
     requested_at_ms: 1,
@@ -689,7 +695,7 @@ describe('presentFlowerActivityItem', () => {
   });
 
   it('prefers invocation intent over a stored command heading and preserves the command in details', () => {
-    const terminal = item({ tool_name: 'terminal_exec', renderer: 'terminal', label: 'Run command: npm test', description: 'Verify changes', payload: { operation: 'exec', command: 'npm test' } });
+    const terminal = item({ tool_name: 'command_run', renderer: 'terminal', label: 'Run command: npm test', description: 'Verify changes', payload: { operation: 'exec', command: 'npm test' } });
     const presented = presentFlowerActivityItem(terminal);
     expect(presented.label).toBe('Run command: Verify changes');
     expect(presented.detailBlocks[0]).toMatchObject({ terminal: { command: 'npm test' } });
@@ -700,7 +706,7 @@ describe('presentFlowerActivityItem', () => {
   it('does not expose an internal terminal label when only a command is available', () => {
     const presentation = presentFlowerActivityItem(item({
       renderer: 'terminal',
-      label: 'terminal_exec',
+      label: 'command_run',
       payload: {
         command: 'pnpm run test:browser -- src/ui/FlowerSurface.activityDisclosure.browser.test.tsx',
       },
@@ -715,7 +721,7 @@ describe('presentFlowerActivityItem', () => {
 
   it('presents terminal read intent and preserves the real command in detail', () => {
     const presentation = presentFlowerActivityItem(item({
-      tool_name: 'terminal_read',
+      tool_name: 'command_read_output',
       renderer: 'terminal',
       label: 'Check the latest Docker build output again',
       description: 'Check the latest Docker build output again',
@@ -836,7 +842,7 @@ describe('presentFlowerActivityItem', () => {
 
   it('presents terminal termination without exposing the internal tool name', () => {
     const presentation = presentFlowerActivityItem(item({
-      tool_name: 'terminal_terminate',
+      tool_name: 'command_terminate',
       renderer: 'terminal',
       description: '停止挂起的维基百科搜索请求',
       payload: {},
@@ -850,7 +856,7 @@ describe('presentFlowerActivityItem', () => {
     });
 
     expect(presentation.label).toBe('停止挂起的维基百科搜索请求');
-    expect(JSON.stringify(presentation)).not.toContain('terminal_terminate');
+    expect(JSON.stringify(presentation)).not.toContain('command_terminate');
     expect(presentation.detailBlocks[0]?.kind).toBe('terminal_output');
   });
 
@@ -858,7 +864,7 @@ describe('presentFlowerActivityItem', () => {
     const presentation = presentFlowerActivityItem(item({
       renderer: 'terminal',
       label: 'Resolve workspace status',
-      tool_name: 'terminal_exec',
+      tool_name: 'command_run',
     }));
 
     expect(presentation.label).toBe('Run command: Resolve workspace status');

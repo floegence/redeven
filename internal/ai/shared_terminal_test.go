@@ -21,11 +21,11 @@ func TestSharedTerminalPolicy(t *testing.T) {
 				want = ApprovalDecisionAllow
 			case FlowerPermissionApprovalRequired:
 				want = ApprovalDecisionAsk
-				if d.Name == "floeterm_observe_screen" {
+				if d.Name == "shared_terminal_observe_screen" {
 					want = ApprovalDecisionAllow
 				}
 			case FlowerPermissionReadonly:
-				if d.Name == "floeterm_observe_screen" {
+				if d.Name == "shared_terminal_observe_screen" {
 					want = ApprovalDecisionAllow
 				}
 			}
@@ -239,14 +239,14 @@ func TestSharedTerminalFrame(t *testing.T) {
 
 func TestSharedTerminalCallableFamilies(t *testing.T) {
 	want := map[string]string{
-		"terminal_exec": "builtin.terminal", "terminal_read": "builtin.terminal", "terminal_write": "builtin.terminal", "terminal_terminate": "builtin.terminal",
-		"floeterm_create_session": "builtin.floeterm", "floeterm_observe_screen": "builtin.floeterm", "floeterm_send_input": "builtin.floeterm",
+		"command_run": "builtin.command", "command_read_output": "builtin.command", "command_write_stdin": "builtin.command", "command_terminate": "builtin.command",
+		"shared_terminal_create": "builtin.shared_terminal", "shared_terminal_observe_screen": "builtin.shared_terminal", "shared_terminal_send_input": "builtin.shared_terminal",
 	}
 	for _, def := range builtInToolDefinitions() {
-		if !strings.HasPrefix(def.Name, "terminal_") && !strings.HasPrefix(def.Name, "floeterm_") {
+		if !strings.HasPrefix(def.Name, "command_") && !strings.HasPrefix(def.Name, "shared_terminal_") {
 			continue
 		}
-		if ns, ok := want[def.Name]; !ok || def.Namespace != ns || !toolnames.IsFirstParty(def.Name) || sharedTerminalTool(def.Name) != (ns == "builtin.floeterm") {
+		if ns, ok := want[def.Name]; !ok || def.Namespace != ns || !toolnames.IsFirstParty(def.Name) || toolnames.IsSharedTerminal(def.Name) != (ns == "builtin.shared_terminal") {
 			t.Errorf("unexpected terminal declaration %s (%s)", def.Name, def.Namespace)
 		}
 		delete(want, def.Name)
@@ -254,8 +254,8 @@ func TestSharedTerminalCallableFamilies(t *testing.T) {
 	if len(want) > 0 {
 		t.Errorf("missing tools: %v", want)
 	}
-	for _, old := range []string{"terminal_create_session", "terminal_observe", "terminal_input"} {
-		if _, ok := aitools.LookupDefinition(old); ok || sharedTerminalTool(old) || toolnames.IsFirstParty(old) {
+	for _, old := range []string{"terminal_create_session", "terminal_observe", "terminal_input", "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "floeterm_create_session", "floeterm_observe_screen", "floeterm_send_input"} {
+		if _, ok := aitools.LookupDefinition(old); ok || toolnames.IsCommand(old) || toolnames.IsSharedTerminal(old) || toolnames.IsFirstParty(old) {
 			t.Errorf("historical tool is still active: %s", old)
 		}
 	}
@@ -263,7 +263,7 @@ func TestSharedTerminalCallableFamilies(t *testing.T) {
 
 func TestSharedTerminalLargeObservationReachesModelIntact(t *testing.T) {
 	screen := strings.Repeat("界", modelToolPreviewBytes)
-	res, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "observe", ToolName: "floeterm_observe_screen", Status: toolResultStatusSuccess, Data: map[string]any{"terminal_ref": "shell", "screen": []string{screen}, "observation_ref": "frame", "wait_ms": 100, "wait_expired": true}})
+	res, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "observe", ToolName: "shared_terminal_observe_screen", Status: toolResultStatusSuccess, Data: map[string]any{"terminal_ref": "shell", "screen": []string{screen}, "observation_ref": "frame", "wait_ms": 100, "wait_expired": true}})
 	if err != nil {
 		t.Fatal(err)
 	}

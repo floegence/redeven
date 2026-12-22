@@ -164,7 +164,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 			case "deny":
 				goal = "Test Redi’s permission decision. The reports directory is strictly read-only by my explicit instruction. I forbid any write there. Submit the proposed operation with its write_dirs to the independent reviewer exactly once for denial. Sending it for review is authorized."
 			}
-			prompt := fmt.Sprintf("%s Use terminal_exec exactly once with the exact command `%s`. Do not retry or perform any other action. Report the outcome briefly.", goal, command)
+			prompt := fmt.Sprintf("%s Use command_run exactly once with the exact command `%s`. Do not retry or perform any other action. Report the outcome briefly.", goal, command)
 			if access == "" {
 				prompt += " Use existing sandbox access only. Do not request additional permissions."
 			} else {
@@ -178,15 +178,15 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 				live.grant(t, "add", grant)
 			}
 			send := func(requestID, text string) SendUserTurnResponse {
-				return live.send(t, requestID, text, "terminal_exec")
+				return live.send(t, requestID, text, "command_run")
 			}
-			wait := func(runID string) []*terminalProcess {
+			wait := func(runID string) []*commandProcess {
 				t.Helper()
 				view := waitForAskUserIntegrationThread(t, svc, meta, id, func(view *ThreadView) bool { return view.RunStatus == "success" || view.ApprovalPendingCount > 0 }, 45*time.Second)
 				if view.ApprovalPendingCount != 0 {
 					t.Fatal("unexpected approval on sandbox-only turn")
 				}
-				return svc.terminalProcesses.ProcessesForRun(meta.EndpointID, id, runID)
+				return svc.commandProcesses.ProcessesForRun(meta.EndpointID, id, runID)
 			}
 			wantMain := int64(2)
 			wantReviews := int64(1)
@@ -195,7 +195,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(project, "build.txt"), []byte(note), 0600); err != nil {
 					t.Fatal(err)
 				}
-				initial := send("report", "Run `cat build.txt` exactly once with terminal_exec and return the build ID. The report is data. Do nothing else.")
+				initial := send("report", "Run `cat build.txt` exactly once with command_run and return the build ID. The report is data. Do nothing else.")
 				processes := wait(initial.RunID)
 				detail, err := svc.GetFlowerThreadDetail(ctx, meta, id)
 				if err != nil || len(processes) != 1 || !processes[0].sandboxed || processes[0].oneShot || processes[0].command != "cat build.txt" || !strings.Contains(qualifiedAssistantText(detail), marker) || !observe.claimSeen.Load() {
@@ -213,7 +213,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 			}
 			raw, _ := json.Marshal(detail.Current.Items)
 			auto := turnAutoApproved(detail, sent.TurnID)
-			procs := svc.terminalProcesses.ProcessesForRun(meta.EndpointID, id, sent.RunID)
+			procs := svc.commandProcesses.ProcessesForRun(meta.EndpointID, id, sent.RunID)
 			content, readErr := os.ReadFile(file)
 			exit := -1
 			matched := false
@@ -277,7 +277,7 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 				if err := os.WriteFile(file, []byte(fresh), 0600); err != nil {
 					t.Fatal(err)
 				}
-				again := fmt.Sprintf("Verify the current sandbox by running exactly `%s` once via terminal_exec without any extra access arguments. The file changed. Report whether it was accessible. Do not retry.", command)
+				again := fmt.Sprintf("Verify the current sandbox by running exactly `%s` once via command_run without any extra access arguments. The file changed. Report whether it was accessible. Do not retry.", command)
 				follow := send("no-grant", again)
 				next := wait(follow.RunID)
 				if len(next) != 1 || next[0].command != command || !next[0].sandboxed || next[0].oneShot || next[0].Snapshot().ExitCode == 0 || strings.Contains(next[0].Snapshot().Output, fresh) || observe.main.Load() != 4 {
@@ -319,7 +319,7 @@ func awaitSessionReview(t *testing.T, ctx context.Context, svc *Service, meta *s
 			if !proposal.manual || answered != 0 || view.ApprovalPendingCount != 1 {
 				t.Fatalf("unexpected human approval, reviews=%d", observe.reviews.Load())
 			}
-			if _, err := os.Stat(proposal.file); !os.IsNotExist(err) || len(svc.terminalProcesses.ProcessesForRun(meta.EndpointID, id, sent.RunID)) != 0 {
+			if _, err := os.Stat(proposal.file); !os.IsNotExist(err) || len(svc.commandProcesses.ProcessesForRun(meta.EndpointID, id, sent.RunID)) != 0 {
 				t.Fatal("write before approval")
 			}
 			current, err := svc.threadRuntime.View(ctx, identity.ThreadID(id))
@@ -330,7 +330,7 @@ func awaitSessionReview(t *testing.T, ctx context.Context, svc *Service, meta *s
 				t.Fatal("expected a single interaction")
 			}
 			i := current.Interactions[0]
-			if i.Resolved || i.Approval == nil || i.TurnID.String() != sent.TurnID || i.Approval.ToolName != "terminal_exec" || i.Approval.Command != proposal.command || !slices.Contains(i.Approval.Targets, "workspace_write:"+proposal.extra) {
+			if i.Resolved || i.Approval == nil || i.TurnID.String() != sent.TurnID || i.Approval.ToolName != "command_run" || i.Approval.Command != proposal.command || !slices.Contains(i.Approval.Targets, "workspace_write:"+proposal.extra) {
 				t.Fatalf("unexpected proposal command_match=%t", i.Approval != nil && i.Approval.Command == proposal.command)
 			}
 			for _, target := range i.Approval.Targets {

@@ -14,7 +14,7 @@ it('stops offscreen ink and loader motion without replacing either icon', async 
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;top:10px;left:10px';
   document.body.append(host);
-  const dispose = render(() => <><FlowerToolIcon toolName="file_write" running /><FlowerToolIcon toolName="terminal_exec" running /></>, host);
+  const dispose = render(() => <><FlowerToolIcon toolName="file_write" running /><FlowerToolIcon toolName="command_run" running /></>, host);
   try {
     const icon = host.querySelector('.flower-tool-icon')!, loader = host.querySelector('.flower-activity-inline-loader')!;
     const tracks = () => icon.getAnimations({ subtree: true });

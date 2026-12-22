@@ -11,11 +11,11 @@ Redeven owns PTYs and bounded output. Floret v7 owns canonical tool calls, inter
 
 # Contract
 
-Use `builtin.terminal` by `process_id` for ordinary commands (including interactive ones), `builtin.floeterm` by `terminal_ref` for visible shared shells. Never substitute shells or commands. [Schema 26](tool-permission-runtime.md#model-visible-guidance) migrates allowlists once. The three legacy names are display-only.
+Use `builtin.command` by `process_id` for ordinary commands (including interactive ones), `builtin.shared_terminal` by `terminal_ref` for visible shared shells. Never substitute shells or commands. [Schema 27](tool-permission-runtime.md#model-visible-guidance) migrates allowlists once. Past calls keep their recorded names. Only the four command tools and three shared terminal tools use the new names for dispatch. A snapshot grants no access.
 
 ## Shared interactive shells
 
-Open a visible shell with `floeterm_create_session`, read its frame or authorized history with `floeterm_observe_screen` and send one intent via `floeterm_send_input`. Floeterm owns PTY, parsing, sequence and geometry. Tools never attach or resize. Start at 80×24 and retain size on detach. Require Runtime, model source and authorization even offline. The shell outlives the turn.
+Open a visible shell with `shared_terminal_create`, read its frame or authorized history with `shared_terminal_observe_screen` and send one intent via `shared_terminal_send_input`. Floeterm owns PTY, parsing, sequence and geometry. Tools never attach or resize. Start at 80×24 and retain size on detach. Require Runtime, model source and authorization even offline. The shell outlives the turn.
 
 Desktop Quit closes windows and model bridges. Runtime-hosted models can continue. Desktop-only models need a live bridge. Keep the original live local login for the exact turn through questions and approvals. Recheck it on admission and retire waiting work on revocation. Never switch models or transfer credentials.
 
@@ -37,7 +37,7 @@ Stop or exit revokes access and outstanding references. Report the latest [chang
 
 ## Command tools
 
-Bind PTYs to Floret execution/effect identity. `terminal_exec` waits 5 seconds for omitted/zero `yield_ms`, at most 30 for positive values. Yield returns a live ID. Disclose the 30-minute lifetime.
+Bind PTYs to Floret execution/effect identity. `command_run` waits 5 seconds for omitted/zero `yield_ms`, at most 30 for positive values. Yield returns a live ID. Disclose the 30-minute lifetime.
 
 Separate invocation success, running/exited/unconfirmed `status`, `exit_code` and output coverage. Foreground paging failures preserve confirmed cleanup/exit. Report unavailable output without substitution or replay. Reads report independent errors.
 
@@ -47,9 +47,9 @@ Prefer `cwd`. Resolve `workdir` equivalently, including symlinks. Run cwd anchor
 
 On macOS/Linux one worker observes exit without reaping (pinning PID), kills the group, retires numeric signaling, checks survivors within 2 seconds, then reaps/drains. Preserve shell exit. Only confirmed Stop means cancellation. Use for Terminate, Stop, input failure, initial-wait cancellation, expiry and shutdown. Unconfirmed cleanup retains admission and reports runtime error. Settlement stops watchdog. Track foreground by ID. Backgrounding/nohup retain ownership. Group/session escape is unsupported. Independent services need managed lifecycle. Names, CPU and age prove nothing.
 
-`terminal_read` waits ≤60 seconds after `after_seq` until output/exit. Normal expiry reports `wait_expired`/`wait_ms` and retains cursor/ID. Reserve `timed_out` for command timeout. Continue with `last_seq` without sleeps/restarts. Floret BoundedWait alone measures handler time and repeat limits, including immediate, failed, canceled or early reads and adjacent effects.
+`command_read_output` waits ≤60 seconds after `after_seq` until output/exit. Normal expiry reports `wait_expired`/`wait_ms` and retains cursor/ID. Reserve `timed_out` for command timeout. Continue with `last_seq` without sleeps/restarts. Floret BoundedWait alone measures handler time and repeat limits, including immediate, failed, canceled or early reads and adjacent effects.
 
-Confirm read cancellation after observation returns, preserving process and cursor. Execution and bounded `terminal_write` stdin retain uncertain-effect rules. Terminate awaits group reap/drain. Thread Stop owns cleanup. Model sees output, status, cursor, wait and exit without duplicating command, cwd or timing. Browser excludes local paths, stdin, proofs and effect internals.
+Confirm read cancellation after observation returns, preserving process and cursor. Execution and bounded `command_write_stdin` stdin retain uncertain-effect rules. Terminate awaits group reap/drain. Thread Stop owns cleanup. Model sees output, status, cursor, wait and exit without duplicating command, cwd or timing. Browser excludes local paths, stdin, proofs and effect internals.
 
 Completion Activity previews whole UTF-8 chunks ≤8,000 bytes total without invocation command/cwd. Truncation and watermarks cover displayed bytes only. Seal independently. Log bounded persistence failures immediately and surface at shutdown without replay.
 
@@ -79,6 +79,6 @@ No authority barriers, admission receipts, recovery handles or projection-cursor
 
 - [Cloud client exit](../../internal/agent/shared_terminal_cloud_test.go) uses the remote Env App, separate encrypted proxy and RPC channels, fresh Chromium launches and real shells. Verify offline commands before and after the last PTY, interleaved input, private and shared exits, reconnect decisions, cross-member denial and cancellation. The local fixture supplies Region acquisition, a controlling worker and scripted model replies. Build Env App first. Run `REDEVEN_CLOUD_TERMINAL_ACCEPTANCE=1 go test -tags floeterm_native -count=1 -timeout 240s ./internal/agent -run '^TestCloudSharedTerminalClientExit$'` with the project runner.
 - Add `REDEVEN_TERMINAL_STREAM_STRESS=1` to Cloud exit or [Desktop Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) for [four panes](../../internal/envapp/ui_src/scripts/terminalStreamStability.mjs). Run two interactive `top` monitors, a 30 Hz Python 3 redraw and Redi streaming. Check frames, geometry, draft and keyboard through divider changes and recovery.
-- [Shared PTY](../../internal/ai/shared_terminal_integration_test.go), [passive completion](../../internal/ai/terminal_delivery_integration_test.go), [provider reads](../../internal/ai/tool_evidence_integration_test.go) and [retention](../../internal/ai/terminal_output_retention_test.go). Outside push `FLORET_OUTPUT_QUALIFICATION=1` raises PTY size from 2 to 50 MiB.
-- [cwd](../../internal/ai/local_tool_feedback_test.go) and [Service](../../internal/ai/local_tool_feedback_integration_test.go) verify pre-effect correction without replay. See `redeven:internal/ai/floret_effect_authorization.go`, [wait limits](../../internal/ai/terminal_wait_floret_integration_test.go) and [cleanup](../../internal/ai/terminal_process_cleanup_unix_test.go).
+- [Shared PTY](../../internal/ai/shared_terminal_integration_test.go), [passive completion](../../internal/ai/command_delivery_integration_test.go), [provider reads](../../internal/ai/tool_evidence_integration_test.go) and [retention](../../internal/ai/command_output_retention_test.go). Outside push `FLORET_OUTPUT_QUALIFICATION=1` raises PTY size from 2 to 50 MiB.
+- [cwd](../../internal/ai/local_tool_feedback_test.go) and [Service](../../internal/ai/local_tool_feedback_integration_test.go) verify pre-effect correction without replay. See `redeven:internal/ai/floret_effect_authorization.go`, [wait limits](../../internal/ai/command_wait_floret_integration_test.go) and [cleanup](../../internal/ai/command_process_cleanup_unix_test.go).
 - [Native checks](../../internal/sandbox/policy_test.go) require isolation and `FLOWER_NATIVE_SANDBOX_TEST=1`. Optional `FLOWER_PUBLIC_CONNECT_TEST=1` needs public DNS and `example.com:443`.

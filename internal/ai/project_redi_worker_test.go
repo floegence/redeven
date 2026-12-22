@@ -109,7 +109,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel, needsInput bool)
 				return
 			case 2:
 				if command {
-					writeEncodingIntegrationCall(w, "terminal_exec", "test-one", `{"command":"cat result.txt && sleep 2 && printf sandbox-ok"}`)
+					writeEncodingIntegrationCall(w, "command_run", "test-one", `{"command":"cat result.txt && sleep 2 && printf sandbox-ok"}`)
 				} else {
 					writeEncodingIntegrationCall(w, "file_search", "search-one", `{"paths":["result.txt"],"query":"first result"}`)
 				}
@@ -406,7 +406,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel, needsInput bool)
 	}
 	if command {
 		steps := page.Activity.Steps
-		if !liveCommand || len(steps) != 3 || steps[1].Tool != "terminal_exec" || !strings.Contains(steps[1].Output, "sandbox-ok") || steps[2].Tool != "verification" || steps[2].ExitCode == nil || *steps[2].ExitCode != 0 {
+		if !liveCommand || len(steps) != 3 || steps[1].Tool != "command_run" || !strings.Contains(steps[1].Output, "sandbox-ok") || steps[2].Tool != "verification" || steps[2].ExitCode == nil || *steps[2].ExitCode != 0 {
 			t.Fatalf("unexpected command activity: %+v", steps)
 		}
 	}

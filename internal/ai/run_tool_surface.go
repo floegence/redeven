@@ -95,7 +95,7 @@ func (r *run) buildRunToolSurface(ctx context.Context, cfg runToolSurfaceConfig,
 		available = scoped
 	}
 	if sandboxedPermission(permissionType) {
-		available = slices.DeleteFunc(available, func(d ToolDef) bool { return sharedTerminalTool(d.Name) })
+		available = slices.DeleteFunc(available, func(d ToolDef) bool { return toolnames.IsSharedTerminal(d.Name) })
 		available = r.workspaceTools(available, permissionType)
 		if cfg.childLimit != "" {
 			// A fixed sandbox cannot turn a read-only or approval-gated child
@@ -106,11 +106,11 @@ func (r *run) buildRunToolSurface(ctx context.Context, cfg runToolSurfaceConfig,
 		}
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
-	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == floetermObserveScreen })
-	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == floetermSendInput })
+	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == toolnames.SharedTerminalObserveScreen })
+	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == toolnames.SharedTerminalSendInput })
 	if !canObserve || !canInput {
 		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
-			return def.Name == floetermCreateSession || !canObserve && def.Name == floetermSendInput
+			return def.Name == toolnames.SharedTerminalCreate || !canObserve && def.Name == toolnames.SharedTerminalSendInput
 		})
 	}
 	if permissionType != FlowerPermissionFullAccess {
@@ -183,10 +183,13 @@ func (r *run) buildRunToolSurface(ctx context.Context, cfg runToolSurfaceConfig,
 			prompt += " Use file_search first for code and text searches. Pass the source root in paths when searching a draft. Use the shell for searches only if the user requests a command or the search needs shell features."
 		}
 		if permissionType == FlowerPermissionAutoApproval && r.canRequestAccess() {
-			prompt += " Redi automatically reviews file_write, file_apply_patch, terminal_exec and requests for additional file access before execution. If the user asks for confirmation through Redi, submit the exact proposed call once so Redi can display the approval request. Never assume approval. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
+			prompt += " Redi automatically reviews file_write, file_apply_patch, command_run and requests for additional file access before execution. If the user asks for confirmation through Redi, submit the exact proposed call once so Redi can display the approval request. Never assume approval. For command_run request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
 		} else {
 			prompt += " The sandbox is fixed. Only the user can configure access. When blocked, use available alternatives or explain the required resource."
 		}
+	}
+	if slices.Contains(permissionSnapshot.FloretToolNames, toolnames.CommandRun) && slices.Contains(permissionSnapshot.FloretToolNames, toolnames.SharedTerminalObserveScreen) {
+		prompt += "\nUse command_run for ordinary commands. Use shared_terminal tools for a specific shared terminal. A snapshot provides context only. Live access requires an active share. Never substitute another terminal or process for the specified session."
 	}
 	return runToolSurface{
 		snapshot:           snapshot,

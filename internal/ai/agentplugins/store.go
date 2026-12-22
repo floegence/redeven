@@ -261,7 +261,12 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 		}
 	}
 	next := cloneState(m.state)
-	changed := false
+	changed, err := m.migrateCommandSkill(&next)
+	if err != nil {
+		m.Close()
+		return nil, err
+	}
+
 	for i := range next.Operations {
 		op := &next.Operations[i]
 		if op.Status == "preparing" {
@@ -269,7 +274,7 @@ func OpenWithCatalogs(stateDir string, config []CatalogConfig) (*Manager, error)
 			op.Error = "interrupted"
 			changed = true
 		}
-		if op.Status == "ready" && op.ExpiresAt < time.Now().UnixMilli() {
+		if op.Status == "ready" && (op.ExpiresAt < time.Now().UnixMilli() || (op.Source.Type == "builtin" && op.Source.Commit != officialCommit)) {
 			op.Status = "expired"
 			changed = true
 		}
@@ -749,15 +754,8 @@ func (m *Manager) Commit(owner string, req CommitRequest) (Install, error) {
 	if e = os.MkdirAll(m.Data(in.ID), 0700); e != nil {
 		return Install{}, e
 	}
-	if _, e = os.Stat(target); os.IsNotExist(e) {
-		if e = os.Rename(stage, target); e != nil {
-			return Install{}, e
-		}
-	} else {
-		existing, e := Digest(target)
-		if e != nil || existing != digest {
-			return Install{}, errors.New("package_changed")
-		}
+	if err := publishPackage(stage, target, digest); err != nil {
+		return Install{}, err
 	}
 	if oldIndex >= 0 {
 		next.Installs[oldIndex] = in
@@ -984,4 +982,17 @@ func (m *Manager) RecordDiscovery(id string, revision int64, key string, tools [
 		return m.saveLocked(next)
 	}
 	return ErrUnavailable
+}
+
+// Packages are content-addressed. Only publish a verified snapshot or reuse
+// an identical one left by a previous operation.
+func publishPackage(stage, target, digest string) error {
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		return os.Rename(stage, target)
+	}
+	existing, err := Digest(target)
+	if err != nil || existing != digest {
+		return errors.New("package_changed")
+	}
+	return nil
 }

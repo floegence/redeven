@@ -30,7 +30,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 		{name: "immediate empty reads remain bounded"},
 		{name: "alternating read and effect breaks sequence", waitMS: 10, mixed: true, completed: true},
 		{name: "description changes break sequence", completed: true, descriptionChanges: true},
-		{name: "stop interrupts the default wait", waitMS: terminalProcessModelReadWaitMS, canceled: true},
+		{name: "stop interrupts the default wait", waitMS: commandProcessModelReadWaitMS, canceled: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			process := newTerminalReadWaitTestProcess(4)
@@ -38,7 +38,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 			r := &run{host: runHostCapabilities{terminal: terminalReadWaitTestHost{process: process}}, endpointID: process.endpointID, threadID: process.threadID, sessionMeta: testSendTurnMeta()}
 			var terminalDef ToolDef
 			for _, candidate := range builtInToolDefinitions() {
-				if candidate.Name == "terminal_read" {
+				if candidate.Name == "command_read_output" {
 					terminalDef = candidate
 					break
 				}
@@ -64,7 +64,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 				}
 				if count == 6 {
 					process.mu.Lock()
-					process.status = terminalProcessStatusSuccess
+					process.status = commandProcessStatusSuccess
 					process.endedAt = time.Now()
 					process.cond.Broadcast()
 					process.mu.Unlock()
@@ -79,7 +79,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 					}
 					return floretToolResultFromFlower(r, result)
 				}
-				payload, err := r.toolTerminalReadWithWait(ctx, anyToString(inv.Args["process_id"]), readInt64Field(inv.Args, "after_seq"), tc.waitMS)
+				payload, err := r.toolCommandReadOutputWithWait(ctx, anyToString(inv.Args["process_id"]), readInt64Field(inv.Args, "after_seq"), tc.waitMS)
 				if err != nil {
 					return fltools.Result{}, err
 				}
@@ -95,7 +95,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 				if tc.descriptionChanges {
 					args = fmt.Sprintf("{\"process_id\":%q,\"description\":%q,\"after_seq\":4}", process.id, fmt.Sprintf("Inspect state %d", i))
 				}
-				calls := []flprovider.ToolCall{{ID: fmt.Sprintf("read-%d", i), Name: "terminal_read", Args: args}}
+				calls := []flprovider.ToolCall{{ID: fmt.Sprintf("read-%d", i), Name: "command_read_output", Args: args}}
 				if tc.mixed {
 					calls = append(calls, flprovider.ToolCall{ID: fmt.Sprintf("write-%d", i), Name: "write_fixture", Args: "{}"})
 				}
@@ -154,7 +154,7 @@ func TestTerminalReadPublishedFloretRepeatSafety(t *testing.T) {
 				}
 			}
 			if tc.canceled {
-				if *view.LastOutcome != flruntime.TurnOutcomeCancelled || view.Failure != nil || reads.Load() != 1 || len(gateway.Requests()) != 1 || process.Snapshot().Status != terminalProcessStatusRunning {
+				if *view.LastOutcome != flruntime.TurnOutcomeCancelled || view.Failure != nil || reads.Load() != 1 || len(gateway.Requests()) != 1 || process.Snapshot().Status != commandProcessStatusRunning {
 					t.Fatalf("stop did not cancel only the waiting execution: outcome=%v failure=%+v reads=%d requests=%d", view.LastOutcome, view.Failure, reads.Load(), len(gateway.Requests()))
 				}
 			} else if tc.completed {
@@ -184,20 +184,20 @@ func TestSteeringYieldsTerminalObservationsWithoutStoppingProcess(t *testing.T) 
 			process := newTerminalReadWaitTestProcess(4)
 			defer func() {
 				process.mu.Lock()
-				process.status = terminalProcessStatusSuccess
+				process.status = commandProcessStatusSuccess
 				process.cond.Broadcast()
 				process.mu.Unlock()
 			}()
 			started := make(chan struct{})
-			observed := make(chan terminalProcessSnapshot, 1)
+			observed := make(chan commandProcessSnapshot, 1)
 			tool := fltools.Define[map[string]any](fltools.Definition{Name: "observe", InputSchema: fltools.StrictObject(nil, nil), Permission: fltools.PermissionSpec{Mode: fltools.PermissionAllow}}, nil, nil, func(ctx context.Context, inv fltools.Invocation[map[string]any]) (fltools.Result, error) {
 				close(started)
-				var snapshot terminalProcessSnapshot
+				var snapshot commandProcessSnapshot
 				var err error
 				if mode == "exec" {
 					snapshot, err = process.WaitForYieldContext(ctx, 10000)
 				} else {
-					snapshot, err = process.ReadAfter(ctx, terminalProcessReadRequest{AfterSeq: 4, WaitMS: 10000, MaxBytes: terminalProcessModelReadBytes})
+					snapshot, err = process.ReadAfter(ctx, commandProcessReadRequest{AfterSeq: 4, WaitMS: 10000, MaxBytes: commandProcessModelReadBytes})
 				}
 				observed <- snapshot
 				return fltools.Result{Text: "current progress"}, err
@@ -235,7 +235,7 @@ func TestSteeringYieldsTerminalObservationsWithoutStoppingProcess(t *testing.T) 
 			}
 			select {
 			case snapshot := <-observed:
-				if snapshot.Status != terminalProcessStatusRunning || process.terminationRequested {
+				if snapshot.Status != commandProcessStatusRunning || process.terminationRequested {
 					t.Fatalf("steering stopped process: %+v", snapshot)
 				}
 			case <-time.After(time.Second):

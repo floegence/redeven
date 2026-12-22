@@ -92,7 +92,7 @@ describe('Redi latest message editing', () => {
     turns: { new: { run_id: run.run_id, started_at: run.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
     children: new Map([['new', [
      ...(tools ? [{ ...run, key: { kind: 'item' as const, id: 'work' }, revision: 1,
-      tool: { name: 'terminal_exec', renderer: 'terminal', description: 'Inspect folder', status: 'running' } }] : []),
+      tool: { name: 'command_run', renderer: 'terminal', description: 'Inspect folder', status: 'running' } }] : []),
      ...Array.from({ length: paragraphs + Number(!tools) }, (_, i) => publishedItem({ ...run, id: 'paragraph-' + i,
       kind: 'assistant', ordinal: 4 + i, canonical_ordinal: 4 + i, text: 'New output ' + i })),
     ]]]),

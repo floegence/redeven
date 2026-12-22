@@ -45,7 +45,7 @@ Malformed process output stops only local polling. Offer localized read-only Ret
 
 ## Output, completion and restart
 
-Keep terminal_exec/read/write/terminate. Descriptions optional except exec. Read after last returned sequence. Bound each page once at UTF-8 boundaries. Retain ≤1 MB/process and report gaps/invalid encoding.
+Use command_run, command_read_output, command_write_stdin and command_terminate. Show separate shared terminal operations in Activity and approval. Descriptions optional except exec. Read after last returned sequence. Bound each page once at UTF-8 boundaries. Retain ≤1 MB/process and report gaps/invalid encoding.
 
 Bind process to Floret before Start. Completion seals output/result. Send one bounded notice at provider preparation or natural idle continuation unless a final read was explicit. Preserve original model/tool scope, reasoning and budgets including cumulative run limits. Shutdown bars execution, reaps owned processes and saves observations before closing Floret. Abnormal exit leaves effects unknown. Never replay, resend stdin or adopt PIDs. Authorize sealed pages by thread/process. Update original Activity from canonical presentation.
 
@@ -66,4 +66,4 @@ Present safe details only. Preserve Floret status, order, persistence, acknowled
 - [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) checks model/browser parity, interleaved input, revocation, offline work, cancellation and cold restart. [First send](../../internal/envapp/ui_src/scripts/sharedTerminalModel.mjs) samples both rendered frames and DOM state for transcript gaps, composer loss and duplicate messages.
 
 - `redeven:internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.ts` - Source.
-- `redeven:internal/ai/terminal_activity_test.go` - Tests.
+- `redeven:internal/ai/command_activity_test.go` - Tests.

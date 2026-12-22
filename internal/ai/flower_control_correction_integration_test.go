@@ -83,7 +83,7 @@ func TestFlowerDeepSeekCorrectsStringArrayBeforeShowingQuestion(t *testing.T) {
 				output = append(output, map[string]any{"type": "function_call", "id": "item-" + callID, "call_id": callID, "name": "user_ask", "arguments": args})
 				if mode == "mixed" && count == 1 {
 					arguments, _ := json.Marshal(map[string]any{"command": "printf action >> '" + effectFile + "'"})
-					output = append(output, map[string]any{"type": "function_call", "id": "ordinary-item", "call_id": "ordinary-call", "name": "terminal_exec", "arguments": string(arguments)})
+					output = append(output, map[string]any{"type": "function_call", "id": "ordinary-item", "call_id": "ordinary-call", "name": "command_run", "arguments": string(arguments)})
 				}
 				writeOpenAISSEJSON(w, flusher, map[string]any{"type": "response.completed", "response": map[string]any{"id": fmt.Sprintf("response-%d", count), "status": "completed", "output": output}})
 			}))

@@ -1173,7 +1173,7 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
       choices: [{ choice_id: 'core', label: answer, value: answer }] }] } };
   const result = '共享接口将放在核心库中，移动端只需引用它。';
   const process: ReadingNode = { ...base, key: { kind: 'process', id: execution.turn_id }, tool_count: 4 };
-  const tool: ReadingNode = { ...base, key: { kind: 'item', id: 'survey' }, tool: { name: 'terminal_exec', status: 'success' } };
+  const tool: ReadingNode = { ...base, key: { kind: 'item', id: 'survey' }, tool: { name: 'command_run', status: 'success' } };
   let version = 1;
   const history = () => {
     const waiting = version === 2;

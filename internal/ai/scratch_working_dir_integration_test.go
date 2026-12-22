@@ -53,7 +53,7 @@ func testWorkingDirectoryExecutionRestartAndFork(t *testing.T, selected bool) {
 				command = `test "$PWD" != "$FLOWER_SCRATCH_DIR" && printf intermediate > "$FLOWER_SCRATCH_DIR/notes.txt" && printf scratch-cwd-confirmed > relative.txt && cat relative.txt`
 			}
 			args, _ := json.Marshal(map[string]any{"command": command, "description": "Verify scratch working directory", "yield_ms": 5000})
-			item := map[string]any{"type": "function_call", "id": "scratch-shell", "call_id": "scratch-shell", "name": "terminal_exec", "arguments": string(args)}
+			item := map[string]any{"type": "function_call", "id": "scratch-shell", "call_id": "scratch-shell", "name": "command_run", "arguments": string(args)}
 			writeOpenAISSEJSON(w, flush, map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
 			writeOpenAISSEJSON(w, flush, map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
 			writeAskUserIntegrationCompletedResponse(w, flush, "scratch-shell")

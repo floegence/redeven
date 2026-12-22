@@ -47,7 +47,7 @@ func TestFlowerDeepSeekOutputSourceFixtures(t *testing.T) {
 			writeDeepSeekIntegrationTextResponse(w, flusher, "final", "Inspection complete.")
 			return
 		}
-		if step > 1 && step <= 3 && !requestContainsPairedToolHistory(request, "terminal_exec") {
+		if step > 1 && step <= 3 && !requestContainsPairedToolHistory(request, "command_run") {
 			t.Error("correction lost its canonical call/result pair")
 		}
 		reasonID, callID := fmt.Sprintf("reason-%d", step), fmt.Sprintf("call-%d", step)
@@ -58,7 +58,7 @@ func TestFlowerDeepSeekOutputSourceFixtures(t *testing.T) {
 			args["yield_time_ms"] = 10000
 		}
 		encoded, _ := json.Marshal(args)
-		call := map[string]any{"type": "function_call", "id": "item-" + callID, "call_id": callID, "name": "terminal_exec", "arguments": string(encoded)}
+		call := map[string]any{"type": "function_call", "id": "item-" + callID, "call_id": callID, "name": "command_run", "arguments": string(encoded)}
 		for _, kind := range []string{"response.output_item.added", "response.output_item.done"} {
 			writeOpenAISSEJSON(w, flusher, map[string]any{"type": kind, "output_index": 1, "item": call})
 		}

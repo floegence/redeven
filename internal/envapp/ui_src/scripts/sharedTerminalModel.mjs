@@ -116,23 +116,23 @@ export function userInputLines(context) {
 function assertTerminalTools(tools, report) {
   const terminal = tools.filter((tool) => /^(terminal|floeterm)_/.test(tool.name));
   const descriptions = {
-    terminal_exec: /ordinary commands.*process_id/,
-    terminal_read: /output stream.*terminal_exec.*process_id/,
-    terminal_write: /terminal_exec.*process_id/,
-    terminal_terminate: /terminal_exec.*process_id/,
-    floeterm_create_session: /user-visible shared Redeven terminal.*terminal_exec.*floeterm_observe_screen/,
-    floeterm_observe_screen: /screen.*shared Redeven terminal.*terminal_ref.*observation_ref/,
-    floeterm_send_input: /shared Redeven terminal.*terminal_ref.*observation_ref.*floeterm_observe_screen/,
+    command_run: /ordinary commands.*process_id/,
+    command_read_output: /output stream.*command_run.*process_id/,
+    command_write_stdin: /command_run.*process_id/,
+    command_terminate: /command_run.*process_id/,
+    shared_terminal_create: /user-visible shared Redeven terminal.*command_run.*shared_terminal_observe_screen/,
+    shared_terminal_observe_screen: /screen.*shared Redeven terminal.*terminal_ref.*observation_ref/,
+    shared_terminal_send_input: /shared Redeven terminal.*terminal_ref.*observation_ref.*shared_terminal_observe_screen/,
   };
   report.terminalTools = terminal.map((tool) => tool.name).sort();
   assert.deepEqual(report.terminalTools, Object.keys(descriptions).sort());
   for (const { name, description, parameters } of terminal) {
     assert.match(description, descriptions[name]);
     const props = parameters.properties;
-    assert.equal('process_id' in props, name.startsWith('terminal_') && name !== 'terminal_exec');
-    assert.equal('terminal_ref' in props, name.startsWith('floeterm_') && name !== 'floeterm_create_session');
-    assert.equal('observation_ref' in props, name === 'floeterm_send_input');
-    for (const key of ['screen_ref', 'row_start', 'row_count']) assert.equal(key in props, name === 'floeterm_observe_screen');
+    assert.equal('process_id' in props, name.startsWith('terminal_') && name !== 'command_run');
+    assert.equal('terminal_ref' in props, name.startsWith('floeterm_') && name !== 'shared_terminal_create');
+    assert.equal('observation_ref' in props, name === 'shared_terminal_send_input');
+    for (const key of ['screen_ref', 'row_start', 'row_count']) assert.equal(key in props, name === 'shared_terminal_observe_screen');
   }
   report.checks.push('distinct command and shared terminal names, descriptions and reference types at the provider');
 }
@@ -182,7 +182,7 @@ export function sharedModelServer(report, state) {
         return;
       }
       assert(
-        input.tools.some((tool) => tool.name === 'floeterm_observe_screen'),
+        input.tools.some((tool) => tool.name === 'shared_terminal_observe_screen'),
         'Missing shared tools ' + input.tools.map((t) => t.name).join(' '),
       );
       if (step === 0) assertTerminalTools(input.tools, report);
@@ -270,7 +270,7 @@ export async function exerciseClientExit(client, report) {
     const next = await until(name, () => state.pending);
     if (
       denied &&
-      name === 'floeterm_send_input' &&
+      name === 'shared_terminal_send_input' &&
       next.output.includes('resource extraction failed: shared terminal unavailable for this turn or permission')
     )
       return;
@@ -330,13 +330,13 @@ export async function exerciseClientExit(client, report) {
     };
     const unattended = await offlineTurn('unattended');
     const detachedCommand = async (token) => {
-      const result = await call('terminal_exec', { command: "printf 'confirmed-%s' " + token, yield_ms: 1000 });
+      const result = await call('command_run', { command: "printf 'confirmed-%s' " + token, yield_ms: 1000 });
       assert(JSON.stringify(result).includes('confirmed-' + token), JSON.stringify(result).slice(0, 300));
     };
     await detachedCommand('before');
-    const offlineID = (await call('floeterm_create_session', { title: 'Offline' })).terminal_ref;
-    const frame = await call('floeterm_observe_screen', { terminal_ref: offlineID });
-    await call('floeterm_send_input', {
+    const offlineID = (await call('shared_terminal_create', { title: 'Offline' })).terminal_ref;
+    const frame = await call('shared_terminal_observe_screen', { terminal_ref: offlineID });
+    await call('shared_terminal_send_input', {
       terminal_ref: offlineID,
       observation_ref: frame.observation_ref,
       text: 'sleep 1; exit',
@@ -347,7 +347,7 @@ export async function exerciseClientExit(client, report) {
       state.pending?.context.includes('terminal_ref=' + offlineID + ' status=closed'),
     );
     assert.equal(state.step, beforeClose + 1);
-    await call('floeterm_observe_screen', { terminal_ref: offlineID }, true);
+    await call('shared_terminal_observe_screen', { terminal_ref: offlineID }, true);
     await detachedCommand('after');
     await unattended.finish(true);
     report.checks.push(
@@ -377,7 +377,7 @@ export async function exerciseClientExit(client, report) {
           ],
         });
       } else {
-        request.call('terminal_exec', { command: "printf 'approved-%s' resume", yield_ms: 1000 });
+        request.call('command_run', { command: "printf 'approved-%s' resume", yield_ms: 1000 });
       }
       await pause(450);
       assert.equal(state.step, request.step, state.pending?.output?.slice(0, 350));
@@ -439,29 +439,29 @@ export async function exerciseClientExit(client, report) {
     }
     const turn = await client.api(route + '/turns', 'POST', body);
     await client.checkSubmission?.(route + '/turns', body, turn);
-    const { process_id } = await call('terminal_exec', {
+    const { process_id } = await call('command_run', {
       command: 'read -r value && printf \'COMMAND-%s\\n\' "$value" && read -r more',
       yield_ms: 100,
     });
     assert(process_id);
-    await call('floeterm_observe_screen', { terminal_ref: process_id }, true);
-    await call('terminal_write', { process_id, input: '7291\n' });
+    await call('shared_terminal_observe_screen', { terminal_ref: process_id }, true);
+    await call('command_write_stdin', { process_id, input: '7291\n' });
     let after_seq = 0;
     let commandOutput = '';
     await until('command output', async () => {
-      const page = await call('terminal_read', { process_id, after_seq });
+      const page = await call('command_read_output', { process_id, after_seq });
       after_seq = page.last_seq;
       commandOutput += page.output;
       return commandOutput.includes('COMMAND-7291');
     });
-    const { terminal_ref } = await call('floeterm_create_session', { title: 'Shared exit fixture' });
-    await call('terminal_write', { process_id: terminal_ref, input: 'wrong-target' }, true);
-    assert.equal((await call('terminal_terminate', { process_id })).terminated, true);
+    const { terminal_ref } = await call('shared_terminal_create', { title: 'Shared exit fixture' });
+    await call('command_write_stdin', { process_id: terminal_ref, input: 'wrong-target' }, true);
+    assert.equal((await call('command_terminate', { process_id })).terminated, true);
     report.checks.push('command PTY works alongside a shared shell and neither accepts the other reference');
     report.terminal = terminal_ref;
-    const observe = () => call('floeterm_observe_screen', { terminal_ref });
+    const observe = () => call('shared_terminal_observe_screen', { terminal_ref });
     const send = async (frame, text) => {
-      const result = await call('floeterm_send_input', {
+      const result = await call('shared_terminal_send_input', {
         terminal_ref,
         observation_ref: frame.observation_ref,
         text,
@@ -510,7 +510,7 @@ print('STATUS-RECEIVED')`;
       return frame.screen.includes(label) && frame;
     });
     const review = await readMarker('REVIEW-READY');
-    await call('floeterm_send_input', { terminal_ref, observation_ref: review.observation_ref, key: 'Escape' });
+    await call('shared_terminal_send_input', { terminal_ref, observation_ref: review.observation_ref, key: 'Escape' });
     const color = await readMarker('STATUS-FOOTER');
     const colorStep = state.step - 1;
     assert.equal(color.terminal_ref, terminal_ref);
@@ -715,7 +715,7 @@ print('STATUS-RECEIVED')`;
       await send(partial, "'RETURN-%s-%s\\n' $fromwindow $$");
       assert(await owns());
       await call(
-        'floeterm_send_input',
+        'shared_terminal_send_input',
         { terminal_ref, observation_ref: changed.observation_ref, text: 'echo WRONGLY-ACCEPTED', submit: true },
         true,
       );
@@ -857,19 +857,19 @@ print('STATUS-RECEIVED')`;
     await app.locator('[data-flower-primary-action="send"]:visible').click();
     await until('next turn first provider call', () => state.pending);
     assert(state.pending.context.includes('terminal_ref=' + terminal_ref + ' input=true history=false'));
-    await call('floeterm_send_input', { terminal_ref, observation_ref: stale.observation_ref, text: 'wrong-turn' }, true);
+    await call('shared_terminal_send_input', { terminal_ref, observation_ref: stale.observation_ref, text: 'wrong-turn' }, true);
     const renewed = await observe();
     assert(renewed.observation_ref && renewed.observation_ref !== stale.observation_ref);
     if (stress) {
       assert(renewed.screen.some((line) => /Processes:|Tasks:/.test(line)));
-      await call('floeterm_send_input', { terminal_ref, observation_ref: renewed.observation_ref, text: 'q' });
+      await call('shared_terminal_send_input', { terminal_ref, observation_ref: renewed.observation_ref, text: 'q' });
       await until('top exited on q', async () => (await observe()).screen.includes('TOP-EXIT-' + report.shellPID));
     }
     await send(await observe(), "printf 'SAME-%s-%s\\n' $shared $$");
     await until('normal chat same PTY after turn boundary', async () => (await observe()).screen.includes('SAME-' + marker));
     report.checks.push('ordinary chat reacquires the same session and shell PID, fresh observations only, no inherited history');
     if (stress) report.checks.push('top started in the first turn, observed and quit with q from the next ordinary chat turn');
-    const second = (await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref;
+    const second = (await call('shared_terminal_create', { title: 'Unviewed shell' })).terminal_ref;
     assert.notEqual(second, terminal_ref);
     const current = (await client.api(route)).current;
     assert.notEqual(current.turn_id, turn.turn_id);
@@ -879,7 +879,7 @@ print('STATUS-RECEIVED')`;
     }
     const more = [];
     for (let i = 0; i < 2; i++)
-      more.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
+      more.push((await call('shared_terminal_create', { title: 'Unviewed shell' })).terminal_ref);
     await toggleStatus();
     await onlyInStatus();
     const pick = async (id) => {
@@ -922,14 +922,14 @@ print('STATUS-RECEIVED')`;
       );
       await app.keyboard.insertText('printf ');
       const partial = await until('partial edit', async () => {
-        const f = await call('floeterm_observe_screen', { terminal_ref: id });
+        const f = await call('shared_terminal_observe_screen', { terminal_ref: id });
         return f.screen.join('').includes('printf') && f;
       });
-      await call('floeterm_send_input', {
+      await call('shared_terminal_send_input', {
         terminal_ref: id, observation_ref: partial.observation_ref, text: "'PTY-%s\\n' " + i, submit: true,
       });
       await until('independent input', async () =>
-        (await call('floeterm_observe_screen', { terminal_ref: id })).screen.includes('PTY-' + i),
+        (await call('shared_terminal_observe_screen', { terminal_ref: id })).screen.includes('PTY-' + i),
       );
       await pauseCount(0);
       await closeMirror();
@@ -947,7 +947,7 @@ print('STATUS-RECEIVED')`;
     await until('automatic continuation after stop', () => state.pending && state.step > stoppedAt);
     assert.equal(state.step, stoppedAt + 1);
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=sharing_stopped'));
-    await call('floeterm_observe_screen', { terminal_ref: stopped }, true);
+    await call('shared_terminal_observe_screen', { terminal_ref: stopped }, true);
     const toggle = await toggleStatus();
     const restore = app.locator('[data-share-again="' + stopped + '"]:visible');
     await restore.waitFor({ timeout: 6000 });
@@ -962,14 +962,14 @@ print('STATUS-RECEIVED')`;
     await until('model informed of explicit fresh grant', () => state.pending?.step === reconnectAt + 1);
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' input=true history=false'));
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=shared_again'));
-    assert((await call('floeterm_observe_screen', { terminal_ref: stopped })).observation_ref);
+    assert((await call('shared_terminal_observe_screen', { terminal_ref: stopped })).observation_ref);
     report.multiple.revocation = { id: stopped, before: stoppedAt, resumed: stoppedAt + 1 };
     report.checks.push(
       'stop automatically informs Redi, rejects stale reads and allows a fresh user grant without history',
     );
-    const exiting = (await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref;
-    const last = await call('floeterm_observe_screen', { terminal_ref: exiting });
-    await call('floeterm_send_input', {
+    const exiting = (await call('shared_terminal_create', { title: 'Unviewed shell' })).terminal_ref;
+    const last = await call('shared_terminal_observe_screen', { terminal_ref: exiting });
+    await call('shared_terminal_send_input', {
       terminal_ref: exiting,
       observation_ref: last.observation_ref,
       text: 'sleep 1; exit',
@@ -984,8 +984,8 @@ print('STATUS-RECEIVED')`;
     report.checks.push('unattended PTY exit interrupts a pending response and delivers the closure on the same turn');
     const closing = [];
     for (let i = 0; i < 2; i++)
-      closing.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
-    const sibling = await call('floeterm_observe_screen', { terminal_ref: second });
+      closing.push((await call('shared_terminal_create', { title: 'Unviewed shell' })).terminal_ref);
+    const sibling = await call('shared_terminal_observe_screen', { terminal_ref: second });
     assert(sibling.observation_ref);
     const baseline = state.step;
     const privateWindow = await pick(closing[0]);
@@ -1028,17 +1028,17 @@ print('STATUS-RECEIVED')`;
     for (const fact of facts) assert(state.pending.context.includes(fact), 'missing ' + fact);
     assert(!state.pending.context.includes('terminal_ref=' + closing[0] + ' status=closed'), 'private exit leaked');
     report.multiple.exits = { closing, facts, after: state.step };
-    await call('floeterm_send_input', {
+    await call('shared_terminal_send_input', {
       terminal_ref: second, observation_ref: sibling.observation_ref, text: 'true', submit: true,
     });
-    for (const id of closing) await call('floeterm_observe_screen', { terminal_ref: id }, true);
+    for (const id of closing) await call('shared_terminal_observe_screen', { terminal_ref: id }, true);
     report.checks.push('stop, private exit, quit, reopen and visible exit preserve the independent sibling grant');
-    const secondObserve = () => call('floeterm_observe_screen', { terminal_ref: second });
+    const secondObserve = () => call('shared_terminal_observe_screen', { terminal_ref: second });
     const initial = await secondObserve();
     await client.quit();
     const detached = await secondObserve();
     assert.deepEqual([detached.cols, detached.rows], [initial.cols, initial.rows]);
-    await call('floeterm_send_input', {
+    await call('shared_terminal_send_input', {
       terminal_ref: second,
       observation_ref: detached.observation_ref,
       text: "shared=5491; printf 'FINISHED-%s-%s\\n' $shared $$",
@@ -1419,7 +1419,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   report.checks.push(
     'live embedded status dismisses on selection, retains keyboard focus in Redi, canvas, controller, grant and geometry',
   );
-  const read = () => call('floeterm_observe_screen', { terminal_ref: id });
+  const read = () => call('shared_terminal_observe_screen', { terminal_ref: id });
   const frame = await read();
   assert.equal(frame.input, true);
   assert(frame.observation_ref);
@@ -1480,7 +1480,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await until('automatically resume without terminal', () =>
     state.pending?.context.includes('terminal_ref=' + id + ' status=sharing_stopped'),
   );
-  await call('floeterm_observe_screen', { terminal_ref: id }, true);
+  await call('shared_terminal_observe_screen', { terminal_ref: id }, true);
   state.finished = true;
   state.pending.answer();
   const ended = await until('settled split', async () => {

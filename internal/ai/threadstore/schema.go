@@ -13,7 +13,7 @@ import (
 const (
 	threadstoreSchemaKind           = "ai_threadstore_product_v1"
 	threadstoreMinimumSchemaVersion = 1
-	threadstoreCurrentSchemaVersion = 26
+	threadstoreCurrentSchemaVersion = 27
 )
 
 // CurrentSchemaVersion returns the product-only threadstore schema version.
@@ -61,6 +61,7 @@ func threadstoreSchemaSpecWithPendingInputMigration(ctx context.Context, migrate
 			{FromVersion: 23, ToVersion: 24, Apply: migrateThreadstoreV23ToV24},
 			{FromVersion: 24, ToVersion: 25, Apply: migrateAutoApproval},
 			{FromVersion: 25, ToVersion: 26, Apply: migrateFloetermAllowlist},
+			{FromVersion: 26, ToVersion: 27, Apply: migrateCommandAllowlist},
 		},
 		Verify: verifyThreadstoreSchema,
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -130,7 +131,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval authority required")
 					}
 				}
-				if sharedTerminalTool(i.Approval.ToolName) {
+				if toolnames.IsSharedTerminal(i.Approval.ToolName) {
 					b := s.sharing
 					if b == nil || !liveInteractivePrincipal(meta) || len(interactionIDs) != 1 {
 						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable

@@ -35,7 +35,7 @@ func TestFlowerGracefulStopConfirmsRealTerminalExit(t *testing.T) {
 			return
 		}
 		arguments, _ := json.Marshal(map[string]any{"description": "Inspect device status", "command": "printf FLOWER_STOP_OUTPUT; sleep 30", "yield_ms": 10000})
-		item := map[string]any{"type": "function_call", "id": "fc_stop", "call_id": "call_stop", "name": "terminal_exec", "arguments": string(arguments)}
+		item := map[string]any{"type": "function_call", "id": "fc_stop", "call_id": "call_stop", "name": "command_run", "arguments": string(arguments)}
 		for _, kind := range []string{"response.output_item.added", "response.output_item.done"} {
 			writeOpenAISSEJSON(w, flusher, map[string]any{"type": kind, "output_index": 0, "item": item})
 		}
@@ -62,10 +62,10 @@ func TestFlowerGracefulStopConfirmsRealTerminalExit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var process *terminalProcess
+	var process *commandProcess
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		for _, candidate := range svc.terminalProcesses.ProcessesForRun(meta.EndpointID, thread.ThreadID, sent.RunID) {
+		for _, candidate := range svc.commandProcesses.ProcessesForRun(meta.EndpointID, thread.ThreadID, sent.RunID) {
 			if strings.Contains(candidate.Snapshot().Output, "FLOWER_STOP_OUTPUT") {
 				process = candidate
 				break

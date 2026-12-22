@@ -49,11 +49,11 @@ func (r *run) workspaceAuthority() string {
 // A process keeps its launch policy until its entire process group has exited.
 // Callers hold the boundary lock, so a new launch cannot race this check.
 func (s *Service) settleWorkspaceProcesses(ctx context.Context, thread string, owner *workspaceOwner, grants []WorkspaceGrant, stop bool) error {
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return nil
 	}
-	var pending []*terminalProcess
+	var pending []*commandProcess
 	manager.mu.Lock()
 	for _, p := range manager.processes {
 		if p.threadID != thread && p.permissionThread != thread {

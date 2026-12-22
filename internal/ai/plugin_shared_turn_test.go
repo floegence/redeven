@@ -86,7 +86,7 @@ func TestNativeAndPluginShareHistoryButNotExecutionAuthority(t *testing.T) {
 	if err != nil || restored == nil {
 		t.Fatalf("lost shared authority: %v", err)
 	}
-	if restored.allowsTool(ToolDef{Name: "terminal_exec"}) || restored.prompt() != "" {
+	if restored.allowsTool(ToolDef{Name: "command_run"}) || restored.prompt() != "" {
 		t.Fatal("shared send inherited ambient tools or profile")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

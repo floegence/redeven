@@ -91,10 +91,11 @@ func TestTerminalPreviewDescribesSettledOutputWithoutReadingPages(t *testing.T) 
 	request := FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "call", DescribeOutput: true}
 	ref := fltools.OutputReference{ThreadID: identity.ThreadID(thread.ThreadID), ID: "work", Kind: "host_work"}
 	content, _ := json.Marshal(map[string]any{"data": map[string]any{"output_ref": ref.String(), "retention": flruntime.ToolOutputRetention{RetainedBytes: 10}}})
-	reader := &terminalPreviewTestRuntime{previewTestRuntime: &previewTestRuntime{found: true, result: flruntime.ThreadToolResult{ToolName: "terminal_exec", Content: string(content)}}, work: flruntime.HostWork{WorkID: "work", TurnID: "turn", RunID: "run", ToolCallID: "call"}}
+	reader := &terminalPreviewTestRuntime{previewTestRuntime: &previewTestRuntime{found: true, result: flruntime.ThreadToolResult{ToolName: "command_run", Content: string(content)}}, work: flruntime.HostWork{WorkID: "work", TurnID: "turn", RunID: "run", ToolCallID: "call"}}
 	svc.threadRuntime = reader
-	for _, size := range []int64{0, 10, 16000} {
-		reader.work.Result, _ = json.Marshal(terminalProcessSnapshot{ProcessID: "work", TurnID: "turn", RunID: "run", ToolID: "call", Retention: &flruntime.ToolOutputRetention{RetainedBytes: size, Reason: "output_limit"}})
+	for i, size := range []int64{0, 10, 16000} {
+		reader.result.ToolName = []string{"terminal.exec", "terminal_exec", "command_run"}[i]
+		reader.work.Result, _ = json.Marshal(commandProcessSnapshot{ProcessID: "work", TurnID: "turn", RunID: "run", ToolID: "call", Retention: &flruntime.ToolOutputRetention{RetainedBytes: size, Reason: "output_limit"}})
 		info, err := svc.ReadFlowerToolPreview(t.Context(), meta, request)
 		if err != nil || info.TerminalRetainedBytes == nil || *info.TerminalRetainedBytes != size || info.Output != nil || len(info.Rows) != 0 || info.OutputUnavailable != "output_limit" {
 			t.Fatalf("metadata: %+v %v", info, err)
@@ -140,7 +141,7 @@ func TestContentReadPreviewKeepsTheSavedPageWithoutFollowingForeignSources(t *te
 	content, _ := json.Marshal(map[string]any{"status": "success", "data": map[string]any{"text": text}})
 	reader := &terminalPreviewTestRuntime{previewTestRuntime: &previewTestRuntime{found: true, result: flruntime.ThreadToolResult{
 		ToolName: "content_read", Status: "success", Arguments: string(args), Content: string(content),
-	}}, work: flruntime.HostWork{WorkID: ref.ID, ToolName: "terminal_exec", StreamingOutput: true}}
+	}}, work: flruntime.HostWork{WorkID: ref.ID, ToolName: "command_run", StreamingOutput: true}}
 	svc.threadRuntime = reader
 	preview, err := svc.ReadFlowerToolPreview(t.Context(), meta, FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "read"})
 	if err != nil || reader.calls != 1 || len(preview.Inputs) != 0 || len(preview.Rows) != 1 || preview.Rows[0].Content != text || preview.HasMore || preview.Rows[0].Truncated {
@@ -173,7 +174,7 @@ func TestThreadToolPreviewEmptyAndAggregateResults(t *testing.T) {
 	if err != nil || preview.Rows[0].Title != "assistant" || preview.Rows[0].Content != "27" || *preview.Total != 27 {
 		t.Fatalf("preview=%+v err=%v", preview, err)
 	}
-	for _, invalid := range []flruntime.ThreadToolResult{{ToolName: "terminal_exec", Status: "success", Content: `{"status":"success","data":{}}`}, {ToolName: "thread_read", Status: "error", Content: `{"status":"error"}`}, {ToolName: "thread_query", Status: "success", Content: `broken`}} {
+	for _, invalid := range []flruntime.ThreadToolResult{{ToolName: "command_run", Status: "success", Content: `{"status":"success","data":{}}`}, {ToolName: "thread_read", Status: "error", Content: `{"status":"error"}`}, {ToolName: "thread_query", Status: "success", Content: `broken`}} {
 		if _, err := threadToolPreview(invalid); err == nil {
 			t.Fatal("accepted invalid result")
 		}
@@ -291,7 +292,7 @@ func TestThreadToolPreviewReadsToolContentWithoutDumpingEnvelopes(t *testing.T) 
 		if field == "result" {
 			content = `{"status":"success","data":{"output":"ready","process_id":"PRIVATE"},"metadata":"PRIVATE"}`
 		}
-		rows := threadToolContentRows("terminal_exec", field, content)
+		rows := threadToolContentRows("command_run", field, content)
 		if len(rows) == 0 {
 			t.Fatalf("missing %s preview", field)
 		}
@@ -369,16 +370,16 @@ func TestSharedTerminalPreviewPreservesHistoricalIdentity(t *testing.T) {
 	reader := &previewTestRuntime{found: true}
 	svc.threadRuntime = reader
 	req := FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "call"}
-	for _, name := range []string{"terminal_create_session", "terminal_observe", "terminal_input"} {
+	for _, name := range []string{"terminal_create_session", "terminal_observe", "terminal_input", "floeterm_create_session", "floeterm_observe_screen", "floeterm_send_input"} {
 		reader.result = flruntime.ThreadToolResult{ToolName: name, Status: "success", Arguments: `{"text":"pwd","observation_ref":"hidden"}`, Content: `{"status":"success","data":{"terminal_ref":"original","screen":["ready"]}}`}
 		got, err := svc.ReadFlowerToolPreview(t.Context(), meta, req)
 		if err != nil || got.ToolName != name || got.TerminalRef != "original" {
 			t.Fatalf("%s: %+v %v", name, got, err)
 		}
-		if name == "terminal_observe" && (len(got.Rows) != 1 || got.Rows[0].Content != reader.result.Content) {
+		if (name == "terminal_observe" || name == "floeterm_observe_screen") && (len(got.Rows) != 1 || got.Rows[0].Content != reader.result.Content) {
 			t.Fatal("missing original frame")
 		}
-		if name == "terminal_input" && (len(got.Inputs) != 1 || got.Inputs[0].Content != `{"text":"pwd"}`) {
+		if (name == "terminal_input" || name == "floeterm_send_input") && (len(got.Inputs) != 1 || got.Inputs[0].Content != `{"text":"pwd"}`) {
 			t.Fatal("input projection changed")
 		}
 	}

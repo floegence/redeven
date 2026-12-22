@@ -13,7 +13,7 @@ import (
 
 func TestToolNameMigrationPreservesExactNonTargetConfiguration(t *testing.T) {
 	raw := `{"Model":"terminal.exec","Options":{"tool_allowlist":["terminal.exec","read_file","plugin.custom"],"description":"read_file","max_output_tokens":123},"Other":{"name":"ask_user"}}`
-	out, err := migrateToolAllowlist(raw, toolnames.MigrateAllowlistName)
+	out, err := migrateToolAllowlist(raw, toolnames.MigrateAllowlistName, 12)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,12 +24,12 @@ func TestToolNameMigrationPreservesExactNonTargetConfiguration(t *testing.T) {
 	if names[0] != "terminal_exec" || names[1] != "file_read" || names[2] != "plugin.custom" || got["Model"] != "terminal.exec" || opts["description"] != "read_file" {
 		t.Fatalf("changed unrelated content: %s", out)
 	}
-	again, err := migrateToolAllowlist(out, toolnames.MigrateAllowlistName)
+	again, err := migrateToolAllowlist(out, toolnames.MigrateAllowlistName, 12)
 	if err != nil || again != out {
 		t.Fatal("migration not idempotent", err)
 	}
 	for _, bad := range []string{`null`, `{`, `{"Options":{"tool_allowlist":[1]}}`} {
-		if _, err := migrateToolAllowlist(bad, toolnames.MigrateAllowlistName); err == nil {
+		if _, err := migrateToolAllowlist(bad, toolnames.MigrateAllowlistName, 12); err == nil {
 			t.Fatalf("accepted %s", bad)
 		}
 	}
@@ -77,7 +77,7 @@ func TestToolNameMigrationStartupAndRollback(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want, _ := migrateToolAllowlist(raw, toolnames.MigrateAllowlistName)
+				want := `{"Options":{"tool_allowlist":["command_run","user_ask"]},"keep":"terminal.exec"}`
 				if a.ExecutionConfigJSON != want {
 					t.Fatalf("got %s", a.ExecutionConfigJSON)
 				}
@@ -162,27 +162,41 @@ func TestToolNameMigrationRollsBackAfterWrites(t *testing.T) {
 
 func TestFloetermAllowlistMigrationRunsOnlyOnUpgrade(t *testing.T) {
 	const source = `{"Model":"terminal_input","Options":{"tool_allowlist":["terminal_create_session","terminal_observe","terminal_input","terminal_exec","terminal.exec","terminal_input_extra"],"description":"terminal_observe"}}`
-	const want = `{"Model":"terminal_input","Options":{"tool_allowlist":["floeterm_create_session","floeterm_observe_screen","floeterm_send_input","terminal_exec","terminal.exec","terminal_input_extra"],"description":"terminal_observe"}}`
-	const untouched = `{ "Options": { "tool_allowlist": ["terminal_write", "floeterm_send_input"] } }`
+	const want = `{"Model":"terminal_input","Options":{"tool_allowlist":["shared_terminal_create","shared_terminal_observe_screen","shared_terminal_send_input","command_run","terminal.exec","terminal_input_extra"],"description":"terminal_observe"}}`
+	const untouched = `{ "Options": { "tool_allowlist": ["command_write_stdin", "shared_terminal_send_input"] } }`
+	checkAllowlistUpgrade(t, 25, source, want, untouched, `{"Options":{"tool_allowlist":[1]}}`)
+}
+
+func TestCommandAllowlistMigrationV26(t *testing.T) {
+	const source = `{ "Model":"terminal_exec", "Options":{"tool_allowlist":["terminal_exec","terminal_read","terminal_write","terminal_terminate","floeterm_create_session","floeterm_observe_screen","floeterm_send_input","plugin.terminal_read","terminal_read_more","file_read"], "description":"floeterm_send_input"} }`
+	const want = `{ "Model":"terminal_exec", "Options":{"tool_allowlist":["command_run","command_read_output","command_write_stdin","command_terminate","shared_terminal_create","shared_terminal_observe_screen","shared_terminal_send_input","plugin.terminal_read","terminal_read_more","file_read"], "description":"floeterm_send_input"} }`
+	const untouched = `{ "Options": { "tool_allowlist": ["command_run", "shared_terminal_send_input"] } }`
+	for _, invalid := range []string{`{"Options":{"tool_allowlist":["command_run","terminal_exec"]}}`, `{"Options":{"tool_allowlist":[null]}}`, `{"Options":{"tool_allowlist":["terminal_read"],"tool_allowlist":[]}}`} {
+		checkAllowlistUpgrade(t, 26, source, want, untouched, invalid)
+	}
+}
+
+func checkAllowlistUpgrade(t *testing.T, versionBefore int, source, want, untouched, invalid string) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "threads.sqlite")
-	createReviewedVersionDatabaseForTest(t, path, 25)
+	createReviewedVersionDatabaseForTest(t, path, versionBefore)
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	for key, raw := range map[string]string{"old": source, "untouched": untouched, "empty": "", "bad": `{"Options":{"tool_allowlist":[1]}}`} {
+	for key, raw := range map[string]string{"old": source, "untouched": untouched, "empty": "", "bad": invalid} {
 		if _, err := db.Exec(`INSERT INTO ai_flower_execution_authority(request_key,thread_id,turn_id,endpoint_id,user_public_id,permission_type,execution_config_json,created_at_unix_ms) VALUES(?, 'thread', 'turn', 'env', 'user', 'approval_required', ?, 1)`, key, raw); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if store, err := Open(path); err == nil {
 		store.Close()
-		t.Fatal("malformed allowlist accepted")
+		t.Fatal("invalid allowlist accepted")
 	}
 	var version int
 	var saved string
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 25 {
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != versionBefore {
 		t.Fatal(version, err)
 	}
 	if err := db.QueryRow(`SELECT execution_config_json FROM ai_flower_execution_authority WHERE request_key='old'`).Scan(&saved); err != nil || saved != source {

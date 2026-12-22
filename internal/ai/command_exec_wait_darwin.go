@@ -8,11 +8,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func terminalExecGroupSignalError(pid int, err error) error {
+func commandExecGroupSignalError(pid int, err error) error {
 	if errors.Is(err, unix.EPERM) {
 		// Darwin skips zombies when delivering a group signal and returns EPERM
 		// if no live member remains. Do not hide a denial for a live process.
-		alive, inspectErr := terminalExecGroupRunning(pid)
+		alive, inspectErr := commandExecGroupRunning(pid)
 		if inspectErr != nil {
 			return errors.Join(err, inspectErr)
 		}
@@ -21,10 +21,10 @@ func terminalExecGroupSignalError(pid int, err error) error {
 		}
 		return os.ErrProcessDone
 	}
-	return terminalExecGroupSignalResult(err)
+	return commandExecGroupSignalResult(err)
 }
 
-func terminalExecGroupRunning(pid int) (bool, error) {
+func commandExecGroupRunning(pid int) (bool, error) {
 	members, err := unix.SysctlKinfoProcSlice("kern.proc.pgrp", pid)
 	if err != nil {
 		return false, err
@@ -37,7 +37,7 @@ func terminalExecGroupRunning(pid int) (bool, error) {
 	return false, nil
 }
 
-func terminalExecExitWaiter(cmd *exec.Cmd) func() error {
+func commandExecExitWaiter(cmd *exec.Cmd) func() error {
 	return func() error {
 		fd, err := unix.Kqueue()
 		if err != nil {

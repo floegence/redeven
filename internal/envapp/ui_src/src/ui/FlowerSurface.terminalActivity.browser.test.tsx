@@ -47,8 +47,8 @@ function currentFor(items: readonly FlowerActivityItem[], version: number) {
   }) };
 }
 
-const write = () => activityItem({ item_id: 'write', tool_id: 'write', tool_name: 'terminal_write', renderer: 'terminal', label: '向 SSH 登录会话提交密码', status: 'success', payload: { operation: 'write', command: 'ssh udesk26', process_id: 'process-1', input_bytes: 12 } });
-const read = () => activityItem({ item_id: 'read', tool_id: 'read', tool_name: 'terminal_read', renderer: 'terminal', label: '检查 GPU/LM Studio 诊断输出', status: 'success', payload: { operation: 'read', command: 'ssh udesk26 nvidia-smi', process_id: 'process-1', output: '', last_seq: 2, latest_seq: 2 } });
+const write = () => activityItem({ item_id: 'write', tool_id: 'write', tool_name: 'command_write_stdin', renderer: 'terminal', label: '向 SSH 登录会话提交密码', status: 'success', payload: { operation: 'write', command: 'ssh udesk26', process_id: 'process-1', input_bytes: 12 } });
+const read = () => activityItem({ item_id: 'read', tool_id: 'read', tool_name: 'command_read_output', renderer: 'terminal', label: '检查 GPU/LM Studio 诊断输出', status: 'success', payload: { operation: 'read', command: 'ssh udesk26 nvidia-smi', process_id: 'process-1', output: '', last_seq: 2, latest_seq: 2 } });
 
 function stream(summaries: ReturnType<typeof thread>[]) {
   const queue: FlowerLiveStreamEnvelope[] = [];
@@ -89,10 +89,10 @@ describe('SSH terminal activity', () => {
     const output = mode === 'local' ? Array.from({length: 12}, (_, index) => `line ${index}`).join('\n') : 'ready';
     const calls: number[] = [];
     let descriptions = 0;
-    const item = activityItem({ ...read(), tool_name: 'terminal_exec', payload: { operation: 'exec', command: 'inspect', output, exit_code: 0, first_seq: 1, last_seq: 1, latest_seq: 1 } });
+    const item = activityItem({ ...read(), tool_name: 'command_run', payload: { operation: 'exec', command: 'inspect', output, exit_code: 0, first_seq: 1, last_seq: 1, latest_seq: 1 } });
     const { runtime } = await mount([write(), item], base => Object.assign(base, {
       loadToolPreview: async (input: import('../../../../flower_ui/src/contracts/flowerSurfaceContracts').FlowerToolPreviewRequest) => {
-        if (input.describe_output) { descriptions++; return { tool_name: 'terminal_exec', rows: [], inputs: [], has_more: false, terminal_retained_bytes: mode === 'archived' ? 8001 : output.length }; }
+        if (input.describe_output) { descriptions++; return { tool_name: 'command_run', rows: [], inputs: [], has_more: false, terminal_retained_bytes: mode === 'archived' ? 8001 : output.length }; }
         calls.push(input.offset!);
         throw Object.assign(new Error(), { status: 503 });
       },
@@ -438,7 +438,7 @@ describe('SSH terminal activity', () => {
   it.each(['classic-light', 'classic-dark'])('shows an SSH failure once below the command in %s', async theme => {
     document.documentElement.classList.toggle('dark', theme === 'classic-dark');
     document.documentElement.dataset.floeShellTheme = theme;
-    const failed = activityItem({ item_id: 'ssh-failed', tool_id: 'ssh-failed', tool_name: 'terminal_exec', renderer: 'terminal',
+    const failed = activityItem({ item_id: 'ssh-failed', tool_id: 'ssh-failed', tool_name: 'command_run', renderer: 'terminal',
       label: 'Inspect remote runtime', status: 'error', payload: { operation: 'exec', command: 'ssh -o BatchMode=yes udesk26 hostname',
         output: 'Permission denied (publickey,password).', exit_code: 255,
         error: { code: 'COMMAND_FAILED', message: 'Terminal process exited with code 255' } } });

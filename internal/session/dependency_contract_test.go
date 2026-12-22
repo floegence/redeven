@@ -755,7 +755,7 @@ func TestFloretAssistantProjectionIsNotStoredAsThreadstoreShadowCopy(t *testing.
 	for _, rel := range []string{
 		filepath.Join("internal", "ai", "service.go"),
 		filepath.Join("internal", "ai", "floret_bootstrap.go"),
-		filepath.Join("internal", "ai", "terminal_process_service.go"),
+		filepath.Join("internal", "ai", "command_process_service.go"),
 	} {
 		content := readRepoFile(t, root, rel)
 		for _, marker := range []string{
@@ -810,7 +810,7 @@ func TestFloretActiveSettlementHasNoRecoveryFallback(t *testing.T) {
 	for _, rel := range []string{
 		filepath.Join("internal", "ai", "floret_bootstrap.go"),
 		filepath.Join("internal", "ai", "run_host_capabilities.go"),
-		filepath.Join("internal", "ai", "terminal_process.go"),
+		filepath.Join("internal", "ai", "command_process.go"),
 	} {
 		content := readRepoFile(t, root, rel)
 		for _, forbidden := range []string{"PendingToolRecovery", "RecoveryAuthority", "authority barrier", "TurnAdmissionReceipt"} {
@@ -1372,11 +1372,11 @@ func TestFloretV05BoundaryRemovesProjectionAndForkFallbacks(t *testing.T) {
 	}
 }
 
-func TestTerminalProcessUsesFloretSettlementGateway(t *testing.T) {
+func TestCommandProcessUsesFloretSettlementGateway(t *testing.T) {
 	t.Parallel()
 
 	root := repoRootForTest(t)
-	content := readRepoFile(t, root, filepath.Join("internal", "ai", "terminal_process_service.go"))
+	content := readRepoFile(t, root, filepath.Join("internal", "ai", "command_process_service.go"))
 	for _, marker := range []string{
 		"floret" + "ThreadStorePath",
 		"Open" + "SQLiteStore",
@@ -1389,7 +1389,7 @@ func TestTerminalProcessUsesFloretSettlementGateway(t *testing.T) {
 		"runForFloret" + "Settlement",
 	} {
 		if strings.Contains(content, marker) {
-			t.Fatalf("terminal_process_service.go must hand pending settlements to the Floret integration gateway instead of retaining marker %q", marker)
+			t.Fatalf("command_process_service.go must hand pending settlements to the Floret integration gateway instead of retaining marker %q", marker)
 		}
 	}
 }

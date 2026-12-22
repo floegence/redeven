@@ -59,7 +59,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 					writeEncodingIntegrationCall(w, name, lastCall, string(raw))
 				}
 				if n == 1 {
-					for _, name := range []string{"terminal_exec", "terminal_read", "tool_output_search", "content_read"} {
+					for _, name := range []string{"command_run", "command_read_output", "tool_output_search", "content_read"} {
 						if !slices.Contains(extractOpenAIToolNames(body), name) {
 							t.Errorf("tool is not advertised: %s", name)
 						}
@@ -70,7 +70,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						// running state is deterministic regardless of machine speed.
 						command, yield = "while [ ! -f release ]; do sleep 0.01; done; printf 'OBSERVED-7319'", 100
 					}
-					call("terminal_exec", map[string]any{"command": command, "cwd": workspace, "description": commandIntent, "yield_ms": yield})
+					call("command_run", map[string]any{"command": command, "cwd": workspace, "description": commandIntent, "yield_ms": yield})
 					return
 				}
 				payload := localFeedbackWireResult(t, body, lastCall)
@@ -104,7 +104,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 						finish()
 						return
 					}
-					call("terminal_read", map[string]any{"process_id": processID, "after_seq": data["last_seq"]})
+					call("command_read_output", map[string]any{"process_id": processID, "after_seq": data["last_seq"]})
 					return
 				}
 				switch n {
@@ -152,7 +152,7 @@ func TestToolEvidenceAtProviderBoundary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "evidence", Input: RunInput{Text: "Read the requested evidence."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "tool_output_search", "content_read"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 4096}})
+			_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "evidence", Input: RunInput{Text: "Read the requested evidence."}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output", "tool_output_search", "content_read"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 4096}})
 			if err != nil {
 				t.Fatal(err)
 			}

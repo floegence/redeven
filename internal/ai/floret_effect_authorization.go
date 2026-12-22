@@ -13,6 +13,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
@@ -148,7 +149,7 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		}
 		release := sync.OnceFunc(boundary.RUnlock)
 		defer release()
-		if req.ToolName == "terminal_exec" {
+		if req.ToolName == toolnames.CommandRun {
 			ctx = context.WithValue(ctx, launchRouteKey{}, g.network.Route())
 			ctx = context.WithValue(ctx, releaseLaunchBoundaryKey{}, release)
 		}
@@ -166,7 +167,7 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		}
 	}
 	var review *workspaceReviewPermit
-	if currentSnapshot.PermissionType == FlowerPermissionAutoApproval && (req.ToolName == "terminal_exec" || reviewableFile(req.ToolName)) {
+	if currentSnapshot.PermissionType == FlowerPermissionAutoApproval && (req.ToolName == toolnames.CommandRun || reviewableFile(req.ToolName)) {
 		key := floretEffectAuthorizationKey{req.ThreadID.String(), req.TurnID.String(), req.RunID.String(), req.ToolCallID, req.ArgumentHash}
 		auth := r.effectAuthorizations
 		auth.mu.Lock()
@@ -274,7 +275,7 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			}
 		}
 	}
-	if sandboxedPermission(currentSnapshot.PermissionType) && req.ToolName == "terminal_exec" {
+	if sandboxedPermission(currentSnapshot.PermissionType) && req.ToolName == toolnames.CommandRun {
 		for _, resource := range req.Resources {
 			if resource.Kind == "working_directory" {
 				executionContext = context.WithValue(executionContext, workspaceCommandKey{}, resource.Value)
@@ -372,7 +373,7 @@ func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizatio
 			decision = ApprovalDecisionAsk
 		}
 	}
-	if sandboxedPermission(snapshot.PermissionType) && req.ToolName == "terminal_exec" {
+	if sandboxedPermission(snapshot.PermissionType) && req.ToolName == toolnames.CommandRun {
 		var args map[string]any
 		if err := json.Unmarshal([]byte(req.Arguments), &args); err != nil {
 			return err

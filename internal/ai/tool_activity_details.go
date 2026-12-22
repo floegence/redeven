@@ -21,7 +21,7 @@ func applyContentReadIntent(activity *fltools.ActivityPresentation, payload *flt
 	case err == nil && ref.Kind == "host_work":
 		payload.Operation = "read_command_output"
 		if intent == "" && r != nil && ref.ThreadID.String() == r.threadID {
-			if process, err := r.terminalProcessForTool(ref.ID); err == nil {
+			if process, err := r.commandProcessForTool(ref.ID); err == nil {
 				intent = process.Snapshot().Description
 			}
 		}

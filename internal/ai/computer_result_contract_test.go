@@ -204,7 +204,7 @@ func TestComputerEncodingFailureRespectsExecutionAuthority(t *testing.T) {
 	}
 }
 func TestExactNumbersProgressAndActivityIsolation(t *testing.T) {
-	source := ToolResult{ToolID: "read", ToolName: "terminal_read", Status: toolResultStatusSuccess, Data: map[string]any{"process_id": "p", "last_seq": int64(9007199254740993), "ended_at_ms": int64(9223372036854775807), "status": "running"}}
+	source := ToolResult{ToolID: "read", ToolName: "command_read_output", Status: toolResultStatusSuccess, Data: map[string]any{"process_id": "p", "last_seq": int64(9007199254740993), "ended_at_ms": int64(9223372036854775807), "status": "running"}}
 	result, err := floretToolResultFromFlower(nil, source)
 	if err != nil {
 		t.Fatal(err)

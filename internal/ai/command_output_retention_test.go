@@ -24,22 +24,22 @@ import (
 	"github.com/floegence/redeven/internal/config"
 )
 
-func TestTerminalExecKeepsObservedExitWithoutOutputPage(t *testing.T) {
+func TestCommandExecKeepsObservedExitWithoutOutputPage(t *testing.T) {
 	for _, code := range []int{0, 7} {
 		proc := newTerminalReadWaitTestProcess(1)
-		proc.reaped, proc.exitCode, proc.status = true, code, terminalProcessStatusSuccess
+		proc.reaped, proc.exitCode, proc.status = true, code, commandProcessStatusSuccess
 		if code != 0 {
-			proc.status = terminalProcessStatusError
+			proc.status = commandProcessStatusError
 		}
 		proc.readOutput = func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error) {
 			return flruntime.HostWorkOutputChunkPage{}, errors.New("page unavailable")
 		}
 		snapshot, err := proc.WaitForYieldContext(t.Context(), 1)
-		payload := terminalProcessResultPayload(snapshot)
+		payload := commandProcessResultPayload(snapshot)
 		if err != nil || payload["completed"] != true || payload["status"] != proc.status || payload["exit_code"] != code || payload["output_availability"] != "unavailable" || payload["output"] != "" || payload["process_id"] != proc.id {
 			t.Fatalf("exit %d: payload=%+v err=%v", code, payload, err)
 		}
-		if _, err := proc.ReadAfter(t.Context(), terminalProcessReadRequest{ProcessID: proc.id, MaxBytes: terminalProcessModelReadBytes}); err == nil {
+		if _, err := proc.ReadAfter(t.Context(), commandProcessReadRequest{ProcessID: proc.id, MaxBytes: commandProcessModelReadBytes}); err == nil {
 			t.Fatal("explicit output read hid the failure")
 		}
 		proc.settlementErr = errors.New("cleanup unconfirmed")
@@ -77,7 +77,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		if defs, _ := body["tools"].([]any); len(defs) > 0 && calls.Add(1) == 1 {
 			args, _ := json.Marshal(map[string]any{"command": command, "description": "Capture the retention fixture", "yield_ms": 1})
-			writeEncodingIntegrationCall(w, "terminal_exec", "retention-pty", string(args))
+			writeEncodingIntegrationCall(w, "command_run", "retention-pty", string(args))
 			return
 		}
 		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Observed terminal output.")
@@ -100,7 +100,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	var initial runtime.MemStats
 	runtime.ReadMemStats(&initial)
 	started := time.Now()
-	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "retention-pty", Input: RunInput{Text: "Run once and retain its output."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
+	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "retention-pty", Input: RunInput{Text: "Run once and retain its output."}, Options: RunOptions{ToolAllowlist: []string{"command_run"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,13 +124,13 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	var count int64
 	got := sha256.New()
 	peak := initial.HeapAlloc
-	var last *terminalProcessSnapshot
+	var last *commandProcessSnapshot
 	for {
-		snapshot, e := svc.ReadTerminalProcess(ctx, meta, work.RunID.String(), work.WorkID, after, thread.ThreadID)
+		snapshot, e := svc.ReadCommandProcess(ctx, meta, work.RunID.String(), work.WorkID, after, thread.ThreadID)
 		if e != nil {
 			t.Fatal(e)
 		}
-		if len(snapshot.Output) > terminalProcessUIReadBytes || snapshot.LastSeq < after || len(snapshot.Output) > 0 && snapshot.FirstSeq != after+1 {
+		if len(snapshot.Output) > commandProcessUIReadBytes || snapshot.LastSeq < after || len(snapshot.Output) > 0 && snapshot.FirstSeq != after+1 {
 			t.Fatalf("noncontiguous page: after=%d first=%d last=%d bytes=%d", after, snapshot.FirstSeq, snapshot.LastSeq, len(snapshot.Output))
 		}
 		got.Write([]byte(snapshot.Output))
@@ -143,7 +143,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 		if !snapshot.HasMore && snapshot.Retention != nil && snapshot.Retention.Sealed {
 			break
 		}
-		if process, found := svc.terminalProcessManager().Get(work.WorkID); found {
+		if process, found := svc.commandProcessManager().Get(work.WorkID); found {
 			select {
 			case <-process.completionDone:
 				if process.completionErr != nil {
@@ -158,18 +158,18 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 		case <-time.After(time.Millisecond):
 		}
 	}
-	if count != int64(size) || hex.EncodeToString(got.Sum(nil)) != wantHash || !last.Retention.Complete || last.Retention.SHA256 != wantHash || last.Status != terminalProcessStatusSuccess {
+	if count != int64(size) || hex.EncodeToString(got.Sum(nil)) != wantHash || !last.Retention.Complete || last.Retention.SHA256 != wantHash || last.Status != commandProcessStatusSuccess {
 		t.Fatalf("capture mismatch: bytes=%d want=%d hash=%s retention=%+v status=%s", count, size, hex.EncodeToString(got.Sum(nil)), last.Retention, last.Status)
 	}
 	captured := time.Since(started)
-	proc, ok := svc.terminalProcessManager().Get(work.WorkID)
+	proc, ok := svc.commandProcessManager().Get(work.WorkID)
 	if !ok {
 		t.Fatal("live process missing")
 	}
 	proc.mu.Lock()
 	cacheBytes := proc.retainedBytes
 	proc.mu.Unlock()
-	if cacheBytes > terminalProcessTailCapBytes || peak > initial.HeapAlloc+256<<20 {
+	if cacheBytes > commandProcessTailCapBytes || peak > initial.HeapAlloc+256<<20 {
 		t.Fatalf("unbounded capture memory: cache=%d peak=%d baseline=%d", cacheBytes, peak, initial.HeapAlloc)
 	}
 	overview, omitted, e := proc.readOverview(ctx, modelToolPreviewBytes)
@@ -185,7 +185,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	}
 	checkGap(overview, omitted)
 	automatic, err := proc.WaitForYieldContext(ctx, 1)
-	if err != nil || !automatic.PreviewOmitted || automatic.Read == nil || len(automatic.OutputPreview) > terminalProcessOverviewBytes {
+	if err != nil || !automatic.PreviewOmitted || automatic.Read == nil || len(automatic.OutputPreview) > commandProcessOverviewBytes {
 		t.Fatalf("automatic preview bytes=%d omitted=%v err=%v", len(automatic.OutputPreview), automatic.PreviewOmitted, err)
 	}
 	checkGap(automatic.OutputPreview, automatic.Read)
@@ -235,18 +235,18 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, e := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, 0, 8000)
+	sealed, e := readSealedCommandOutput(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, 0, 8000)
 	if e != nil || sealed.Retention == nil || sealed.Retention.SHA256 != wantHash || !sealed.Retention.Complete || !strings.HasPrefix(sealed.Output, start) {
 		t.Fatalf("restart: %+v %v", sealed, e)
 	}
 	sealedHash := sha256.New()
 	var sealedBytes, sealedAfter int64
 	for {
-		page, err := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, sealedAfter, terminalProcessUIReadBytes)
+		page, err := readSealedCommandOutput(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), work.WorkID, sealedAfter, commandProcessUIReadBytes)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if page.FirstSeq != sealedAfter+1 || page.LastSeq <= sealedAfter || len(page.Output) > terminalProcessUIReadBytes {
+		if page.FirstSeq != sealedAfter+1 || page.LastSeq <= sealedAfter || len(page.Output) > commandProcessUIReadBytes {
 			t.Fatal("sealed pagination lost continuity")
 		}
 		sealedHash.Write([]byte(page.Output))
@@ -263,7 +263,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	inherited, e := readSealedTerminal(ctx, svc.threadRuntime, fork.ThreadID, work.WorkID, 0, 8000)
+	inherited, e := readSealedCommandOutput(ctx, svc.threadRuntime, fork.ThreadID, work.WorkID, 0, 8000)
 	if e != nil || inherited.Retention == nil || inherited.Retention.SHA256 != wantHash || inherited.OutputRef == last.OutputRef {
 		t.Fatalf("fork: %+v %v", inherited, e)
 	}
@@ -275,7 +275,7 @@ func TestTerminalOutputRetentionPTY(t *testing.T) {
 
 func TestTerminalOutputCaptureDoesNotHoldProcessLock(t *testing.T) {
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	p := &terminalProcess{status: terminalProcessStatusRunning, captureOutput: func(text string) (flruntime.ToolOutputRetention, error) {
+	p := &commandProcess{status: commandProcessStatusRunning, captureOutput: func(text string) (flruntime.ToolOutputRetention, error) {
 		close(entered)
 		<-release
 		return flruntime.ToolOutputRetention{RetainedBytes: int64(len(text)), ObservedBytes: int64(len(text))}, nil
@@ -297,7 +297,7 @@ func TestTerminalOutputCaptureDoesNotHoldProcessLock(t *testing.T) {
 
 func TestTerminalOutputCaptureFailureNeverRetries(t *testing.T) {
 	var calls int
-	p := &terminalProcess{status: terminalProcessStatusSuccess, outputRef: "retained", captureOutput: func(string) (flruntime.ToolOutputRetention, error) {
+	p := &commandProcess{status: commandProcessStatusSuccess, outputRef: "retained", captureOutput: func(string) (flruntime.ToolOutputRetention, error) {
 		calls++
 		return flruntime.ToolOutputRetention{}, errors.New("uncertain append")
 	}}
@@ -316,7 +316,7 @@ func TestTerminalOutputReadFailureMarksCaptureIncomplete(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	p := &terminalProcess{tty: file, readDone: make(chan struct{}), status: terminalProcessStatusRunning, outputRef: "retained"}
+	p := &commandProcess{tty: file, readDone: make(chan struct{}), status: commandProcessStatusRunning, outputRef: "retained"}
 	p.cond = sync.NewCond(&p.mu)
 	p.readLoop()
 	if p.Snapshot().Retention.Reason != "capture_error" {
@@ -326,7 +326,7 @@ func TestTerminalOutputReadFailureMarksCaptureIncomplete(t *testing.T) {
 
 func TestTerminalOutputQuotaKeepsObservedAndCapturedWatermarksSeparate(t *testing.T) {
 	var observed int64
-	p := &terminalProcess{status: terminalProcessStatusRunning, outputRef: "retained", captureOutput: func(text string) (flruntime.ToolOutputRetention, error) {
+	p := &commandProcess{status: commandProcessStatusRunning, outputRef: "retained", captureOutput: func(text string) (flruntime.ToolOutputRetention, error) {
 		observed += int64(len(text))
 		return flruntime.ToolOutputRetention{RetainedBytes: min(observed, 4000), ObservedBytes: observed, Reason: "output_limit"}, nil
 	}, readOutput: func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error) {
@@ -350,19 +350,19 @@ func TestTerminalOutputReadChecksAuthorityBeforeSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reads int
-	p := &terminalProcess{id: "retained-process", threadID: "retained-thread", endpointID: meta.EndpointID, runID: "retained-run", status: terminalProcessStatusSuccess, readOutput: func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error) {
+	p := &commandProcess{id: "retained-process", threadID: "retained-thread", endpointID: meta.EndpointID, runID: "retained-run", status: commandProcessStatusSuccess, readOutput: func(context.Context, int64, int64) (flruntime.HostWorkOutputChunkPage, error) {
 		reads++
 		return flruntime.HostWorkOutputChunkPage{}, nil
 	}}
 	p.cond = sync.NewCond(&p.mu)
-	svc.terminalProcesses = newTerminalProcessManager()
-	svc.terminalProcesses.processes[p.id] = p
+	svc.commandProcesses = newCommandProcessManager()
+	svc.commandProcesses.processes[p.id] = p
 	meta.NamespacePublicID = "foreign"
-	if _, err := svc.ReadTerminalProcess(t.Context(), meta, p.runID, p.id, 0, p.threadID); err == nil || reads != 0 {
+	if _, err := svc.ReadCommandProcess(t.Context(), meta, p.runID, p.id, 0, p.threadID); err == nil || reads != 0 {
 		t.Fatalf("namespace bypass: reads=%d error=%v", reads, err)
 	}
 	meta = testSendTurnMeta()
-	if _, err := svc.ReadTerminalProcess(t.Context(), meta, p.runID, p.id, 0, "different-thread"); err == nil || reads != 0 {
+	if _, err := svc.ReadCommandProcess(t.Context(), meta, p.runID, p.id, 0, "different-thread"); err == nil || reads != 0 {
 		t.Fatalf("thread mismatch read source: reads=%d error=%v", reads, err)
 	}
 }

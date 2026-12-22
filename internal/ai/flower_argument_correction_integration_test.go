@@ -47,7 +47,7 @@ func testFlowerToolArgumentCorrectionEpisodesAndExplicitRetry(t *testing.T, malf
 			return
 		}
 		step := requests.Add(1)
-		if step > 1 && !requestContainsPairedToolHistory(request, "terminal_exec") {
+		if step > 1 && !requestContainsPairedToolHistory(request, "command_run") {
 			t.Error("canonical tool exchange lost during correction or retry")
 		}
 		if recovered.Load() {
@@ -73,7 +73,7 @@ func testFlowerToolArgumentCorrectionEpisodesAndExplicitRetry(t *testing.T, malf
 		if step == 1 {
 			output = append(output, map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "Inspecting the runtime."}}})
 		}
-		output = append(output, map[string]any{"type": "function_call", "id": "item-" + callID, "call_id": callID, "name": "terminal_exec", "arguments": string(encoded)})
+		output = append(output, map[string]any{"type": "function_call", "id": "item-" + callID, "call_id": callID, "name": "command_run", "arguments": string(encoded)})
 		writeOpenAISSEJSON(w, flusher, map[string]any{"type": "response.completed", "response": map[string]any{"id": fmt.Sprintf("response-%d", step), "status": "completed", "output": output}})
 	}))
 	t.Cleanup(server.Close)

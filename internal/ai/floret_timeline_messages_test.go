@@ -29,7 +29,7 @@ func TestTypedThreadItemsPreserveOrderedPresentation(t *testing.T) {
 	createdAt := time.UnixMilli(1_700_000_000_000)
 	activity := func(id string, status observation.ActivityStatus) *observation.ActivityItem {
 		return &observation.ActivityItem{
-			ItemID: id, ToolID: id, ToolName: "terminal_exec", Kind: observation.ActivityKindTool,
+			ItemID: id, ToolID: id, ToolName: "command_run", Kind: observation.ActivityKindTool,
 			Status: status, Severity: observation.ActivitySeverityNormal,
 		}
 	}
@@ -139,7 +139,7 @@ func TestTypedThreadItemsPreserveEachHistoricalRun(t *testing.T) {
 			item.ID = fmt.Sprintf("tool-%d", index)
 			item.Kind = flruntime.ThreadItemTool
 			item.Activity = &observation.ActivityItem{
-				ItemID: item.ID, ToolID: fmt.Sprintf("call-%d", index), ToolName: "terminal_exec",
+				ItemID: item.ID, ToolID: fmt.Sprintf("call-%d", index), ToolName: "command_run",
 				Kind: observation.ActivityKindTool, Status: observation.ActivityStatusSuccess,
 				Severity: observation.ActivitySeverityNormal,
 			}

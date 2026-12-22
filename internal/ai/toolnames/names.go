@@ -14,13 +14,23 @@ import (
 
 //go:embed migration.json
 var migrationJSON []byte
-var historical = func() map[string]string {
+
+//go:embed command_migration.json
+var commandMigrationJSON []byte
+
+// Freeze each migration at the names used by its target schema. Only display
+// lookups fold the earlier spellings into the current vocabulary.
+var historical = decodeNames(migrationJSON)
+var commandMigration = decodeNames(commandMigrationJSON)
+
+func decodeNames(data []byte) map[string]string {
 	var m map[string]string
-	if err := json.Unmarshal(migrationJSON, &m); err != nil {
+	if err := json.Unmarshal(data, &m); err != nil {
 		panic(err)
 	}
 	return m
-}()
+}
+
 var pattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`)
 
 func Validate(name string) error {
@@ -33,12 +43,20 @@ func Validate(name string) error {
 // Historical returns the current presentation/configuration name for one exact
 // released spelling. It never rewrites text, parameters, signatures or IDs.
 func Historical(name string) string {
+	return MigrateCommandName(previousName(name))
+}
+
+func previousName(name string) string {
 	if n, ok := historical[name]; ok {
 		return n
 	}
 	return name
 }
+
 func IsFirstParty(name string) bool {
+	if IsCommand(name) || IsSharedTerminal(name) {
+		return true
+	}
 	switch name {
 	case "docs_find", "docs_read", "docs_create", "sheets_create", "docs_propose":
 		return true
@@ -50,6 +68,9 @@ func IsFirstParty(name string) bool {
 		return true
 	case "app_author_read_guide", "content_read", "tool_output_search", "web_fetch", "automation_read_schema", "automation_read_definition", "automation_save_definition", "automation_edit_definition", "automation_read_context", "automation_contribute", "automation_submit_result":
 		return true
+	}
+	if _, retired := commandMigration[name]; retired {
+		return false
 	}
 	for _, n := range historical {
 		if n == name {
@@ -72,7 +93,7 @@ var releasedMCPName = regexp.MustCompile(`^mcp_.+_[0-9a-f]{16}$`)
 func MigrateFloetermName(name string) string {
 	switch name {
 	case "terminal_create_session", "terminal_observe", "terminal_input":
-		return Historical(name)
+		return previousName(name)
 	}
 	return name
 }
@@ -87,5 +108,13 @@ func MigrateAllowlistName(name string) string {
 	if releasedMCPName.MatchString(name) {
 		return MCP(name)
 	}
-	return Historical(name)
+	return previousName(name)
+}
+
+// MigrateCommandName is the exact schema 26 to 27 allowlist transformation.
+func MigrateCommandName(name string) string {
+	if n, ok := commandMigration[name]; ok {
+		return n
+	}
+	return name
 }

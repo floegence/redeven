@@ -77,7 +77,7 @@ async function composerDestinations(questionInitiallyIdle = false) {
   const plain = thread({ thread_id: 'plain', title: 'Plain', messages: [] });
   const question = thread({ thread_id: 'question', title: 'Question', messages: [], status: 'waiting_user', input_request: inputRequest() });
   const approval = thread({ thread_id: 'approval', title: 'Approval', messages: [], status: 'waiting_approval', active_run_id: 'approve-run',
-    approval_actions: [{ action_id: 'approve', origin: 'main_tool', run_id: 'approve-run', tool_id: 'test-tool', tool_name: 'terminal_exec',
+    approval_actions: [{ action_id: 'approve', origin: 'main_tool', run_id: 'approve-run', tool_id: 'test-tool', tool_name: 'command_run',
       state: 'requested', status: 'pending', requested_at_ms: 20000, can_approve: true,
       surface_role: 'primary_action', summary: { label: 'Run tests', command: 'pnpm test' } }] });
   const draft = thread({ thread_id: 'draft', title: 'Draft', messages: [] });

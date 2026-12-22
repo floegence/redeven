@@ -152,7 +152,7 @@ func (tc workspaceReviewExample) invocation(t *testing.T) (fltools.Invocation[ma
 	}
 	inv := fltools.Invocation[map[string]any]{
 		ThreadID: "thread", TurnID: "turn", RunID: "run", CallID: "call",
-		Name: "terminal_exec", Args: args, RawArgs: string(raw),
+		Name: "command_run", Args: args, RawArgs: string(raw),
 	}
 	return inv, grants, permit
 }

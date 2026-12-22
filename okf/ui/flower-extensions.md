@@ -29,7 +29,7 @@ Count tools. Search server/tool names. Expand connection details, last check and
 
 ## Agent Plugins
 
-Default to offline Official for bundled packages. Readers can preview. One admin action installs/enables only the approved bundled Skill via plugin manager. Show state and Manage. cli-agents 1.1.0 examples only copy localized text. Match installed details to version. Review updates with current enable choices. Require catalogs for Discover and fetch only there. Fence replies on switch/exit.
+Default to offline Official for bundled packages. Readers can preview. One admin action installs/enables only the approved bundled Skill via plugin manager. Show state and Manage. cli-agents 1.1.1 examples only copy localized text. Match installed details to version. Review updates with current enable choices. Require catalogs for Discover and fetch only there. Fence replies on switch/exit.
 
 Separate accessible installed/discovery views, search and sources. Distinguish primary/local tabs. Responsive themed cards prioritize description, enable state and components. Disclose hashes, configuration and consequences. Omit raw Environment IDs, duplicate headings/actions and dashed empty frames. Show factual empty title/action. Hide empty installed search, retain loading discovery search and offer Clear filters on misses.
 

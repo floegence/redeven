@@ -219,7 +219,7 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 				if len(mcpTools) != 0 || strings.Contains(text, "PRIVATE_EDITION") || strings.Contains(text, "ROLE_SELECTED_SKILL") || strings.Contains(text, "READ_THE_QUEUE") || strings.Contains(text, "ROLE_MCP_RESULT") {
 					t.Error("source or extension leaked into coordinator")
 				}
-				for _, forbidden := range []string{"project_manage", "skill_use", "file_read", "terminal_exec", "web_fetch", "web_search", "subagent_manage", "goal_manage"} {
+				for _, forbidden := range []string{"project_manage", "skill_use", "file_read", "command_run", "web_fetch", "web_search", "subagent_manage", "goal_manage"} {
 					if strings.Contains(string(tools), `"name":"`+forbidden+`"`) {
 						t.Errorf("unexpected coordinator tool %s", forbidden)
 					}

@@ -23,6 +23,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
 	contextmodel "github.com/floegence/redeven/internal/ai/context/model"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/browserinstall"
 	"github.com/floegence/redeven/internal/chatgpt"
@@ -1361,7 +1362,7 @@ func toolStartActivityPresentation(toolName string, args map[string]any) *fltool
 		}
 	}
 	activity = cloneActivityPresentation(activity)
-	if toolName == "terminal_exec" && strings.TrimSpace(anyToString(args["command"])) == "" {
+	if toolName == toolnames.CommandRun && strings.TrimSpace(anyToString(args["command"])) == "" {
 		activity.Label = toolName
 	}
 	activity = fltools.FinalizeActivityPresentation(activity, toolCallStatusRunning)
@@ -1461,8 +1462,8 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 	if args == nil {
 		args = map[string]any{}
 	}
-	if toolName == "terminal_exec" {
-		args = normalizeTerminalExecArgs(args)
+	if toolName == toolnames.CommandRun {
+		args = normalizeCommandExecArgs(args)
 	}
 	r.recordRuntimeToolCall()
 
@@ -1550,8 +1551,8 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 		})
 	}
 
-	if toolName == "terminal_exec" {
-		terminalOutcome, terminalErr := r.handleTerminalExecProcessTool(ctx, meta, toolID, args, activityUpdater)
+	if toolName == toolnames.CommandRun {
+		terminalOutcome, terminalErr := r.handleCommandRun(ctx, meta, toolID, args, activityUpdater)
 		outcome = terminalOutcome
 		if terminalErr != nil {
 			setToolError(terminalErr, terminalOutcome.Result)
@@ -1626,7 +1627,7 @@ func (r *run) handleToolCall(ctx context.Context, toolID string, toolName string
 		if errors.Is(toolErrRaw, context.Canceled) {
 			// A returned local read only observed bytes; canceling it has no
 			// uncertain process effect. Command execution still requires exit proof.
-			outcome.cancellationConfirmed = toolName == "terminal_read" && !r.shouldRouteTargetTool(toolName) || errors.Is(toolErrRaw, errSubagentWaitStopped)
+			outcome.cancellationConfirmed = toolName == toolnames.CommandReadOutput && !r.shouldRouteTargetTool(toolName) || errors.Is(toolErrRaw, errSubagentWaitStopped)
 			setToolError(&aitools.ToolError{Code: aitools.ErrorCodeCanceled, Message: "Canceled", Retryable: false}, partial)
 			return outcome, nil
 		}
@@ -1957,7 +1958,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 	if isExtensionTool(toolName) {
 		return r.execExtension(ctx, toolName, args)
 	}
-	if sharedTerminalTool(toolName) {
+	if toolnames.IsSharedTerminal(toolName) {
 		return r.execSharedTerminal(ctx, toolName, args)
 	}
 	if strings.HasPrefix(toolName, "automation_") {
@@ -2003,10 +2004,10 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		}
 		return r.presentFile(ctx, anyToString(args["file_path"]), anyToString(args["title"]))
 
-	case "terminal_exec":
-		return nil, errors.New("terminal_exec must be executed through the hosted terminal process lifecycle")
+	case toolnames.CommandRun:
+		return nil, errors.New("command_run must be executed through the hosted terminal process lifecycle")
 
-	case "terminal_read":
+	case toolnames.CommandReadOutput:
 		if !session.AllowsProcessLaunch(meta) {
 			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "process permission denied: write and execute permissions required"}
 		}
@@ -2020,12 +2021,12 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 			return nil, errors.New("invalid args")
 		}
 		description := strings.TrimSpace(p.Description)
-		if utf8.RuneCountInString(description) > terminalDescriptionMaxRunes {
+		if utf8.RuneCountInString(description) > commandDescriptionMaxRunes {
 			return nil, errors.New("invalid args: description is too long")
 		}
-		return r.toolTerminalRead(ctx, p.ProcessID, p.AfterSeq)
+		return r.toolCommandReadOutput(ctx, p.ProcessID, p.AfterSeq)
 
-	case "terminal_write":
+	case toolnames.CommandWriteStdin:
 		if !session.AllowsProcessLaunch(meta) {
 			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "process permission denied: write and execute permissions required"}
 		}
@@ -2038,12 +2039,12 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		if err := json.Unmarshal(b, &p); err != nil {
 			return nil, errors.New("invalid args")
 		}
-		if utf8.RuneCountInString(strings.TrimSpace(p.Description)) > terminalDescriptionMaxRunes {
+		if utf8.RuneCountInString(strings.TrimSpace(p.Description)) > commandDescriptionMaxRunes {
 			return nil, errors.New("invalid args: description is too long")
 		}
-		return r.toolTerminalWrite(p.ProcessID, p.Input)
+		return r.toolCommandWriteStdin(p.ProcessID, p.Input)
 
-	case "terminal_terminate":
+	case toolnames.CommandTerminate:
 		if !session.AllowsProcessLaunch(meta) {
 			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "process permission denied: write and execute permissions required"}
 		}
@@ -2056,10 +2057,10 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 			return nil, errors.New("invalid args")
 		}
 		description := strings.TrimSpace(p.Description)
-		if utf8.RuneCountInString(description) > terminalDescriptionMaxRunes {
+		if utf8.RuneCountInString(description) > commandDescriptionMaxRunes {
 			return nil, errors.New("invalid args: description is too long")
 		}
-		return r.toolTerminalTerminate(ctx, p.ProcessID)
+		return r.toolCommandTerminate(ctx, p.ProcessID)
 
 	case "okf_get_index":
 		if meta == nil || !meta.CanRead {
@@ -3629,7 +3630,7 @@ func (scope runPathScope) terminalCwd(cwd string, workdir string) (string, error
 	return resolvedCwd, nil
 }
 
-type terminalExecProcessArgs struct {
+type commandExecProcessArgs struct {
 	Command     string `json:"command"`
 	Stdin       string `json:"stdin"`
 	Cwd         string `json:"cwd"`
@@ -3638,36 +3639,36 @@ type terminalExecProcessArgs struct {
 	Description string `json:"description"`
 }
 
-func normalizeTerminalExecArgs(args map[string]any) map[string]any {
+func normalizeCommandExecArgs(args map[string]any) map[string]any {
 	out := cloneAnyMap(args)
 	yieldMS := parseIntRaw(out["yield_ms"], 0)
 	if yieldMS > 0 {
-		out["yield_ms"] = clampTerminalExecYieldMS(yieldMS)
+		out["yield_ms"] = clampCommandExecYieldMS(yieldMS)
 	}
 	return out
 }
 
-func clampTerminalExecYieldMS(value int) int64 {
+func clampCommandExecYieldMS(value int) int64 {
 	if value <= 0 {
 		return 0
 	}
-	return effectiveTerminalProcessYieldMS(int64(value))
+	return effectiveCommandProcessYieldMS(int64(value))
 }
 
-func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.Meta, toolID string, args map[string]any, activityUpdater toolActivityUpdater) (*toolCallOutcome, *aitools.ToolError) {
+func (r *run) handleCommandRun(ctx context.Context, meta *session.Meta, toolID string, args map[string]any, activityUpdater toolActivityUpdater) (*toolCallOutcome, *aitools.ToolError) {
 	outcome := &toolCallOutcome{
 		Success:  false,
-		ToolName: "terminal_exec",
+		ToolName: toolnames.CommandRun,
 		Args:     cloneAnyMap(args),
 	}
-	auth, _, err := r.authorizeToolExecutionFromSnapshot(ctx, toolID, "terminal_exec")
+	auth, _, err := r.authorizeToolExecutionFromSnapshot(ctx, toolID, toolnames.CommandRun)
 	if err != nil {
 		return outcome, aitools.ClassifyError(err)
 	}
 	if !session.AllowsProcessLaunch(meta) {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "process permission denied: write and execute permissions required", Retryable: false}
 	}
-	var parsed terminalExecProcessArgs
+	var parsed commandExecProcessArgs
 	b, _ := json.Marshal(args)
 	if err := json.Unmarshal(b, &parsed); err != nil {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeInvalidArguments, Message: "invalid args", Retryable: false}
@@ -3696,7 +3697,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	if terminalHost == nil {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "terminal process manager unavailable", Retryable: true}
 	}
-	processID, err := newTerminalProcessID()
+	processID, err := newCommandProcessID()
 	if err != nil {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process identity could not be created", Retryable: false}
 	}
@@ -3705,7 +3706,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		shell = "/bin/bash"
 	}
 
-	r.debug("ai.run.tool.exec.start", "tool_id", toolID, "tool_name", "terminal_exec")
+	r.debug("ai.run.tool.exec.start", "tool_id", toolID, "tool_name", toolnames.CommandRun)
 
 	canonicalRunID, canonicalThreadID, canonicalTurnID := r.floretCanonicalIdentity()
 	if canonicalRunID == "" || canonicalThreadID == "" || canonicalTurnID == "" {
@@ -3721,7 +3722,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	if err != nil {
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error()}
 	}
-	startRequest := terminalProcessStartRequest{
+	startRequest := commandProcessStartRequest{
 		Owner: r.workspaceOwner(), Grants: scope.Grants, PermissionThread: r.workspaceAuthority(),
 		Sandbox:           scope.Sandbox,
 		OneShot:           oneShot,
@@ -3733,7 +3734,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		RunID:             canonicalRunID,
 		TurnID:            canonicalTurnID,
 		ToolID:            strings.TrimSpace(toolID),
-		ToolName:          "terminal_exec",
+		ToolName:          toolnames.CommandRun,
 		Command:           parsed.Command,
 		Description:       strings.TrimSpace(anyToString(terminalActivityInput(args)["description"])),
 		Stdin:             parsed.Stdin,
@@ -3746,7 +3747,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		r.muExecution.Unlock()
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeCanceled, Message: "Run was canceled", Retryable: false}
 	}
-	if err := r.bindTerminalWork(ctx, &startRequest); err != nil {
+	if err := r.bindCommandWork(ctx, &startRequest); err != nil {
 		r.muExecution.Unlock()
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: err.Error(), Retryable: false}
 	}
@@ -3757,7 +3758,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		release()
 	}
 	if err != nil {
-		err = errors.Join(err, r.settleTerminalStartFailure(startRequest, err))
+		err = errors.Join(err, r.settleCommandStartFailure(startRequest, err))
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeTerminalRuntimeFailure, Message: "Terminal process could not start: " + err.Error(), Retryable: false}
 	}
 	defer close(proc.initialResultReady)
@@ -3765,11 +3766,11 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		proc.mu.Lock()
 		snapshot := proc.snapshotLocked(activityPayloadStringLimit)
 		proc.mu.Unlock()
-		activityUpdater(terminalProcessActivity(snapshot), nil)
+		activityUpdater(commandProcessActivity(snapshot), nil)
 	}
 	snapshot, waitErr := proc.WaitForYieldContext(ctx, parsed.YieldMS)
-	r.observeTerminalOutputEncodingRepair(snapshot, "exec")
-	result := terminalProcessResultPayload(snapshot)
+	r.observeCommandOutputEncodingRepair(snapshot, "exec")
+	result := commandProcessResultPayload(snapshot)
 	outcome.Result = result
 	if waitErr != nil {
 		outcome.dispatchErr = waitErr
@@ -3779,15 +3780,15 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 		}
 		return outcome, &aitools.ToolError{Code: code, Message: "Terminal exit or output could not be confirmed: " + waitErr.Error(), Retryable: false}
 	}
-	if snapshot.Status == terminalProcessStatusRunning {
+	if snapshot.Status == commandProcessStatusRunning {
 		outcome.Success = true
 		return outcome, nil
 	}
-	if snapshot.Status == terminalProcessStatusCanceled {
+	if snapshot.Status == commandProcessStatusCanceled {
 		outcome.cancellationConfirmed = true
 		return outcome, &aitools.ToolError{Code: aitools.ErrorCodeCanceled, Message: "Terminal process was canceled", Retryable: false, Meta: map[string]any{"process_id": snapshot.ProcessID}}
 	}
-	if snapshot.Status == terminalProcessStatusError {
+	if snapshot.Status == commandProcessStatusError {
 		if snapshot.Error != nil {
 			outcome.Result = result
 			return outcome, snapshot.Error
@@ -3801,7 +3802,7 @@ func (r *run) handleTerminalExecProcessTool(ctx context.Context, meta *session.M
 	return outcome, nil
 }
 
-func (r *run) terminalProcessForTool(processID string) (*terminalProcess, error) {
+func (r *run) commandProcessForTool(processID string) (*commandProcess, error) {
 	processID = strings.TrimSpace(processID)
 	if processID == "" {
 		return nil, errors.New("missing process_id")
@@ -3821,46 +3822,46 @@ func (r *run) terminalProcessForTool(processID string) (*terminalProcess, error)
 	return proc, nil
 }
 
-func (r *run) toolTerminalRead(ctx context.Context, processID string, afterSeq int64) (any, error) {
-	return r.toolTerminalReadWithWait(ctx, processID, afterSeq, terminalProcessModelReadWaitMS)
+func (r *run) toolCommandReadOutput(ctx context.Context, processID string, afterSeq int64) (any, error) {
+	return r.toolCommandReadOutputWithWait(ctx, processID, afterSeq, commandProcessModelReadWaitMS)
 }
 
-func (r *run) toolTerminalReadWithWait(ctx context.Context, processID string, afterSeq int64, waitMS int64) (any, error) {
-	proc, err := r.terminalProcessForTool(processID)
+func (r *run) toolCommandReadOutputWithWait(ctx context.Context, processID string, afterSeq int64, waitMS int64) (any, error) {
+	proc, err := r.commandProcessForTool(processID)
 	if err != nil {
-		snapshot, readErr := readSealedTerminal(ctx, r.threadRuntime, identity.ThreadID(r.threadID), processID, afterSeq, terminalProcessModelReadBytes)
+		snapshot, readErr := readSealedCommandOutput(ctx, r.threadRuntime, identity.ThreadID(r.threadID), processID, afterSeq, commandProcessModelReadBytes)
 		if readErr != nil {
 			return nil, readErr
 		}
-		payload := terminalProcessResultPayload(snapshot)
+		payload := commandProcessResultPayload(snapshot)
 		payload["operation"] = "read"
 		return payload, nil
 	}
-	snapshot, err := proc.ReadAfter(ctx, terminalProcessReadRequest{
+	snapshot, err := proc.ReadAfter(ctx, commandProcessReadRequest{
 		ProcessID: strings.TrimSpace(processID),
 		AfterSeq:  afterSeq,
 		WaitMS:    waitMS,
-		MaxBytes:  terminalProcessModelReadBytes,
+		MaxBytes:  commandProcessModelReadBytes,
 	})
 	if err != nil {
 		return nil, err
 	}
-	r.observeTerminalOutputEncodingRepair(snapshot, "read")
-	payload := terminalProcessResultPayload(snapshot)
+	r.observeCommandOutputEncodingRepair(snapshot, "read")
+	payload := commandProcessResultPayload(snapshot)
 	payload["operation"] = "read"
 	payload["wait_ms"] = waitMS
 	payload["wait_expired"] = snapshot.readWaitExpired
 	return payload, nil
 }
 
-func (r *run) toolTerminalWrite(processID string, input string) (any, error) {
+func (r *run) toolCommandWriteStdin(processID string, input string) (any, error) {
 	if strings.TrimSpace(processID) == "" {
 		return nil, errors.New("missing process_id")
 	}
 	if len(input) > 200_000 {
 		return nil, errors.New("input too large")
 	}
-	proc, err := r.terminalProcessForTool(processID)
+	proc, err := r.commandProcessForTool(processID)
 	if err != nil {
 		return r.unavailableTerminalControl(context.Background(), processID, "write")
 	}
@@ -3868,46 +3869,46 @@ func (r *run) toolTerminalWrite(processID string, input string) (any, error) {
 		return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "This process has different access. No input was sent."}
 	}
 	snapshot, err := proc.Write(input)
-	r.observeTerminalOutputEncodingRepair(snapshot, "write")
-	payload := terminalProcessResultPayload(snapshot)
+	r.observeCommandOutputEncodingRepair(snapshot, "write")
+	payload := commandProcessResultPayload(snapshot)
 	payload["operation"] = "write"
 	payload["input_bytes"] = snapshot.InputBytes
 	delete(payload, "output")
 	return payload, err
 }
 
-func (r *run) toolTerminalTerminate(ctx context.Context, processID string) (any, error) {
-	proc, err := r.terminalProcessForTool(processID)
+func (r *run) toolCommandTerminate(ctx context.Context, processID string) (any, error) {
+	proc, err := r.commandProcessForTool(processID)
 	if err != nil {
 		return r.unavailableTerminalControl(ctx, processID, "terminate")
 	}
 	snapshot, err := proc.Terminate(ctx)
 	proc.mu.Lock()
-	snapshot = proc.readAfterLocked(0, terminalProcessModelReadBytes)
+	snapshot = proc.readAfterLocked(0, commandProcessModelReadBytes)
 	proc.mu.Unlock()
-	r.observeTerminalOutputEncodingRepair(snapshot, "terminate")
+	r.observeCommandOutputEncodingRepair(snapshot, "terminate")
 	if err != nil {
-		payload := terminalProcessResultPayload(snapshot)
+		payload := commandProcessResultPayload(snapshot)
 		payload["operation"] = "terminate"
 		return payload, err
 	}
-	payload := terminalProcessResultPayload(snapshot)
+	payload := commandProcessResultPayload(snapshot)
 	payload["operation"] = "terminate"
 	payload["terminated"] = true
 	return payload, nil
 }
 
 func (r *run) unavailableTerminalControl(ctx context.Context, id, operation string) (any, error) {
-	snapshot, err := readSealedTerminal(ctx, r.threadRuntime, identity.ThreadID(r.threadID), id, 0, terminalProcessModelReadBytes)
+	snapshot, err := readSealedCommandOutput(ctx, r.threadRuntime, identity.ThreadID(r.threadID), id, 0, commandProcessModelReadBytes)
 	if err != nil {
 		return nil, err
 	}
-	payload := terminalProcessResultPayload(snapshot)
+	payload := commandProcessResultPayload(snapshot)
 	payload["operation"] = operation
 	return payload, errors.New("terminal control is unavailable; no input or signal was sent")
 }
 
-func (r *run) observeTerminalOutputEncodingRepair(snapshot terminalProcessSnapshot, source string) {
+func (r *run) observeCommandOutputEncodingRepair(snapshot commandProcessSnapshot, source string) {
 	if r == nil || !snapshot.outputUTF8Repaired {
 		return
 	}

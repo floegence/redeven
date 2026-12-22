@@ -261,7 +261,7 @@ test('runner requires one S15 and exactly fifteen passing scenarios', async () =
   assert.equal((runner.match(/remember\('S15'/gu) ?? []).length, 1);
   assert.match(runner, /output\.results\.length === 15/u);
   assert.match(runner, /retries: 0/u);
-  assert.match(runner, /tool_name === 'terminal_exec'/u);
+  assert.match(runner, /tool_name === 'command_run'/u);
   assert.match(runner, /Do not emit assistant text before or between tool calls/u);
   assert.match(runner, /String\(output\)\.includes\(firstToken\)/u);
   assert.match(runner, /String\(output\)\.includes\(secondToken\)/u);

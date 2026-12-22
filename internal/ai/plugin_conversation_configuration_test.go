@@ -19,11 +19,11 @@ func TestPluginFlowerConfigurationRequiresOwnerAndReviewedArea(t *testing.T) {
 	svc := newSendTurnTestServiceWithActivation(t, true, func(o *Options) { o.PluginFlower = store })
 	defer svc.Close()
 	owner := pluginflower.Owner{User: meta.UserPublicID, Environment: meta.EndpointID, Installation: "plugin-1"}
-	binding, err := store.Bind(t.Context(), owner, "device", "assistant", "fingerprint", json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["terminal_exec"]}`), 0)
+	binding, err := store.Bind(t.Context(), owner, "device", "assistant", "fingerprint", json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["command_run"]}`), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tools := []string{"terminal_exec"}
+	tools := []string{"command_run"}
 	patch := PluginFlowerConfigurationPatch{PluginFlowerConfigurationScope: PluginFlowerConfigurationScope{Installation: owner.Installation, BindingID: binding.ID}, Revision: binding.Revision, Area: "tools", HostTools: &tools}
 	foreign := *meta
 	foreign.UserPublicID = "another-user"
@@ -40,7 +40,7 @@ func TestPluginFlowerConfigurationRequiresOwnerAndReviewedArea(t *testing.T) {
 	if _, err := svc.UpdatePluginFlowerConfiguration(t.Context(), meta, invalid); !errors.Is(err, pluginflower.ErrInvalid) {
 		t.Fatalf("wrong area: %v", err)
 	}
-	widened := []string{"terminal_exec", "file_apply_patch"}
+	widened := []string{"command_run", "file_apply_patch"}
 	invalid = patch
 	invalid.HostTools = &widened
 	if _, err := svc.UpdatePluginFlowerConfiguration(t.Context(), meta, invalid); !errors.Is(err, pluginflower.ErrInvalid) {
@@ -54,7 +54,7 @@ func TestPluginFlowerConfigurationRequiresOwnerAndReviewedArea(t *testing.T) {
 		t.Fatalf("stale settings: %v", err)
 	}
 	current, err := store.Get(t.Context(), owner, binding.ID)
-	if err != nil || string(current.Grants) != `{"host_tools":["terminal_exec"]}` {
+	if err != nil || string(current.Grants) != `{"host_tools":["command_run"]}` {
 		t.Fatalf("saved grant: %s %v", current.Grants, err)
 	}
 	if _, present := pluginFlowerClientOperations["configuration.update"]; present {

@@ -142,7 +142,7 @@ func TestProviderToolNameGuidanceAtWireBoundary(t *testing.T) {
 }
 
 func toolNameGuidanceRequest() ModelGatewayRequest {
-	wanted := map[string]bool{"user_ask": true, "computer_exec": true, "computer_select_target": true, "attachment_materialize": true, "file_present": true, "file_write": true, "file_apply_patch": true, "terminal_exec": true}
+	wanted := map[string]bool{"user_ask": true, "computer_exec": true, "computer_select_target": true, "attachment_materialize": true, "file_present": true, "file_write": true, "file_apply_patch": true, "command_run": true}
 	var definitions []ToolDef
 	for _, definition := range builtInModelCapabilityDefinitions() {
 		if wanted[definition.Name] {

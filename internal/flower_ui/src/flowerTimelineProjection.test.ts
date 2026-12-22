@@ -18,7 +18,7 @@ function activityItem(overrides: Partial<FlowerActivityItem> = {}): FlowerActivi
   return {
     item_id: 'tool-1',
     tool_id: 'tool-1',
-    tool_name: 'terminal_exec',
+    tool_name: 'command_run',
     kind: 'tool',
     status: 'success',
     severity: 'quiet',
@@ -688,7 +688,7 @@ describe('buildFlowerTimelineEntries', () => {
               items: [activityItem({
                 item_id: 'tool-terminal',
                 tool_id: 'tool-terminal',
-                tool_name: 'terminal_exec',
+                tool_name: 'command_run',
                 renderer: 'terminal',
                 label: 'ls -la',
                 payload: { command: 'ls -la' },

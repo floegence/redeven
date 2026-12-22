@@ -182,10 +182,10 @@ const client = {
   },
   async offline(tools) {
     for (const name of [
-      'floeterm_observe_screen',
-      'floeterm_send_input',
-      'floeterm_create_session',
-      'terminal_exec',
+      'shared_terminal_observe_screen',
+      'shared_terminal_send_input',
+      'shared_terminal_create',
+      'command_run',
       'file_read',
     ])
       assert(tools.includes(name), name + ' absent offline');

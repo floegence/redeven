@@ -15,6 +15,7 @@ import (
 	termgo "github.com/floegence/floeterm/terminal-go"
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/terminal"
 	"github.com/google/uuid"
@@ -178,10 +179,10 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 			target, keyboard, _ = start.b.host.SharedTerminal(ctx, r.sessionMeta, start.intent.Project, start.intent.Terminal)
 		}
 	}
-	if !r.canShareTerminal() || request.ThreadID.String() != r.threadID || request.TurnID == "" || !slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermObserveScreen) {
+	if !r.canShareTerminal() || request.ThreadID.String() != r.threadID || request.TurnID == "" || !slices.Contains(surface.PermissionSnapshot.VisibleToolNames, toolnames.SharedTerminalObserveScreen) {
 		return missing
 	}
-	task := terminalTask{entry: r.sessionMeta.LocalEntry, cloud: r.sessionMeta.CloudSession, owner: r.sessionMeta.PersonalOwner(), thread: r.threadID, turn: request.TurnID.String(), mode: surface.PermissionType, input: slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermSendInput)}
+	task := terminalTask{entry: r.sessionMeta.LocalEntry, cloud: r.sessionMeta.CloudSession, owner: r.sessionMeta.PersonalOwner(), thread: r.threadID, turn: request.TurnID.String(), mode: surface.PermissionType, input: slices.Contains(surface.PermissionSnapshot.VisibleToolNames, toolnames.SharedTerminalSendInput)}
 	if sandboxedPermission(task.mode) {
 		return missing
 	}
@@ -256,7 +257,7 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	}
 	if len(lines) > 0 {
 		sort.Strings(lines)
-		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref). Observe afresh before input. Never reuse an earlier observation or replay an earlier command.", Text: strings.Join(lines, "\n")})
+		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use shared_terminal_observe_screen with terminal_ref). Observe afresh before input. Never reuse an earlier observation or replay an earlier command.", Text: strings.Join(lines, "\n")})
 	}
 	return nil
 }
@@ -332,7 +333,7 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	if !ok || !task.current() || turn == "" || turn != task.turn || thread != r.threadID || task.owner != r.sessionMeta.PersonalOwner() || task.mode != r.currentPermissionType() || sandboxedPermission(task.mode) {
 		return nil, ErrTerminalShareUnavailable
 	}
-	if name == floetermCreateSession {
+	if name == toolnames.SharedTerminalCreate {
 		if !task.input || !liveInteractivePrincipal(r.sessionMeta) {
 			return nil, ErrTerminalShareUnavailable
 		}
@@ -371,10 +372,10 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	if err != nil || shell != g.shell {
 		return nil, ErrTerminalShareUnavailable
 	}
-	if name == floetermObserveScreen {
+	if name == toolnames.SharedTerminalObserveScreen {
 		return r.observeShared(ctx, g, grantCtx, revision, args)
 	}
-	if name != floetermSendInput || !task.input || !writable {
+	if name != toolnames.SharedTerminalSendInput || !task.input || !writable {
 		return nil, ErrTerminalShareUnavailable
 	}
 	intent, submit, err := sharedIntent(args)

@@ -120,7 +120,7 @@ describe('field-backed activity in the product surface', () => {
     const command = '确认长沙当地日期和时间';
     const url = 'https://api.open-meteo.com/v1/forecast';
     const rows: ReadingNode[] = [
-      { ...common, key: { kind: 'item', id: 'clock' }, tool: { name: 'terminal_exec', status: 'success', renderer: 'terminal', label: command, operation: 'exec' } },
+      { ...common, key: { kind: 'item', id: 'clock' }, tool: { name: 'command_run', status: 'success', renderer: 'terminal', label: command, operation: 'exec' } },
       { ...common, key: { kind: 'item', id: 'forecast' }, tool: { name: 'web_fetch', status: 'success', renderer: 'web_fetch', label: `Web fetch · ${url}`, target_url: url } },
     ];
     const history = publishedTranscript(seed, [turn], 0, { children: new Map([['turn', [group]], ['calls', rows]]) });
@@ -149,7 +149,7 @@ describe('field-backed activity in the product surface', () => {
     const seed = thread({ thread_id: 'atomic-terminal', messages: [] });
     let value = { operation: 'read', command: 'inspect', output: initial, first_seq: initial ? 1 : 0, last_seq: initial ? 2 : 0, latest_seq: initial ? 2 : 0 };
     const item = (version: number) => ({ id: 'tool:turn:atomic', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool' as const,
-      activity: { item_id: 'atomic', tool_id: 'atomic', tool_name: 'terminal_read', kind: 'tool', status: 'success', severity: 'normal' },
+      activity: { item_id: 'atomic', tool_id: 'atomic', tool_name: 'command_read_output', kind: 'tool', status: 'success', severity: 'normal' },
       activity_summary: { version: 'v' + version, label: 'Inspect output', renderer: 'terminal' as const,
         fields: Object.entries(value).map(([key, val]) => typeof val === 'string'
           ? { path: '/payload/' + key, kind: 'string' as const, bytes: val.length }
@@ -305,8 +305,8 @@ describe('field-backed activity in the product surface', () => {
   it('keeps the public description visible on each collapsed published tool', async () => {
     const seed = thread({ thread_id: 'tool-headings', messages: [] });
     const tools = [
-      { name: 'terminal_exec', renderer: 'terminal', label: 'Run command', description: 'Check the database format' },
-      { name: 'terminal_exec', renderer: 'terminal', label: 'Run command', description: 'Verify the restored thread' },
+      { name: 'command_run', renderer: 'terminal', label: 'Run command', description: 'Check the database format' },
+      { name: 'command_run', renderer: 'terminal', label: 'Run command', description: 'Verify the restored thread' },
       { name: 'read_file', renderer: 'structured', label: 'settings.json', description: 'Read the selected profile' },
       { name: 'apply_patch', renderer: 'patch', label: 'Edit settings', description: 'Adjust the default profile' },
       { name: 'inspect', renderer: 'structured', label: 'Inspect', description: 'Inspect the saved reading position' },
@@ -453,7 +453,7 @@ describe('field-backed activity in the product surface', () => {
     const fields = [{ path: '/payload/command', kind: 'string' as const, bytes: 11 },
       { path: '/payload/output', kind: 'string' as const, bytes: 6 }];
     const item = (version: string) => ({ id: 'tool:turn:call', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool' as const,
-      activity: { item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
+      activity: { item_id: 'call', tool_id: 'call', tool_name: 'command_run', kind: 'tool', status: 'running', severity: 'normal' },
       activity_summary: { version, label: 'Inspect output', renderer: 'terminal' as const, fields } });
     const current = withInspectionGroup({ thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', activity: 'active', run_progress: { phase: 'tool_execution' }, view_version: 1, items: [item('v1')] }, 'tool:turn:call');
     const events: FlowerLiveStreamEnvelope[] = [];
@@ -525,7 +525,7 @@ describe('field-backed activity in the product surface', () => {
     const seed = thread({ thread_id: 'pending-terminal', title: 'Pending terminal body', messages: [] });
     const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{
       id: 'tool:turn:small', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
-      activity: { item_id: 'small', tool_id: 'small', tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'normal' },
+      activity: { item_id: 'small', tool_id: 'small', tool_name: 'command_run', kind: 'tool', status: 'success', severity: 'normal' },
       activity_summary: { version: 'v1', label: 'Read small output', renderer: 'terminal', fields: [
         { path: '/payload/output', kind: 'string', bytes: 6 },
         { path: '/payload/command', kind: 'string', bytes: 7 },
@@ -568,7 +568,7 @@ describe('field-backed activity in the product surface', () => {
     const field = { path: '/payload/output', kind: 'string' as const, bytes: bytes.length, source_id: 'output-v1', run_id: 'run' };
     const current: FlowerRuntimeCurrentView = { thread_id: seed.thread_id, activity: 'idle', view_version: 1, items: [{
       id: 'tool:turn:long', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
-      activity: { item_id: 'long', tool_id: 'long', tool_name: 'terminal_exec', kind: 'tool', status: 'success', severity: 'normal' },
+      activity: { item_id: 'long', tool_id: 'long', tool_name: 'command_run', kind: 'tool', status: 'success', severity: 'normal' },
       activity_summary: { version: 'v1', label: 'Read long output', renderer: 'terminal', fields: [{ path: field.path, kind: field.kind, bytes: field.bytes },
         { path: '/payload/command', kind: 'string', bytes: 7 }, { path: '/payload/exit_code', kind: 'scalar', value: 0 },
         { path: '/payload/first_seq', kind: 'scalar', value: 1 }, { path: '/payload/last_seq', kind: 'scalar', value: 300 }] },
@@ -624,7 +624,7 @@ describe('field-backed activity in the product surface', () => {
     const field = { path: '/payload/output', kind: 'string' as const, bytes: bytes.length, source_id: 'process-output', run_id: 'run' };
     const current = withInspectionGroup({ thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
       run_progress: { phase: 'tool_execution' }, view_version: 1, items: [{ id: 'tool:turn:live', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
-        activity: { item_id: 'live', tool_id: 'live', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
+        activity: { item_id: 'live', tool_id: 'live', tool_name: 'command_run', kind: 'tool', status: 'running', severity: 'normal' },
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },
@@ -685,7 +685,7 @@ describe('field-backed activity in the product surface', () => {
     const field = { path: '/payload/output', kind: 'string' as const, bytes: bytes.length, source_id: 'process-output', run_id: 'run' };
     const current = withInspectionGroup({ thread_id: seed.thread_id, activity: 'active', turn_id: 'turn', run_id: 'run',
       run_progress: { phase: 'tool_execution' }, view_version: 1, items: [{ id: 'tool:turn:live', turn_id: 'turn', run_id: 'run', ordinal: 1, kind: 'tool',
-        activity: { item_id: 'live', tool_id: 'live', tool_name: 'terminal_exec', kind: 'tool', status: 'running', severity: 'normal' },
+        activity: { item_id: 'live', tool_id: 'live', tool_name: 'command_run', kind: 'tool', status: 'running', severity: 'normal' },
         activity_summary: { version: 'v1', label: 'Read live output', renderer: 'terminal', fields: [
           { path: field.path, kind: field.kind, bytes: field.bytes }, { path: '/payload/command', kind: 'string', bytes: 7 },
           { path: '/payload/process_id', kind: 'string', bytes: 7 }, { path: '/payload/operation', kind: 'string', bytes: 4 }, { path: '/payload/first_seq', kind: 'scalar', value: 1 },

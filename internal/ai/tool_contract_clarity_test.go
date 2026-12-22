@@ -41,7 +41,7 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 				p.chatGPT = true
 				p.chatGPTToken = func(context.Context) (string, error) { return "fixture", nil }
 			}
-			wanted := map[string]bool{"file_read": true, "file_read_many": true, "path_find": true, "terminal_exec": true, "computer_list_targets": true, "computer_exec": true, "tessiven_manage_instance": true, "tessiven_inspect_resource": true, "tessiven_manage_runtime": true, "image_read": true, "file_present": true, "web_fetch": true, "subagent_manage": true, "subagent_read_events": true}
+			wanted := map[string]bool{"file_read": true, "file_read_many": true, "path_find": true, "command_run": true, "computer_list_targets": true, "computer_exec": true, "tessiven_manage_instance": true, "tessiven_inspect_resource": true, "tessiven_manage_runtime": true, "image_read": true, "file_present": true, "web_fetch": true, "subagent_manage": true, "subagent_read_events": true}
 			var defs []ToolDef
 			for _, def := range builtInModelCapabilityDefinitions() {
 				if wanted[def.Name] {
@@ -80,7 +80,7 @@ func TestToolContractClarityAtProviderBoundary(t *testing.T) {
 				"file_read":                 {"1-based", "next_offset", "EOF", "default 200"},
 				"file_read_many":            {"next_index", "0-based", "default 120"},
 				"path_find":                 {"basenames", "symlinks", "gitignore", "Default 8"},
-				"terminal_exec":             {fmt.Sprintf("%d-minute runtime limit", int(terminalProcessMaxRuntime/time.Minute)), "terminal_terminate", "Service shutdown", "file_read/file_read_many", "find for file discovery"},
+				"command_run":               {fmt.Sprintf("%d-minute runtime limit", int(commandProcessMaxRuntime/time.Minute)), "command_terminate", "Service shutdown", "file_read/file_read_many", "find for file discovery"},
 				"computer_list_targets":     {"managed browser", "select its candidate", "computer_exec"},
 				"computer_exec":             {"SCRIPT_OPERATION_LIMIT", "completed effects", "thread/turn/target", "without clearing"},
 				"image_read":                {"width", "height", "10 MiB", "32 megapixels", "both sources", "returns a media:v1 locator"},
@@ -185,7 +185,7 @@ func TestSearchDisabledGuidanceThroughFlowerRuntime(t *testing.T) {
 					if !strings.Contains(fmt.Sprint(def["description"]), "known URL") || strings.Contains(fmt.Sprint(def["description"]), "Use web search") {
 						t.Error("runtime lost standalone fetch guidance")
 					}
-				case "terminal_exec":
+				case "command_run":
 					if !strings.Contains(fmt.Sprint(def["description"]), "30-minute runtime limit") {
 						t.Error("runtime lost terminal lifetime guidance")
 					}
@@ -198,7 +198,7 @@ func TestSearchDisabledGuidanceThroughFlowerRuntime(t *testing.T) {
 					}
 				}
 			}
-			if found["web_search_pages"] || !found["web_fetch"] || !found["terminal_exec"] || !found["computer_exec"] {
+			if found["web_search_pages"] || !found["web_fetch"] || !found["command_run"] || !found["computer_exec"] {
 				t.Errorf("incorrect configured tool surface: %#v", found)
 			}
 		}

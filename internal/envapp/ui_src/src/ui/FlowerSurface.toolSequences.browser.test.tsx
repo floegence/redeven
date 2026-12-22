@@ -18,7 +18,7 @@ const media = commands as unknown as { emulateTouchInput: (enabled: boolean) => 
 const evidence = commands as unknown as { recordFoldedThreadMetrics: (sample: 'growth' | 'switch' | 'motion-narrow' | 'motion-wide', metrics: Record<string, unknown>) => Promise<void> };
 const item = (id: string, kind: FlowerRuntimeCurrentItem['kind'], text = id): FlowerRuntimeCurrentItem => ({ id, kind, text, turn_id: 'turn', run_id: 'run', ordinal: 0 });
 const emptyLiveText = (id: string): FlowerRuntimeCurrentItem => ({ ...item(id, 'assistant', ''), live: true });
-const tool = (id: string, status: 'success' | 'running' | 'error' = 'success', toolName = 'terminal_exec', renderer = 'terminal'): FlowerRuntimeCurrentItem => ({ ...item(id, 'tool'), activity: {
+const tool = (id: string, status: 'success' | 'running' | 'error' = 'success', toolName = 'command_run', renderer = 'terminal'): FlowerRuntimeCurrentItem => ({ ...item(id, 'tool'), activity: {
   item_id: id, tool_id: id, kind: 'tool', tool_name: toolName, status, severity: status === 'error' ? 'error' : status === 'running' ? 'normal' : 'quiet',
   needs_attention: status !== 'success', requires_approval: false,
   ...(status === 'error' ? { attention_reasons: ['error'] } : status === 'running' ? { attention_reasons: ['running'] } : {}),
@@ -488,7 +488,7 @@ describe('consecutive tools in the shared Redi surface', () => {
   });
 
   it.each([
-    ['terminal_exec', 'terminal'], ['web_search', 'web_search'],
+    ['command_run', 'terminal'], ['web_search', 'web_search'],
     ['computer_exec', 'computer'], ['browser_navigate', 'browser'], ['computer_capture_screenshot', 'computer'],
     ['file_read_many', 'structured'], ['extension.inspect', 'structured'],
   ])('points the %s disclosure right when closed and down when open', async (name, renderer) => {
@@ -933,7 +933,7 @@ describe('consecutive tools in the shared Redi surface', () => {
   });
 
   it.each([
-    ['terminal', 'terminal_exec', '.flower-activity-terminal-output', { operation: 'exec', command: 'echo output', output: 'Output line.\n'.repeat(80) }],
+    ['terminal', 'command_run', '.flower-activity-terminal-output', { operation: 'exec', command: 'echo output', output: 'Output line.\n'.repeat(80) }],
     ['file', 'file_read', '.flower-activity-file-read-content', { operation: 'read', display_name: 'example.txt', content: 'File line.\n'.repeat(80) }],
     ['web_fetch', 'web_fetch', '.flower-activity-web-fetch-preview', { url: 'https://example.com', format: 'text', content_preview: 'Fetched line.\n'.repeat(80) }],
     ['patch', 'file_apply_patch', '.flower-activity-file-diff-unified', { mutations: [{ display_name: 'example.txt', change_type: 'update', additions: 80, deletions: 1, unified_diff: '@@ -1 +1,80 @@\n-old\n' + '+New line.\n'.repeat(80) }] }],

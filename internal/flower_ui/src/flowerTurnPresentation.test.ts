@@ -22,7 +22,7 @@ const toolEntry = (id: string, status: FlowerActivityItem['status'] = 'success')
   ...entry(id), blocks: [{ type: 'activity', key: `${id}:0`, block_index: 0,
     block: { type: 'activity-timeline', schema_version: 1, thread_id: 'thread', turn_id: 'turn', run_id: 'run',
       summary: { status, severity: status === 'error' ? 'error' : 'quiet', needs_attention: status === 'error', total_items: 1, counts: { [status]: 1 } },
-      items: [{ item_id: id, tool_id: id, tool_name: 'terminal_exec', kind: 'tool', status,
+      items: [{ item_id: id, tool_id: id, tool_name: 'command_run', kind: 'tool', status,
         severity: status === 'error' ? 'error' : 'quiet', needs_attention: status === 'error', requires_approval: false }],
     },
   }],

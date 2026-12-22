@@ -58,7 +58,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 					command = "sleep 30; printf 'COMPLETE_7319 中文'"
 				}
 				args, _ := json.Marshal(map[string]any{"command": command, "description": "Run terminal fixture", "yield_ms": 100})
-				writeEncodingIntegrationCall(w, "terminal_exec", "exec-one", string(args))
+				writeEncodingIntegrationCall(w, "command_run", "exec-one", string(args))
 				return
 			}
 			if n == 2 {
@@ -70,7 +70,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 						return
 					}
 					args, _ := json.Marshal(map[string]any{"process_id": string(raw[start : start+27]), "after_seq": 0})
-					writeEncodingIntegrationCall(w, "terminal_read", "read-one", string(args))
+					writeEncodingIntegrationCall(w, "command_read_output", "read-one", string(args))
 					return
 				}
 				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "running", "Command is running.")
@@ -110,7 +110,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "terminal-passive", Input: RunInput{Text: "Run the command and report its completion."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
+	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "terminal-passive", Input: RunInput{Text: "Run the command and report its completion."}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output", "command_write_stdin", "command_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 			t.Fatal(workErr)
 		}
 		if passive && !released && calls.Load() == 2 && v.Activity == flruntime.ThreadActivityIdle && len(works) == 1 {
-			process, found := svc.terminalProcessManager().Get(works[0].WorkID)
+			process, found := svc.commandProcessManager().Get(works[0].WorkID)
 			if !found {
 				t.Fatal("terminal process missing before settlement")
 			}
@@ -188,34 +188,34 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), id, 0, terminalProcessModelReadBytes)
+	snapshot, err := readSealedCommandOutput(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), id, 0, commandProcessModelReadBytes)
 	if err != nil || snapshot.Observation != "unavailable" {
 		t.Fatalf("retained=%+v %v", snapshot, err)
 	}
-	wantStatus, wantExit := terminalProcessStatusSuccess, 0
+	wantStatus, wantExit := commandProcessStatusSuccess, 0
 	switch mode {
 	case "error":
-		wantStatus, wantExit = terminalProcessStatusError, 7
+		wantStatus, wantExit = commandProcessStatusError, 7
 	case "shutdown", "canceled", "timeout":
-		wantStatus, wantExit = terminalProcessStatusCanceled, -1
+		wantStatus, wantExit = commandProcessStatusCanceled, -1
 	}
 	if snapshot.Status != wantStatus || snapshot.ExitCode != wantExit {
 		t.Fatalf("retained outcome=%+v, want status=%s exit=%d", snapshot, wantStatus, wantExit)
 	}
-	if !strings.HasPrefix(mode, "large") && wantStatus != terminalProcessStatusCanceled && snapshot.Output != "COMPLETE_7319 中文" {
+	if !strings.HasPrefix(mode, "large") && wantStatus != commandProcessStatusCanceled && snapshot.Output != "COMPLETE_7319 中文" {
 		t.Fatalf("retained output=%q", snapshot.Output)
 	}
 	if strings.HasPrefix(mode, "large") {
 		var output strings.Builder
 		for {
-			if snapshot.Status != terminalProcessStatusSuccess || snapshot.OutputAvailability != "retained" || snapshot.Truncated {
+			if snapshot.Status != commandProcessStatusSuccess || snapshot.OutputAvailability != "retained" || snapshot.Truncated {
 				t.Fatalf("lost completion/output: %+v", snapshot)
 			}
 			output.WriteString(snapshot.Output)
 			if !snapshot.HasMore {
 				break
 			}
-			snapshot, err = readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), id, snapshot.LastSeq, terminalProcessModelReadBytes)
+			snapshot, err = readSealedCommandOutput(ctx, svc.threadRuntime, identity.ThreadID(thread.ThreadID), id, snapshot.LastSeq, commandProcessModelReadBytes)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -269,7 +269,7 @@ func testTerminalCompletionDelivery(t *testing.T, mode string) {
 	}
 	if passive {
 		allowFollowup.Store(true)
-		_, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "after-restart", Input: RunInput{Text: "Report retained command state."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
+		_, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "after-restart", Input: RunInput{Text: "Report retained command state."}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output", "command_write_stdin", "command_terminate"}, PermissionType: config.AIPermissionFullAccess, MaxOutputTokens: 8192}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -311,7 +311,7 @@ func TestTerminalAbnormalExitWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "kill-test", Input: RunInput{Text: "Start fixture once."}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read"}, PermissionType: config.AIPermissionFullAccess}})
+	_, err = svc.SendUserTurn(t.Context(), meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: "kill-test", Input: RunInput{Text: "Start fixture once."}, Options: RunOptions{ToolAllowlist: []string{"command_run", "command_read_output"}, PermissionType: config.AIPermissionFullAccess}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestTerminalSIGKILLPreservesUnknownWithoutReplay(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		if defs, _ := body["tools"].([]any); len(defs) > 0 && calls.Add(1) == 1 {
-			writeEncodingIntegrationCall(w, "terminal_exec", "kill-exec", `{"command":"printf once >> executions; printf started; sleep 3; printf finished > finished","description":"Run crash fixture","yield_ms":100}`)
+			writeEncodingIntegrationCall(w, "command_run", "kill-exec", `{"command":"printf once >> executions; printf started; sleep 3; printf finished > finished","description":"Run crash fixture","yield_ms":100}`)
 			return
 		}
 		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "running", "Command is running.")
@@ -389,14 +389,14 @@ func TestTerminalSIGKILLPreservesUnknownWithoutReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 		id := identity.ThreadID(ready["thread_id"])
-		snapshot, err := readSealedTerminal(t.Context(), svc.threadRuntime, id, ready["work_id"], 0, terminalProcessModelReadBytes)
+		snapshot, err := readSealedCommandOutput(t.Context(), svc.threadRuntime, id, ready["work_id"], 0, commandProcessModelReadBytes)
 		if err != nil || snapshot.Status != "unknown" || snapshot.Observation != "unavailable" || snapshot.OutputAvailability != "retained" || snapshot.Output != "started" || snapshot.Retention == nil || snapshot.Retention.Complete || snapshot.Retention.Reason != "interrupted" {
 			t.Fatalf("crash recovery=%+v %v", snapshot, err)
 		}
-		if _, err := svc.ReadTerminalProcess(t.Context(), testSendTurnMeta(), snapshot.RunID, ready["work_id"], 0, ready["thread_id"]); err != nil {
+		if _, err := svc.ReadCommandProcess(t.Context(), testSendTurnMeta(), snapshot.RunID, ready["work_id"], 0, ready["thread_id"]); err != nil {
 			t.Fatalf("authorized UI recovery failed: %v", err)
 		}
-		if _, known := terminalProcessResultPayload(snapshot)["exit_code"]; known {
+		if _, known := commandProcessResultPayload(snapshot)["exit_code"]; known {
 			t.Fatal("unknown exit was invented")
 		}
 		if err := svc.Close(); err != nil {

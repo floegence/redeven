@@ -55,7 +55,7 @@ it('uses the original staggered four-square command motion and honors reduced mo
   const host = document.createElement('div');
   document.body.append(host);
   const [running, setRunning] = createSignal(true);
-  const dispose = render(() => <><FlowerToolIcon toolName="terminal_exec" running={running()} /><FlowerToolIcon toolName="terminal_read" running={running()} /></>, host);
+  const dispose = render(() => <><FlowerToolIcon toolName="command_run" running={running()} /><FlowerToolIcon toolName="command_read_output" running={running()} /></>, host);
   try {
     await waitFor(() => host.getAnimations({ subtree: true }).length === 8);
     const squares = [...host.querySelectorAll<HTMLElement>('.flower-activity-inline-loader-square')];
@@ -122,7 +122,7 @@ it('explains missing saved edit details without claiming there are no changes', 
 
 it('shows batch file names and line ranges without source blocks on desktop and mobile', async () => {
   await page.viewport(1280, 900);
-  const fileName = 'terminal_delivery_integration_test.go';
+  const fileName = 'command_delivery_integration_test.go';
   const filePath = '/workspace/internal/ai/' + fileName;
   const openFile = vi.fn(async () => {});
   const seed = thread({ thread_id: 'file-list', title: 'Read file list', messages: [{

@@ -9,6 +9,11 @@ export const toolActivityEnUS = {
   "outputNext": "Next page",
   "outputBytes": "Retained UTF-8 bytes: {count}",
   "outputComplete": "Capture complete",
+  "sharedTerminalCreate": "Create shared terminal",
+  "sharedTerminalObserve": "View shared terminal",
+  "sharedTerminalSend": "Send input to shared terminal",
+  "commandInput": "Send input to command",
+  "commandStop": "Stop command",
   "outputIncomplete": "Only part of the output was saved.",
   "outputUnavailable": "Additional output is unavailable.",
 

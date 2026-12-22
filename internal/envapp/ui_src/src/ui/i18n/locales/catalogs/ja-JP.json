@@ -5724,6 +5724,11 @@
         "outputNext": "次のページ",
         "outputBytes": "保持された UTF-8 バイト数：{count}",
         "outputComplete": "取得完了",
+        "sharedTerminalCreate": "共有ターミナルを作成",
+        "sharedTerminalObserve": "共有ターミナルを確認",
+        "sharedTerminalSend": "共有ターミナルに入力を送信",
+        "commandInput": "コマンドに入力を送信",
+        "commandStop": "コマンドを停止",
         "outputIncomplete": "出力の一部のみが保存されています。",
         "outputUnavailable": "続きの出力は表示できません。"
       },

@@ -2,11 +2,11 @@ package appserver
 
 import "testing"
 
-func TestTerminalProcessAuditDetailDoesNotMirrorFloretToolState(t *testing.T) {
+func TestCommandProcessAuditDetailDoesNotMirrorFloretToolState(t *testing.T) {
 	t.Parallel()
 
 	inputBytes := 17
-	detail := terminalProcessAuditDetail(" process_123 ", &inputBytes)
+	detail := commandProcessAuditDetail(" process_123 ", &inputBytes)
 	if got := detail["process_id"]; got != "process_123" {
 		t.Fatalf("process_id=%v, want process_123", got)
 	}

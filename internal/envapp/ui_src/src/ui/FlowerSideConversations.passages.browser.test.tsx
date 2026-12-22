@@ -1122,7 +1122,7 @@ it.each([true, false])('keeps live tools in the private turn without exposing re
     turns: {turn: {run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0}},
     current: {activity: 'active', run_progress: {phase: 'streaming'}, turn_id: 'turn', run_id: 'run',
       turns: [{turn_id: 'turn', run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0, final_item_ids: [], final_boundary_complete: false}], items: [
-      {id: 'call', kind: 'tool', turn_id: 'turn', run_id: 'run', ordinal: 1, activity: {item_id: 'call', tool_id: 'call', tool_name: 'terminal_exec', kind: 'tool', status: 'running', presentation: {renderer: 'terminal', description: 'Check the harbor'}}},
+      {id: 'call', kind: 'tool', turn_id: 'turn', run_id: 'run', ordinal: 1, activity: {item_id: 'call', tool_id: 'call', tool_name: 'command_run', kind: 'tool', status: 'running', presentation: {renderer: 'terminal', description: 'Check the harbor'}}},
       {id: 'thought', kind: 'thinking', live: true, turn_id: 'turn', run_id: 'run', ordinal: 2, text: 'Inspect the tide chart'},
     ]},
   });

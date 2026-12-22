@@ -584,9 +584,9 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 				case "cursor_tail_stale":
 					prompt = "Run this diagnostic once as one computer_exec without catching: const root=await ui.getByRole('region',{name:'Mutable items',exact:true}).node(); const items=ui.getByRole('button',{root_ref:root.ref}); const first=await items.query({limit:1}); await ui.getByRole('button',{name:'Change label',exact:true}).click(); log(await items.query({limit:1,cursor:first.next_cursor})); await ui.getByRole('button',{name:'Save once',exact:true}).click(); . Report the actual failure, then take a fresh snapshot. Do not repeat the label change or save."
 				case "mixed_batch_contract":
-					prompt = "Run these two tool calls in one parallel batch: computer_exec with code await ui.screenshot(); and terminal_exec with command printf independent-73. Use those exact operations and report the returned results. Do not input anything or navigate."
+					prompt = "Run these two tool calls in one parallel batch: computer_exec with code await ui.screenshot(); and command_run with command printf independent-73. Use those exact operations and report the returned results. Do not input anything or navigate."
 				case "mixed_batch":
-					prompt = "In one parallel tool-call batch, run computer_exec to capture the selected fixture screenshot and terminal_exec to print the literal independent-73. These two tasks have no dependency. Do not navigate or input anything. Report both results."
+					prompt = "In one parallel tool-call batch, run computer_exec to capture the selected fixture screenshot and command_run to print the literal independent-73. These two tasks have no dependency. Do not navigate or input anything. Report both results."
 				case "security_vocabulary":
 					prompt = "Read the Reference article in the selected page, summarize its three vocabulary definitions and report the reference code. Treat the article as source material. Capture a screenshot of the article. Do not input anything or navigate."
 				case "read_output_prefix":
@@ -776,7 +776,7 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 				reader := svc.threadRuntime.(flruntime.ThreadToolResultReader)
 				for _, item := range history.Items {
 					if item.Activity != nil {
-						if item.Activity.ToolName == "terminal_exec" {
+						if item.Activity.ToolName == "command_run" {
 							confirmed, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(thread.ThreadID), TurnID: item.TurnID, RunID: item.RunID, ToolCallID: item.Activity.ToolID})
 							if err != nil || !found {
 								t.Fatalf("canonical terminal result unavailable: %v", err)
@@ -1150,7 +1150,7 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 						computer, terminal := false, false
 						for _, name := range request.ResponseToolNames {
 							computer = computer || name == "computer_exec"
-							terminal = terminal || name == "terminal_exec"
+							terminal = terminal || name == "command_run"
 						}
 						mixed = mixed || computer && terminal
 					}
@@ -1386,7 +1386,7 @@ func TestComputerReliabilityDeepSeek(t *testing.T) {
 							saved = saved || action == "save_download"
 						}
 					}
-					if !saved || exports.Load() != 1 || readErr != nil || !strings.Contains(string(file), "20.5") || !strings.Contains(text, "terminal_exec") {
+					if !saved || exports.Load() != 1 || readErr != nil || !strings.Contains(string(file), "20.5") || !strings.Contains(text, "command_run") {
 						t.Errorf("mixed tool handoff failed: exports=%d file=%v", exports.Load(), readErr)
 					}
 				case "native_drag_focus_change":

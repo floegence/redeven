@@ -98,7 +98,7 @@ func TestThreadPermissionAppliesToNextToolAndQueuedWork(t *testing.T) {
 				}
 				switch {
 				case n <= lastEffectStep:
-					name, args := "terminal_exec", `{"command":"printf live-permission"}`
+					name, args := "command_run", `{"command":"printf live-permission"}`
 					if n < effectStep {
 						name, args = "file_read", `{"path":"README.md"}`
 					}
@@ -235,7 +235,7 @@ func TestQueuedPermissionSwitchBackUsesCurrentSurface(t *testing.T) {
 			}
 		}
 		if n == 2 {
-			item := map[string]any{"type": "function_call", "id": "switch-back", "call_id": "switch-back", "name": "terminal_exec", "arguments": `{"command":"printf should-not-execute"}`}
+			item := map[string]any{"type": "function_call", "id": "switch-back", "call_id": "switch-back", "name": "command_run", "arguments": `{"command":"printf should-not-execute"}`}
 			for _, event := range []string{"response.output_item.added", "response.output_item.done"} {
 				writeOpenAISSEJSON(w, flusher, map[string]any{"type": event, "output_index": 0, "item": item})
 			}
@@ -319,7 +319,7 @@ func assertPermissionProviderSurface(t *testing.T, request map[string]any, mode 
 			names[anyToString(tool["name"])] = true
 		}
 	}
-	if names["terminal_exec"] != (mode != "readonly") || !names["file_read"] {
+	if names["command_run"] != (mode != "readonly") || !names["file_read"] {
 		t.Errorf("provider tool surface does not match %s: %v", mode, names)
 	}
 	prompt, _ := request["instructions"].(string)
@@ -351,7 +351,7 @@ func assertPermissionProviderSurface(t *testing.T, request map[string]any, mode 
 	if strings.Contains(prompt, "Available tools for this request:") {
 		t.Error("host tool enumeration duplicates final provider definitions")
 	}
-	for _, name := range []string{"terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "file_write", "file_apply_patch", "file_read", "file_read_many", "file_search"} {
+	for _, name := range []string{"command_run", "command_read_output", "command_write_stdin", "command_terminate", "file_write", "file_apply_patch", "file_read", "file_read_many", "file_search"} {
 		if strings.Contains(prompt, "- Use "+name+" ") && !names[strings.ReplaceAll(name, ".", "_")] {
 			t.Errorf("provider prompt recommends unavailable %s", name)
 		}

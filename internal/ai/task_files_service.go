@@ -252,7 +252,7 @@ func (s *Service) taskFilesBusyLocked(endpoint, thread string) bool {
 	return s.taskFilesProcessesBusy(endpoint, thread)
 }
 func (s *Service) taskFilesProcessesBusy(endpoint, thread string) bool {
-	manager := s.terminalProcessManager()
+	manager := s.commandProcessManager()
 	if manager == nil {
 		return false
 	}
@@ -381,9 +381,9 @@ func (s *Service) openDeliveredTaskFile(ctx context.Context, meta *session.Meta,
 func (s *Service) deleteTaskFiles(ctx context.Context, endpoint, thread string) error {
 	// Canonical deletion has settled; finish owned terminal processes before
 	// removing their working files, including a force-deleted active conversation.
-	if manager := s.terminalProcessManager(); manager != nil {
+	if manager := s.commandProcessManager(); manager != nil {
 		manager.mu.Lock()
-		var processes []*terminalProcess
+		var processes []*commandProcess
 		for _, p := range manager.processes {
 			p.mu.Lock()
 			match := p.catalogEndpointID == endpoint && p.threadID == thread

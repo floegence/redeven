@@ -10,6 +10,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/sandbox"
 	"github.com/google/uuid"
@@ -22,7 +23,7 @@ type rediWorkspace struct {
 	run         *run
 	scope       runPathScope
 	rules       []flruntime.MessageContextItem
-	terminals   *terminalProcessManager
+	terminals   *commandProcessManager
 	identity    string
 	permissions PermissionSnapshot
 }
@@ -45,7 +46,7 @@ func newRediWorkspace(ctx context.Context, parent *run, dir, identity, work stri
 		return nil, err
 	}
 	child := &run{stateDir: parent.stateDir, workingDir: dir, projectDir: dir, scope: registry, sessionMeta: parent.sessionMeta, threadID: work, endpointID: parent.endpointID, permissionType: FlowerPermissionWorkspace, noUserInteraction: true}
-	w := &rediWorkspace{run: child, identity: identity, scope: runPathScope{Registry: registry, WorkingDirAbs: dir, Sandbox: policy}, terminals: newTerminalProcessManager()}
+	w := &rediWorkspace{run: child, identity: identity, scope: runPathScope{Registry: registry, WorkingDirAbs: dir, Sandbox: policy}, terminals: newCommandProcessManager()}
 	ctx = context.WithValue(ctx, reviewedFileScopeKey{}, w.scope)
 	discovery, err := child.collectPromptRepoRuleFiles(ctx, dir)
 	if err != nil {
@@ -68,14 +69,14 @@ func (w *rediWorkspace) tools(snapshot PermissionSnapshot) ([]fltools.Tool, erro
 	w.permissions.PermissionType = FlowerPermissionWorkspace
 	var tools []fltools.Tool
 	for _, def := range builtInToolDefinitions() {
-		if !slices.Contains([]string{"file_read", "file_read_many", "path_find", "file_search", "file_write", "file_apply_patch", "terminal_exec"}, def.Name) {
+		if !slices.Contains([]string{"file_read", "file_read_many", "path_find", "file_search", "file_write", "file_apply_patch", toolnames.CommandRun}, def.Name) {
 			continue
 		}
 		definition, err := floretToolDefinitionForSnapshot(def, w.permissions)
 		if err != nil {
 			return nil, err
 		}
-		if def.Name == "terminal_exec" {
+		if def.Name == toolnames.CommandRun {
 			definition.Description = "Run one command in the assigned repository sandbox and wait for its result. No additional paths, network or host access. No background commands."
 		}
 		tools = append(tools, fltools.Define[map[string]any](definition, nil, floretToolResources, w.invoke))
@@ -99,7 +100,7 @@ func (w *rediWorkspace) invoke(ctx context.Context, inv fltools.Invocation[map[s
 	ctx = context.WithValue(ctx, reviewedFileScopeKey{}, w.scope)
 	var value any
 	var err error
-	if inv.Name == "terminal_exec" {
+	if inv.Name == toolnames.CommandRun {
 		value, err = w.command(ctx, inv)
 	} else {
 		value, err = w.run.executeWorkspaceFile(contextWithToolAuthorizationSnapshot(ctx, w.permissions), w.run.sessionMeta, inv.Name, inv.Args)
@@ -140,7 +141,7 @@ func (w *rediWorkspace) invoke(ctx context.Context, inv fltools.Invocation[map[s
 }
 
 func (w *rediWorkspace) command(ctx context.Context, inv fltools.Invocation[map[string]any]) (any, error) {
-	var args terminalExecProcessArgs
+	var args commandExecProcessArgs
 	if hasAccessRequest(inv.Args) || json.Unmarshal([]byte(inv.RawArgs), &args) != nil {
 		return nil, ErrProjectThreadScope
 	}
@@ -155,7 +156,7 @@ func (w *rediWorkspace) command(ctx context.Context, inv fltools.Invocation[map[
 	if err != nil || !filepath.IsAbs(path.RealAbs) {
 		return nil, ErrProjectThreadScope
 	}
-	proc, err := w.terminals.Start(terminalProcessStartRequest{Sandbox: w.scope.Sandbox, ProcessID: uuid.NewString(), EndpointID: w.run.endpointID, ThreadID: inv.ThreadID.String(), TurnID: inv.TurnID.String(), RunID: inv.RunID.String(), ToolID: inv.CallID, ToolName: inv.Name, CwdAbs: path.RealAbs, Shell: "/bin/sh", Command: args.Command, Stdin: args.Stdin, WorkspaceLifetime: ctx})
+	proc, err := w.terminals.Start(commandProcessStartRequest{Sandbox: w.scope.Sandbox, ProcessID: uuid.NewString(), EndpointID: w.run.endpointID, ThreadID: inv.ThreadID.String(), TurnID: inv.TurnID.String(), RunID: inv.RunID.String(), ToolID: inv.CallID, ToolName: inv.Name, CwdAbs: path.RealAbs, Shell: "/bin/sh", Command: args.Command, Stdin: args.Stdin, WorkspaceLifetime: ctx})
 	if err != nil {
 		return nil, err
 	}
@@ -171,9 +172,9 @@ func (w *rediWorkspace) command(ctx context.Context, inv fltools.Invocation[map[
 		if result.HasMore && result.OutputPreview != "" {
 			step.output = result.OutputPreview
 		}
-		if result.Status != terminalProcessStatusRunning {
+		if result.Status != commandProcessStatusRunning {
 			step.state = "completed"
-			if result.Status != terminalProcessStatusSuccess {
+			if result.Status != commandProcessStatusSuccess {
 				step.state = "failed"
 			}
 			step.exit = &result.ExitCode

@@ -122,7 +122,7 @@ func TestComputerMixedBatchPreservesIndependentTools(t *testing.T) {
 		name string
 		args map[string]any
 	}{
-		{"terminal_exec", map[string]any{"command": "printf independent", "description": "Read independent fixture"}},
+		{"command_run", map[string]any{"command": "printf independent", "description": "Read independent fixture"}},
 		{"goal_manage", map[string]any{"operation": "set", "expected_version": 0, "text": "Inspect the isolated fixture."}},
 	} {
 		t.Run(sibling.name, func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestComputerMixedBatchPreservesIndependentTools(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			terminal, err := runTypedTurnForTest(t, context.Background(), svc, meta, "batch", RunStartRequest{ThreadID: thread.ThreadID, Model: "openai/gpt-5-mini", Input: RunInput{Text: "Inspect the task page."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess, ToolAllowlist: append(legacyComputerFixtureTools(), "terminal_exec", sibling.name)}})
+			terminal, err := runTypedTurnForTest(t, context.Background(), svc, meta, "batch", RunStartRequest{ThreadID: thread.ThreadID, Model: "openai/gpt-5-mini", Input: RunInput{Text: "Inspect the task page."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess, ToolAllowlist: append(legacyComputerFixtureTools(), "command_run", sibling.name)}})
 			if err != nil {
 				t.Fatalf("turn: %v; failure=%+v", err, terminal.Failure)
 			}

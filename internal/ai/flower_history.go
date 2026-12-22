@@ -17,6 +17,7 @@ import (
 	"github.com/floegence/floret/v7/threadquery"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -807,15 +808,15 @@ func projectFlowerTurnError(failure *flruntime.ThreadTurnFailure, input flruntim
 	result := &flowerPublicTurnError{Code: code, Message: message, Detail: scopedFailureDetail(failure, input.ThreadID.String(), input.TurnID.String(), input.RunID.String())}
 	if failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown && failure.UnconfirmedEffects != nil {
 		for _, work := range failure.UnconfirmedEffects.CompletedWork {
-			if work.Inherited || work.ToolName != "terminal_exec" || work.State != "completed" || work.RunID != input.RunID || work.TurnID != input.TurnID || work.WorkID == "" || work.ToolCallID == "" {
+			if work.Inherited || toolnames.Historical(work.ToolName) != toolnames.CommandRun || work.State != "completed" || work.RunID != input.RunID || work.TurnID != input.TurnID || work.WorkID == "" || work.ToolCallID == "" {
 				continue
 			}
-			var snapshot terminalProcessSnapshot
+			var snapshot commandProcessSnapshot
 			if json.Unmarshal(work.Result, &snapshot) != nil || snapshot.ThreadID != input.ThreadID.String() || snapshot.RunID != input.RunID.String() || snapshot.TurnID != input.TurnID.String() || snapshot.ToolID != work.ToolCallID || snapshot.ToolName != work.ToolName || snapshot.ProcessID != work.WorkID || snapshot.EndedAtUnixMs <= 0 {
 				continue
 			}
-			success := snapshot.Status == terminalProcessStatusSuccess && snapshot.ExitCode == 0 && snapshot.Error == nil
-			commandFailed := snapshot.Status == terminalProcessStatusError && snapshot.Error != nil && snapshot.Error.Code == aitools.ErrorCodeCommandFailed && snapshot.ExitCode > 0
+			success := snapshot.Status == commandProcessStatusSuccess && snapshot.ExitCode == 0 && snapshot.Error == nil
+			commandFailed := snapshot.Status == commandProcessStatusError && snapshot.Error != nil && snapshot.Error.Code == aitools.ErrorCodeCommandFailed && snapshot.ExitCode > 0
 			if !success && !commandFailed {
 				continue
 			}

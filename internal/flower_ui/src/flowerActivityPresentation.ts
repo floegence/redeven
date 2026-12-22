@@ -432,7 +432,7 @@ function todoItemsFromPayload(payload: Readonly<Record<string, unknown>> | undef
 }
 
 function rendererForItem(item: FlowerActivityItem): FlowerActivityRenderer {
-  if (['terminal_exec', 'terminal_read', 'terminal_write', 'terminal_terminate'].includes(trimString(item.tool_name))) return 'terminal';
+  if (['command_run', 'command_read_output', 'command_write_stdin', 'command_terminate'].includes(trimString(item.tool_name))) return 'terminal';
   return item.renderer ?? 'structured';
 }
 
@@ -1166,11 +1166,11 @@ function presentationForTodos(item: FlowerActivityItem): FlowerActivityPresentat
 function terminalOperationLabel(item: FlowerActivityItem, copy?: FlowerActivityPresentationCopy): string {
   const terminalCopy = copy?.terminal ?? DEFAULT_TERMINAL_ACTIVITY_COPY;
   switch (payloadValue(item.payload, 'operation') || trimString(item.tool_name)) {
-    case 'terminal_read':
+    case 'command_read_output':
     case 'read': return terminalCopy.readCommandOutput;
-    case 'terminal_write':
+    case 'command_write_stdin':
     case 'write': return terminalCopy.writeCommandInput;
-    case 'terminal_terminate':
+    case 'command_terminate':
     case 'terminate': return terminalCopy.terminateCommand;
     default: return terminalCopy.runCommand;
   }
@@ -1181,7 +1181,7 @@ function terminalTitleForItem(item: FlowerActivityItem, copy?: FlowerActivityPre
   const label = trimString(item.label);
   const description = trimString(item.description);
   const generic = new Set<string>([...Object.values(DEFAULT_TERMINAL_ACTIVITY_COPY), trimString(item.tool_name), payloadValue(item.payload, 'command')]);
-  if (['exec', 'terminal_exec'].includes(payloadValue(item.payload, 'operation') || item.tool_name || '')) {
+  if (['exec', 'command_run'].includes(payloadValue(item.payload, 'operation') || item.tool_name || '')) {
     const prefix = `${DEFAULT_TERMINAL_ACTIVITY_COPY.runCommand}: `;
     const purpose = description && !repeatsItemError(item, description) && !generic.has(description) ? description : '';
     if (purpose || label && !generic.has(label) && !label.startsWith(prefix)) {
@@ -1475,7 +1475,7 @@ function titleWithToolContext(toolName: string, explicit: string, fallback: stri
     case 'skill_use': return meaningful ? `Skill ${meaningful}` : 'Skill';
     default: {
       if (meaningful) return label;
-      if (toolName === 'terminal_exec') return fallback;
+      if (toolName === 'command_run') return fallback;
       const semantic = toolName.replace(/[._:-]+/g, ' ').trim();
       return semantic ? `Called ${semantic}` : 'Called tool';
     }
@@ -1787,13 +1787,22 @@ function presentationForGoal(item: FlowerActivityItem, copy?: FlowerActivityPres
 
 export function presentFlowerActivityItem(item: FlowerActivityItem, copy?: FlowerActivityPresentationCopy): FlowerActivityPresentation {
   const name = historicalToolName(item.tool_name ?? "");
-  if (name !== item.tool_name) item = { ...item, tool_name: name };
+  if (name !== item.tool_name) item = { ...item, label: item.label === item.tool_name ? name : item.label, tool_name: name };
   if (item.tool_name === 'goal_manage') return presentationForGoal(item, copy);
   const renderer = rendererForItem(item);
   let result = FLOWER_ACTIVITY_RENDERERS[renderer](item, { copy });
   if (item.status === 'unknown') result = { ...result, meta: (copy?.statuses ?? DEFAULT_FLOWER_SURFACE_COPY.chat.toolStatuses).unknown };
 
   const words = copy?.tools ?? toolActivityEnUS;
+  const sharedOperation = name === 'shared_terminal_create' ? words.sharedTerminalCreate
+    : name === 'shared_terminal_observe_screen' ? words.sharedTerminalObserve
+    : name === 'shared_terminal_send_input' ? words.sharedTerminalSend : '';
+  if (sharedOperation) {
+    const purpose = trimString(item.description) || trimString(item.label);
+    const label = purpose && purpose !== name && purpose !== sharedOperation && !repeatsItemError(item, purpose)
+      ? [sharedOperation, purpose].join(' · ') : sharedOperation;
+    return { ...result, label, title: { kind: 'plain', text: label } };
+  }
   if (result.title.kind === 'file') {
     const count = item.edit?.files ?? (renderer === 'patch' ? patchFileCount(item) : result.detailBlocks.find(block => block.kind === 'file_diff')?.files.length);
     const firstMutation = asRecord(asArray(item.payload?.mutations)[0]);

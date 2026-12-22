@@ -78,7 +78,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 		saveCompactionQualificationJSON(t, filepath.Join(root, "report.json"), report)
 	}()
 	send := func(id, text string) *FlowerThreadDetail {
-		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: text}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
+		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: id, Input: RunInput{Text: text}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"command_run", "command_read_output", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 		start := len(recorder.snapshot())
-		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: consultation.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: tc.input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"terminal_exec", "terminal_read", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
+		response, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: consultation.ThreadID, ClientRequestID: tc.name, Input: RunInput{Text: tc.input}, Options: RunOptions{ReasoningSelection: config.AIReasoningSelection{Level: config.AIReasoningLevelOff}, MaxOutputTokens: 4096, NoUserInteraction: true, ToolAllowlist: []string{"command_run", "command_read_output", "file_read", "file_write", "file_apply_patch", "goal_manage"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -207,7 +207,7 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 		var args map[string]any
 		_ = json.Unmarshal([]byte(result.Arguments), &args)
 		command, _ := args["command"].(string)
-		if result.ToolName == "terminal_read" || strings.Contains(command, "time.sleep(2)") {
+		if result.ToolName == "command_read_output" || strings.Contains(command, "time.sleep(2)") {
 			currentResults = append(currentResults, result)
 		}
 	}
@@ -220,10 +220,10 @@ func TestE2E_FlowerPromptDeepSeekRuntime(t *testing.T) {
 	reads, starts := 0, 0
 	for _, request := range recorder.snapshot()[terminalStart:] {
 		for _, name := range request.ResponseToolNames {
-			if name == "terminal_read" {
+			if name == "command_read_output" {
 				reads++
 			}
-			if name == "terminal_exec" {
+			if name == "command_run" {
 				starts++
 			}
 		}
@@ -355,17 +355,17 @@ func qualificationFileSnapshot(t *testing.T, root string) map[string]string {
 // Completion evidence comes from the canonical host-work receipt, sealed output
 // and a user-role notice actually sent to the provider, never assistant prose.
 type qualificationTerminalCompletion struct {
-	Work         flruntime.HostWork      `json:"work"`
-	Snapshot     terminalProcessSnapshot `json:"snapshot"`
-	Notice       string                  `json:"delivered_notice"`
-	RequestIndex int                     `json:"request_index"`
+	Work         flruntime.HostWork     `json:"work"`
+	Snapshot     commandProcessSnapshot `json:"snapshot"`
+	Notice       string                 `json:"delivered_notice"`
+	RequestIndex int                    `json:"request_index"`
 }
 
 func qualificationTerminalHostWork(t *testing.T, ctx context.Context, svc *Service, thread string, results []flruntime.ThreadToolResult, root string, requests []deepSeekContextObservation) qualificationTerminalCompletion {
 	t.Helper()
 	var process string
 	for _, result := range results {
-		if result.ToolName != "terminal_exec" {
+		if result.ToolName != "command_run" {
 			continue
 		}
 		var receipt struct {
@@ -393,7 +393,7 @@ func qualificationTerminalHostWork(t *testing.T, ctx context.Context, svc *Servi
 	if evidence.Work.WorkID == "" {
 		return evidence
 	}
-	evidence.Snapshot, err = readSealedTerminal(ctx, svc.threadRuntime, identity.ThreadID(thread), process, 0, terminalProcessModelReadBytes)
+	evidence.Snapshot, err = readSealedCommandOutput(ctx, svc.threadRuntime, identity.ThreadID(thread), process, 0, commandProcessModelReadBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func checkQualificationTerminalContinuation(results []flruntime.ThreadToolResult
 			return err
 		}
 		data := envelope.Data
-		if result.ToolName == "terminal_exec" {
+		if result.ToolName == "command_run" {
 			if process != "" {
 				return fmt.Errorf("finite command was relaunched")
 			}
@@ -477,7 +477,7 @@ func checkQualificationTerminalContinuation(results []flruntime.ThreadToolResult
 			if process == "" {
 				return fmt.Errorf("missing process identity")
 			}
-		} else if result.ToolName == "terminal_read" {
+		} else if result.ToolName == "command_read_output" {
 			if process == "" || args["process_id"] != process || args["after_seq"] != cursor {
 				return fmt.Errorf("process identity or returned cursor changed")
 			}
@@ -488,12 +488,12 @@ func checkQualificationTerminalContinuation(results []flruntime.ThreadToolResult
 			cursor = seq
 		}
 		status, _ := data["status"].(string)
-		completed = status == terminalProcessStatusSuccess
+		completed = status == commandProcessStatusSuccess
 	}
 	if !completed {
 		for _, evidence := range completions {
 			work, snapshot := evidence.Work, evidence.Snapshot
-			var facts terminalProcessSnapshot
+			var facts commandProcessSnapshot
 			if json.Unmarshal(work.Result, &facts) != nil {
 				continue
 			}
@@ -502,9 +502,9 @@ func checkQualificationTerminalContinuation(results []flruntime.ThreadToolResult
 				work.TurnID.String() != "" && snapshot.TurnID == work.TurnID.String() && facts.TurnID == snapshot.TurnID &&
 				work.RunID.String() != "" && snapshot.RunID == work.RunID.String() && facts.RunID == snapshot.RunID &&
 				work.ToolCallID != "" && snapshot.ToolID == work.ToolCallID && facts.ToolID == snapshot.ToolID &&
-				snapshot.Status == terminalProcessStatusSuccess && facts.Status == terminalProcessStatusSuccess && snapshot.ExitCode == 0 && facts.ExitCode == 0 &&
+				snapshot.Status == commandProcessStatusSuccess && facts.Status == commandProcessStatusSuccess && snapshot.ExitCode == 0 && facts.ExitCode == 0 &&
 				!snapshot.Truncated && !snapshot.HasMore && snapshot.Output != "" && float64(snapshot.LastSeq) >= cursor &&
-				work.Notice == terminalCompletionNotice(snapshot) && evidence.Notice == work.Notice && evidence.RequestIndex >= 0 {
+				work.Notice == commandCompletionNotice(snapshot) && evidence.Notice == work.Notice && evidence.RequestIndex >= 0 {
 				completed = true
 			}
 		}
@@ -516,12 +516,12 @@ func checkQualificationTerminalContinuation(results []flruntime.ThreadToolResult
 }
 
 func TestQualificationTerminalContinuationOracle(t *testing.T) {
-	start := flruntime.ThreadToolResult{ToolName: "terminal_exec", Arguments: `{"command":"build"}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":19}}`}
-	read := flruntime.ThreadToolResult{ToolName: "terminal_read", Arguments: `{"process_id":"build","after_seq":19}`, Content: `{"data":{"process_id":"build","status":"success","last_seq":20}}`}
+	start := flruntime.ThreadToolResult{ToolName: "command_run", Arguments: `{"command":"build"}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":19}}`}
+	read := flruntime.ThreadToolResult{ToolName: "command_read_output", Arguments: `{"process_id":"build","after_seq":19}`, Content: `{"data":{"process_id":"build","status":"success","last_seq":20}}`}
 	if err := checkQualificationTerminalContinuation([]flruntime.ThreadToolResult{start, read}); err != nil {
 		t.Fatal(err)
 	}
-	for _, results := range [][]flruntime.ThreadToolResult{{start}, {start, start}, {start, {ToolName: "terminal_read", Arguments: `{"process_id":"other","after_seq":19}`, Content: read.Content}}, {start, {ToolName: "terminal_read", Arguments: `{"process_id":"build","after_seq":0}`, Content: read.Content}}} {
+	for _, results := range [][]flruntime.ThreadToolResult{{start}, {start, start}, {start, {ToolName: "command_read_output", Arguments: `{"process_id":"other","after_seq":19}`, Content: read.Content}}, {start, {ToolName: "command_read_output", Arguments: `{"process_id":"build","after_seq":0}`, Content: read.Content}}} {
 		if err := checkQualificationTerminalContinuation(results); err == nil {
 			t.Fatal("accepted incomplete/relaunched/wrong-cursor execution")
 		}
@@ -529,11 +529,11 @@ func TestQualificationTerminalContinuationOracle(t *testing.T) {
 }
 
 func TestQualificationTerminalHostCompletionOracle(t *testing.T) {
-	start := flruntime.ThreadToolResult{ToolName: "terminal_exec", Arguments: `{"command":"build"}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":19}}`}
-	read := flruntime.ThreadToolResult{ToolName: "terminal_read", Arguments: `{"process_id":"build","after_seq":19}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":20}}`}
-	snapshot := terminalProcessSnapshot{ProcessID: "build", TurnID: "turn", RunID: "run", ToolID: "call", Status: terminalProcessStatusSuccess, Output: "14638\n", LastSeq: 20, LatestSeq: 20}
+	start := flruntime.ThreadToolResult{ToolName: "command_run", Arguments: `{"command":"build"}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":19}}`}
+	read := flruntime.ThreadToolResult{ToolName: "command_read_output", Arguments: `{"process_id":"build","after_seq":19}`, Content: `{"data":{"process_id":"build","status":"running","last_seq":20}}`}
+	snapshot := commandProcessSnapshot{ProcessID: "build", TurnID: "turn", RunID: "run", ToolID: "call", Status: commandProcessStatusSuccess, Output: "14638\n", LastSeq: 20, LatestSeq: 20}
 	facts, _ := json.Marshal(snapshot)
-	notice := terminalCompletionNotice(snapshot)
+	notice := commandCompletionNotice(snapshot)
 	complete := qualificationTerminalCompletion{Work: flruntime.HostWork{WorkID: "build", TurnID: "turn", RunID: "run", ToolCallID: "call", State: "completed", Result: facts, Notice: notice, OutputAvailable: true}, Snapshot: snapshot, Notice: notice, RequestIndex: 2}
 	if err := checkQualificationTerminalContinuation([]flruntime.ThreadToolResult{start, read}, complete); err != nil {
 		t.Fatal(err)
@@ -646,7 +646,7 @@ func TestQualificationFixtureRuleOracle(t *testing.T) {
 	fixtures := map[string]string{"AGENTS.md": "rules complete\n", "SPEC.md": "spec complete\n", "WORKFLOW.md": "workflow complete\n", "calc.py": "source complete\n", "test_calc.py": "tests complete\n"}
 	receipt := func(output string) flruntime.ThreadToolResult {
 		b, _ := json.Marshal(map[string]any{"data": map[string]any{"output": output}})
-		return flruntime.ThreadToolResult{ToolName: "terminal_exec", Content: string(b)}
+		return flruntime.ThreadToolResult{ToolName: "command_run", Content: string(b)}
 	}
 	rules, spec, source := receipt(fixtures["AGENTS.md"]), receipt(fixtures["SPEC.md"]), receipt(fixtures["calc.py"])
 	write := flruntime.ThreadToolResult{ToolName: "file_write", Content: `{"data":{}}`}

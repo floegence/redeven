@@ -294,39 +294,39 @@ func TestProfileTerminalCommand_CurlOutputFileIncludesEffectsAndReason(t *testin
 	}
 }
 
-func TestInvocationPolicies_TerminalExec(t *testing.T) {
+func TestInvocationPolicies_CommandExec(t *testing.T) {
 	t.Parallel()
 
 	readonlyArgs := map[string]any{"command": `curl -s https://example.com`}
-	if RequiresApprovalForInvocation("terminal_exec", readonlyArgs) {
+	if RequiresApprovalForInvocation("command_run", readonlyArgs) {
 		t.Fatalf("readonly command should not require approval")
 	}
-	if IsMutatingForInvocation("terminal_exec", readonlyArgs) {
+	if IsMutatingForInvocation("command_run", readonlyArgs) {
 		t.Fatalf("readonly command should not be mutating")
 	}
-	if IsDangerousInvocation("terminal_exec", readonlyArgs) {
+	if IsDangerousInvocation("command_run", readonlyArgs) {
 		t.Fatalf("readonly command should not be dangerous")
 	}
 
 	mutatingArgs := map[string]any{"command": `curl -d a=1 https://example.com`}
-	if !RequiresApprovalForInvocation("terminal_exec", mutatingArgs) {
+	if !RequiresApprovalForInvocation("command_run", mutatingArgs) {
 		t.Fatalf("mutating command must require approval")
 	}
-	if !IsMutatingForInvocation("terminal_exec", mutatingArgs) {
+	if !IsMutatingForInvocation("command_run", mutatingArgs) {
 		t.Fatalf("mutating command must be classified as mutating")
 	}
-	if IsDangerousInvocation("terminal_exec", mutatingArgs) {
+	if IsDangerousInvocation("command_run", mutatingArgs) {
 		t.Fatalf("mutating but non-dangerous command should not be dangerous")
 	}
 
 	dangerousArgs := map[string]any{"command": "rm -rf /"}
-	if !RequiresApprovalForInvocation("terminal_exec", dangerousArgs) {
+	if !RequiresApprovalForInvocation("command_run", dangerousArgs) {
 		t.Fatalf("dangerous command must require approval")
 	}
-	if !IsMutatingForInvocation("terminal_exec", dangerousArgs) {
+	if !IsMutatingForInvocation("command_run", dangerousArgs) {
 		t.Fatalf("dangerous command must be mutating")
 	}
-	if !IsDangerousInvocation("terminal_exec", dangerousArgs) {
+	if !IsDangerousInvocation("command_run", dangerousArgs) {
 		t.Fatalf("dangerous command must be flagged")
 	}
 }
@@ -334,7 +334,7 @@ func TestInvocationPolicies_TerminalExec(t *testing.T) {
 func TestInvocationCommandProfile(t *testing.T) {
 	t.Parallel()
 
-	profile := InvocationCommandProfile("terminal_exec", map[string]any{
+	profile := InvocationCommandProfile("command_run", map[string]any{
 		"command": `bash -lc 'curl -I https://example.com'`,
 	})
 	if profile.Risk != TerminalCommandRiskReadonly {
@@ -348,7 +348,7 @@ func TestInvocationCommandProfile(t *testing.T) {
 func TestInvocationRiskInfo_NormalizedCommand(t *testing.T) {
 	t.Parallel()
 
-	risk, normalized := InvocationRiskInfo("terminal_exec", map[string]any{
+	risk, normalized := InvocationRiskInfo("command_run", map[string]any{
 		"command": `bash -lc 'pwd && rg --files | head -n 20'`,
 	})
 	if risk != string(TerminalCommandRiskReadonly) {

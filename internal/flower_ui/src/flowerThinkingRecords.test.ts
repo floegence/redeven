@@ -4,7 +4,7 @@ import { readingThinkingRecords } from './flowerThinkingRecords';
 import { runtimeThinkingTiming } from './thinkingTiming';
 
 const scope = { turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-01T00:00:00Z' };
-const tool = (id: string): ReadingNode => ({ ...scope, key: { kind: 'item', id }, tool: { name: 'terminal_exec' } });
+const tool = (id: string): ReadingNode => ({ ...scope, key: { kind: 'item', id }, tool: { name: 'command_run' } });
 const text: ReadingNode = { ...scope, key: { kind: 'item', id: 'text' }, item: { kind: 'assistant', text: 'Answer', canonical_ordinal: 9 } };
 const at = (ms: number) => new Date(Date.parse(scope.created_at) + ms).toISOString();
 function thought(id: string, start?: number, end?: number): ReadingNode {

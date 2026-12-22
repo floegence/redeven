@@ -16,6 +16,7 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/projects"
@@ -76,10 +77,10 @@ func exerciseInteractiveExecution(t *testing.T, scenario string) {
 		// Project coordinators keep their dedicated routing tools across answers.
 		wantLive := scenario != "answer-project"
 		var unexpected []string
-		for _, name := range []string{floetermCreateSession, floetermObserveScreen, floetermSendInput, "docs_find", "docs_read", "docs_create", "docs_propose", "sheets_create", "extension_query", "extension_change"} {
+		for _, name := range []string{toolnames.SharedTerminalCreate, toolnames.SharedTerminalObserveScreen, toolnames.SharedTerminalSendInput, "docs_find", "docs_read", "docs_create", "docs_propose", "sheets_create", "extension_query", "extension_change"} {
 			want := wantLive
 			if scenario == "readonly" && n > 1 {
-				want = slices.Contains([]string{floetermObserveScreen, "docs_find", "docs_read", "extension_query"}, name)
+				want = slices.Contains([]string{toolnames.SharedTerminalObserveScreen, "docs_find", "docs_read", "extension_query"}, name)
 			}
 			if slices.Contains(names, name) != want {
 				unexpected = append(unexpected, name)
@@ -98,7 +99,7 @@ func exerciseInteractiveExecution(t *testing.T, scenario string) {
 		if n == 1 {
 			switch scenario {
 			case "approval", "approval-after-restart":
-				writeEncodingIntegrationCall(w, "terminal_exec", "review-command", `{"command":"printf test","yield_ms":10000}`)
+				writeEncodingIntegrationCall(w, "command_run", "review-command", `{"command":"printf test","yield_ms":10000}`)
 				return
 			case "retry":
 				http.Error(w, `{"error":{"code":"invalid_request_error","message":"injected failure"}}`, 400)

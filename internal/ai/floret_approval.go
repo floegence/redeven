@@ -2,6 +2,8 @@ package ai
 
 import (
 	"strings"
+
+	"github.com/floegence/redeven/internal/ai/toolnames"
 )
 
 func visibilityForToolName(toolName string) ToolVisibilityClass {
@@ -31,7 +33,7 @@ func capabilitiesForToolName(toolName string) []ToolCapabilityClass {
 		return []ToolCapabilityClass{ToolCapabilityInteraction, ToolCapabilityMutation}
 	case "computer_wait":
 		return []ToolCapabilityClass{ToolCapabilityInteraction}
-	case "terminal_exec":
+	case toolnames.CommandRun:
 		return []ToolCapabilityClass{ToolCapabilityShell, ToolCapabilityOpenWorld}
 	case "file_write", "file_apply_patch", "attachment_materialize", "parent_file_copy":
 		return []ToolCapabilityClass{ToolCapabilityMutation}

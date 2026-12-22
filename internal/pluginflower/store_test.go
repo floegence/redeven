@@ -348,13 +348,13 @@ func normalizedGrants(raw json.RawMessage) string {
 }
 
 func TestProfileGrantReconciliationNeverWidensAuthority(t *testing.T) {
-	old := json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["file_read","terminal_exec"],"mcp_slots":[{"id":"docs","description":"","required":false}]}`)
-	grants := json.RawMessage(`{"host_tools":["file_read","terminal_exec"],"skills":["user-guide"],"mcp":[{"slot":"docs","id":"connection","revision":1,"resources":true,"access":{"resource_uris":["docs://manual"]}}]}`)
-	next := json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["terminal_exec","web_fetch"],"mcp_slots":[{"id":"new","description":"","required":false}]}`)
+	old := json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["file_read","command_run"],"mcp_slots":[{"id":"docs","description":"","required":false}]}`)
+	grants := json.RawMessage(`{"host_tools":["file_read","command_run"],"skills":["user-guide"],"mcp":[{"slot":"docs","id":"connection","revision":1,"resources":true,"access":{"resource_uris":["docs://manual"]}}]}`)
+	next := json.RawMessage(`{"id":"assistant","instructions":"Help","methods":[],"host_tools":["command_run","web_fetch"],"mcp_slots":[{"id":"new","description":"","required":false}]}`)
 	retained := retainedProfileGrants(old, next, grants)
 	profile, _ := DecodeProfile(next)
 	result, err := DecodeGrants(retained, profile)
-	if err != nil || len(result.HostTools) != 1 || result.HostTools[0] != "terminal_exec" || len(result.MCP) != 0 || len(result.Skills) != 1 {
+	if err != nil || len(result.HostTools) != 1 || result.HostTools[0] != "command_run" || len(result.MCP) != 0 || len(result.Skills) != 1 {
 		t.Fatalf("invalid retained authority: %+v %v", result, err)
 	}
 }

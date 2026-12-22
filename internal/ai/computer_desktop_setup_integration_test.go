@@ -66,9 +66,9 @@ func TestDesktopSetupQuestionPreservesCanonicalWaitAndDoesNotReplay(t *testing.T
 			if repairRequests.Add(1) == 1 {
 				arguments, _ := json.Marshal(map[string]any{"description": "Install and verify the isolated desktop fixture",
 					"command": "printf '#!/bin/sh\nexit 0\n' > '" + repairFile + "' && chmod 700 '" + repairFile + "' && '" + repairFile + "' && printf DESKTOP_REPAIR_VERIFIED", "yield_ms": 10000})
-				writeEncodingIntegrationCall(w, "terminal_exec", "repair-component", string(arguments))
+				writeEncodingIntegrationCall(w, "command_run", "repair-component", string(arguments))
 			} else {
-				modelSawRepair.Store(strings.Contains(string(input), "DESKTOP_REPAIR_VERIFIED") && requestContainsPairedToolHistory(body, "terminal_exec"))
+				modelSawRepair.Store(strings.Contains(string(input), "DESKTOP_REPAIR_VERIFIED") && requestContainsPairedToolHistory(body, "command_run"))
 				writeAskUserIntegrationTextResponse(w, flush, "repair-done", "The desktop fixture was installed and verified.")
 			}
 			return

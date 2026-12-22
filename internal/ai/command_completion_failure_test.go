@@ -43,15 +43,15 @@ func TestTerminalCompletionPersistenceFailureIsImmediatelyObservable(t *testing.
 	service := &terminalCompletionFailureService{failure: failure}
 	var logs bytes.Buffer
 	r := &run{threadRuntime: service, log: slog.New(slog.NewJSONHandler(&logs, nil))}
-	req := terminalProcessStartRequest{ThreadID: "thread", RunID: "run", TurnID: "turn", ToolID: "exec", ToolName: "terminal_exec", ProcessID: "process"}
+	req := commandProcessStartRequest{ThreadID: "thread", RunID: "run", TurnID: "turn", ToolID: "exec", ToolName: "command_run", ProcessID: "process"}
 	ctx := context.WithValue(t.Context(), floretToolExecutionAuthorizationContextKey{}, floretToolExecutionAuthorization{toolID: req.ToolID, toolName: req.ToolName, effectAttemptID: "effect"})
-	if err := r.bindTerminalWork(ctx, &req); err != nil {
+	if err := r.bindCommandWork(ctx, &req); err != nil {
 		t.Fatal(err)
 	}
 	p := newTerminalReadWaitTestProcess(0)
 	p.initialResultReady = make(chan struct{})
 	close(p.initialResultReady)
-	p.status = terminalProcessStatusSuccess
+	p.status = commandProcessStatusSuccess
 	p.appendOutput([]byte(strings.Repeat("x", 9001)))
 	if err := req.Complete(p); !errors.Is(err, failure) {
 		t.Fatal(err)
@@ -67,13 +67,13 @@ func TestTerminalCompletionPersistenceFailureIsImmediatelyObservable(t *testing.
 func TestTerminalCompletionPreservesLateInitialInputFailure(t *testing.T) {
 	service := &terminalCompletionFailureService{settled: make(chan flruntime.CompleteHostWorkInput, 1)}
 	r := &run{threadRuntime: service}
-	req := terminalProcessStartRequest{ThreadID: "thread", RunID: "run", TurnID: "turn", ToolID: "exec", ToolName: "terminal_exec", ProcessID: "process"}
+	req := commandProcessStartRequest{ThreadID: "thread", RunID: "run", TurnID: "turn", ToolID: "exec", ToolName: "command_run", ProcessID: "process"}
 	ctx := context.WithValue(t.Context(), floretToolExecutionAuthorizationContextKey{}, floretToolExecutionAuthorization{toolID: req.ToolID, toolName: req.ToolName, effectAttemptID: "effect"})
-	if err := r.bindTerminalWork(ctx, &req); err != nil {
+	if err := r.bindCommandWork(ctx, &req); err != nil {
 		t.Fatal(err)
 	}
 	p := newTerminalReadWaitTestProcess(0)
-	p.status = terminalProcessStatusSuccess
+	p.status = commandProcessStatusSuccess
 	p.initialResultReady = make(chan struct{})
 	done := make(chan error, 1)
 	go func() { done <- req.Complete(p) }()
@@ -94,11 +94,11 @@ func TestTerminalCompletionPreservesLateInitialInputFailure(t *testing.T) {
 		t.Fatal("completion did not settle after initial observation")
 	}
 	input := <-service.settled
-	var result terminalProcessSnapshot
+	var result commandProcessSnapshot
 	if err := json.Unmarshal(input.Result, &result); err != nil {
 		t.Fatal(err)
 	}
-	if input.Notify || result.Status != terminalProcessStatusError || result.Error == nil || !strings.Contains(result.Error.Message, "initial input closed after exit") {
+	if input.Notify || result.Status != commandProcessStatusError || result.Error == nil || !strings.Contains(result.Error.Message, "initial input closed after exit") {
 		t.Fatalf("lost initial input failure or requested automatic wake: %+v", input)
 	}
 }

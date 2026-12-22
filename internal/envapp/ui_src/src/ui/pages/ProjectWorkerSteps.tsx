@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { runText } from '../i18n/locales/projectRuns';
 import { CopyButton } from './settings/SettingsPrimitives';
 
-const icons = {read:'file_read', write:'file_write', edit:'file_apply_patch', search:'file_search', command:'terminal_exec', tool:''};
+const icons = {read:'file_read', write:'file_write', edit:'file_apply_patch', search:'file_search', command:'command_run', tool:''};
 type WorkerStep = {
   seq: number; kind: keyof typeof icons; tool: string; state: 'running' | 'completed' | 'failed' | 'finished';
   detail?: string; output?: string; exit_code?: number; clipped?: boolean;

@@ -18,13 +18,13 @@ func TestRunningCommandInventoryDistinguishesExactTextFromPreview(t *testing.T) 
 		process.command = command
 		process.initialResultReady = make(chan struct{})
 		close(process.initialResultReady)
-		manager := newTerminalProcessManager()
+		manager := newCommandProcessManager()
 		manager.processes[process.id] = process
 		inventory := manager.runningCommands(process.endpointID, process.catalogEndpointID, process.threadID)
 		if len(inventory) != 1 || inventory[0].CommandComplete != (length == activityPayloadStringLimit) || utf8.RuneCountInString(inventory[0].Command) != activityPayloadStringLimit {
 			t.Fatalf("incorrect running command preview for %d characters", length)
 		}
-		page, err := process.ReadAfter(t.Context(), terminalProcessReadRequest{ProcessID: process.id, MaxBytes: terminalProcessUIReadBytes})
+		page, err := process.ReadAfter(t.Context(), commandProcessReadRequest{ProcessID: process.id, MaxBytes: commandProcessUIReadBytes})
 		if err != nil || page.Command != command {
 			t.Fatalf("exact command missing from silent process detail: %v", err)
 		}
@@ -35,7 +35,7 @@ func TestTerminalInitialResultAndReadCoverOutputExactly(t *testing.T) {
 	p := newTerminalReadWaitTestProcess(0)
 	want := strings.Repeat("abcdefghijklmnop", 2000)
 	p.appendOutput([]byte(want))
-	p.status = terminalProcessStatusSuccess
+	p.status = commandProcessStatusSuccess
 	page, err := p.WaitForYieldContext(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestTerminalInitialResultAndReadCoverOutputExactly(t *testing.T) {
 		if i > 20 {
 			t.Fatal("pagination did not terminate")
 		}
-		encoded, err := encodeModelToolResult(ToolResult{ToolID: "test", ToolName: "terminal_exec", Status: toolResultStatusSuccess, Data: terminalProcessResultPayload(page)})
+		encoded, err := encodeModelToolResult(ToolResult{ToolID: "test", ToolName: "command_run", Status: toolResultStatusSuccess, Data: commandProcessResultPayload(page)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,14 +55,14 @@ func TestTerminalInitialResultAndReadCoverOutputExactly(t *testing.T) {
 		}
 		data := envelope["data"].(map[string]any)
 		output := data["output"].(string)
-		if len(output) > terminalProcessModelReadBytes {
+		if len(output) > commandProcessModelReadBytes {
 			t.Fatalf("page has %d bytes", len(output))
 		}
 		got.WriteString(output)
 		if !page.HasMore {
 			break
 		}
-		next, err := p.ReadAfter(context.Background(), terminalProcessReadRequest{AfterSeq: page.LastSeq, MaxBytes: terminalProcessModelReadBytes})
+		next, err := p.ReadAfter(context.Background(), commandProcessReadRequest{AfterSeq: page.LastSeq, MaxBytes: commandProcessModelReadBytes})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestTerminalUTF8AcrossPTYAndPageBoundaries(t *testing.T) {
 	var got strings.Builder
 	cursor := int64(0)
 	for {
-		page, err := p.ReadAfter(context.Background(), terminalProcessReadRequest{AfterSeq: cursor, MaxBytes: terminalProcessModelReadBytes})
+		page, err := p.ReadAfter(context.Background(), commandProcessReadRequest{AfterSeq: cursor, MaxBytes: commandProcessModelReadBytes})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,10 +106,10 @@ func TestTerminalUTF8AcrossPTYAndPageBoundaries(t *testing.T) {
 
 func TestTerminalInvalidEncodingAndRetentionAreExplicit(t *testing.T) {
 	p := newTerminalReadWaitTestProcess(0)
-	p.appendOutput([]byte(strings.Repeat("x", terminalProcessTailCapBytes+12000)))
+	p.appendOutput([]byte(strings.Repeat("x", commandProcessTailCapBytes+12000)))
 	p.appendOutput([]byte{0xe4, 0xb8})
 	p.flushOutput()
-	page, err := p.ReadAfter(t.Context(), terminalProcessReadRequest{AfterSeq: 0, MaxBytes: terminalProcessModelReadBytes})
+	page, err := p.ReadAfter(t.Context(), commandProcessReadRequest{AfterSeq: 0, MaxBytes: commandProcessModelReadBytes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,16 +118,16 @@ func TestTerminalInvalidEncodingAndRetentionAreExplicit(t *testing.T) {
 	}
 	cursor := page.LastSeq
 	for page.HasMore {
-		page, err = p.ReadAfter(t.Context(), terminalProcessReadRequest{AfterSeq: cursor, MaxBytes: terminalProcessModelReadBytes})
+		page, err = p.ReadAfter(t.Context(), commandProcessReadRequest{AfterSeq: cursor, MaxBytes: commandProcessModelReadBytes})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !utf8.ValidString(page.Output) || len(page.Output) > terminalProcessModelReadBytes || page.LastSeq <= cursor {
+		if !utf8.ValidString(page.Output) || len(page.Output) > commandProcessModelReadBytes || page.LastSeq <= cursor {
 			t.Fatal("invalid bounded page")
 		}
 		cursor = page.LastSeq
 	}
-	empty, err := p.ReadAfter(t.Context(), terminalProcessReadRequest{AfterSeq: cursor, MaxBytes: terminalProcessModelReadBytes})
+	empty, err := p.ReadAfter(t.Context(), commandProcessReadRequest{AfterSeq: cursor, MaxBytes: commandProcessModelReadBytes})
 	if err != nil || empty.LastSeq != cursor || empty.Output != "" || empty.HasMore {
 		t.Fatal("empty read changed cursor")
 	}
@@ -136,33 +136,33 @@ func TestTerminalInvalidEncodingAndRetentionAreExplicit(t *testing.T) {
 func TestTerminalIndependentReadersAndClosedAdmission(t *testing.T) {
 	p := newTerminalReadWaitTestProcess(0)
 	p.appendOutput([]byte(strings.Repeat("abc中文", 3000)))
-	a, err := p.ReadAfter(t.Context(), terminalProcessReadRequest{AfterSeq: 0, MaxBytes: 8000})
+	a, err := p.ReadAfter(t.Context(), commandProcessReadRequest{AfterSeq: 0, MaxBytes: 8000})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := p.ReadAfter(t.Context(), terminalProcessReadRequest{AfterSeq: 0, MaxBytes: 8000})
+	b, err := p.ReadAfter(t.Context(), commandProcessReadRequest{AfterSeq: 0, MaxBytes: 8000})
 	if err != nil || a.Output != b.Output || a.LastSeq != b.LastSeq {
 		t.Fatal("reading consumed shared output")
 	}
-	m := newTerminalProcessManager()
+	m := newCommandProcessManager()
 	if err := m.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Start(terminalProcessStartRequest{ProcessID: "late", Command: "printf late", CwdAbs: t.TempDir(), Shell: "/bin/sh"}); err == nil {
+	if _, err := m.Start(commandProcessStartRequest{ProcessID: "late", Command: "printf late", CwdAbs: t.TempDir(), Shell: "/bin/sh"}); err == nil {
 		t.Fatal("started after close")
 	}
 }
 
 func TestTerminalSealedOutputRejectsCorruption(t *testing.T) {
-	facts := terminalProcessSnapshot{ProcessID: "p", LatestSeq: 2, TotalBytes: 6}
-	valid := terminalSealedOutput{Version: 1, Snapshot: facts, Chunks: []terminalSealedChunk{{Seq: 1, Text: "abc"}, {Seq: 2, Text: "def"}}}
-	if err := validateSealedTerminal(valid, facts); err != nil {
+	facts := commandProcessSnapshot{ProcessID: "p", LatestSeq: 2, TotalBytes: 6}
+	valid := commandSealedOutput{Version: 1, Snapshot: facts, Chunks: []commandSealedChunk{{Seq: 1, Text: "abc"}, {Seq: 2, Text: "def"}}}
+	if err := validateSealedCommandOutput(valid, facts); err != nil {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"identity", "gap", "utf8", "tail", "bytes"} {
 		t.Run(mode, func(t *testing.T) {
 			broken := valid
-			broken.Chunks = append([]terminalSealedChunk(nil), valid.Chunks...)
+			broken.Chunks = append([]commandSealedChunk(nil), valid.Chunks...)
 			switch mode {
 			case "identity":
 				broken.Snapshot.ProcessID = "other"
@@ -175,7 +175,7 @@ func TestTerminalSealedOutputRejectsCorruption(t *testing.T) {
 			case "bytes":
 				broken.Chunks[0].Text = "too many bytes"
 			}
-			if validateSealedTerminal(broken, facts) == nil {
+			if validateSealedCommandOutput(broken, facts) == nil {
 				t.Fatal("accepted corrupt snapshot")
 			}
 		})
@@ -183,13 +183,13 @@ func TestTerminalSealedOutputRejectsCorruption(t *testing.T) {
 }
 
 func TestTerminalCloseWaitsForAllSettlementsAndReportsFailure(t *testing.T) {
-	m := newTerminalProcessManager()
+	m := newCommandProcessManager()
 	root := t.TempDir()
 	expected := errors.New("completion persistence unavailable")
 	entered := make(chan struct{}, 3)
 	release := make(chan struct{})
 	for i := 0; i < 3; i++ {
-		_, err := m.Start(terminalProcessStartRequest{ProcessID: fmt.Sprint("close-", i), Command: "sleep 30", CwdAbs: root, Shell: "/bin/sh", Complete: func(*terminalProcess) error { entered <- struct{}{}; <-release; return expected }})
+		_, err := m.Start(commandProcessStartRequest{ProcessID: fmt.Sprint("close-", i), Command: "sleep 30", CwdAbs: root, Shell: "/bin/sh", Complete: func(*commandProcess) error { entered <- struct{}{}; <-release; return expected }})
 		if err != nil {
 			close(release)
 			_ = m.Close(t.Context())
@@ -219,7 +219,7 @@ func TestTerminalCloseWaitsForAllSettlementsAndReportsFailure(t *testing.T) {
 		t.Fatalf("lost persistence failure: %v", err)
 	}
 	for _, p := range m.processes {
-		if p.Snapshot().Status == terminalProcessStatusRunning {
+		if p.Snapshot().Status == commandProcessStatusRunning {
 			t.Fatal("process remained running")
 		}
 	}
@@ -229,9 +229,9 @@ func TestTerminalActivityPreviewKeepsWholeUTF8Chunks(t *testing.T) {
 	for _, output := range []string{strings.Repeat("x", 8000), strings.Repeat("x", 8001), strings.Repeat("中文🌸", 9000)} {
 		p := newTerminalReadWaitTestProcess(0)
 		p.appendOutput([]byte(output))
-		p.status = terminalProcessStatusSuccess
+		p.status = commandProcessStatusSuccess
 		p.mu.Lock()
-		full := p.snapshotLocked(terminalProcessTailCapBytes)
+		full := p.snapshotLocked(commandProcessTailCapBytes)
 		preview := p.snapshotLocked(activityPayloadStringLimit)
 		p.mu.Unlock()
 		if len(preview.Output) > activityPayloadStringLimit || !utf8.ValidString(preview.Output) || preview.LastSeq != full.LastSeq || preview.LatestSeq != full.LatestSeq || preview.HasMore || !strings.HasSuffix(full.Output, preview.Output) {
@@ -240,7 +240,7 @@ func TestTerminalActivityPreviewKeepsWholeUTF8Chunks(t *testing.T) {
 		if preview.Truncated != (len(preview.Output) < len(full.Output)) {
 			t.Fatal("preview truncation is inaccurate")
 		}
-		activity := terminalProcessActivity(preview)
+		activity := commandProcessActivity(preview)
 		if err := activity.Validate(); err != nil {
 			t.Fatal(err)
 		}
@@ -251,8 +251,8 @@ func TestTerminalActivityPreviewKeepsWholeUTF8Chunks(t *testing.T) {
 }
 
 func TestTerminalActivityBoundsCommandWithoutChangingExecution(t *testing.T) {
-	snapshot := terminalProcessSnapshot{Command: strings.Repeat("中", 9000), Status: terminalProcessStatusSuccess}
-	activity := terminalProcessActivity(snapshot)
+	snapshot := commandProcessSnapshot{Command: strings.Repeat("中", 9000), Status: commandProcessStatusSuccess}
+	activity := commandProcessActivity(snapshot)
 	if err := activity.Validate(); err != nil {
 		t.Fatal(err)
 	}

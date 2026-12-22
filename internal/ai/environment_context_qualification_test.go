@@ -198,7 +198,7 @@ print(json.dumps({"schema_version":1,"command":command.replace(" ","."),"ok":Tru
 		activated, executed := false, false
 		for _, result := range results {
 			activated = activated || result.ToolName == "skill_use" && strings.Contains(result.Arguments, "redeven-environment")
-			if result.ToolName == "terminal_exec" {
+			if result.ToolName == "command_run" {
 				if !strings.Contains(result.Arguments, "REDEVEN_CLI_PATH") && !strings.Contains(result.Arguments, cli) {
 					t.Errorf("%s substituted a local command for the selected environment: %s", tc.id, result.Arguments)
 				}

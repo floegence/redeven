@@ -38,7 +38,7 @@ func TestLocalToolFeedbackThroughProviderAndRestart(t *testing.T) {
 				wantMeta["reason"], wantMeta["search_from_line"], wantMeta["source_line"] = "eof_context_mismatch", float64(2), float64(1)
 				wantMeta["suggested_fixes"] = []any{"read the file tail and correct the *** End of File marker or its context"}
 			} else if scenario == "directory conflict" {
-				tool, code = "terminal_exec", "INVALID_PATH"
+				tool, code = "command_run", "INVALID_PATH"
 				command := "printf accepted >> marker.txt; pwd -P"
 				failed = map[string]any{"command": command, "cwd": workspace, "workdir": sub}
 				corrected = map[string]any{"command": command, "cwd": filepath.Join(workspace, "sub"), "workdir": sub}
@@ -83,7 +83,7 @@ func TestLocalToolFeedbackThroughProviderAndRestart(t *testing.T) {
 						if output["status"] != "success" {
 							t.Errorf("explicit correction failed: %+v", output)
 						}
-						if tool == "terminal_exec" {
+						if tool == "command_run" {
 							data, _ := output["data"].(map[string]any)
 							want, _ := filepath.EvalSymlinks(sub)
 							if data["completed"] != true || data["exit_code"] != float64(0) || strings.TrimSpace(anyToString(data["output"])) != want {

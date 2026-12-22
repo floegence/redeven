@@ -8,12 +8,13 @@ import (
 	"strings"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 )
 
-const terminalDescriptionMaxRunes = 120
+const commandDescriptionMaxRunes = 120
 
 type builtInToolHandler struct {
 	r               *run
@@ -21,21 +22,10 @@ type builtInToolHandler struct {
 	activityUpdater toolActivityUpdater
 }
 
-func commandProcessTool(name string) bool {
-	return name == "terminal_exec" || name == "terminal_read" || name == "terminal_write" || name == "terminal_terminate"
-}
-
 func toolSuccessSummary(toolName string) string {
 	switch strings.TrimSpace(toolName) {
-	case "terminal_exec":
-		return "terminal_exec"
-	case "terminal_read":
-		return "terminal_read"
-	case "terminal_write":
-		return "terminal_write"
-	case "terminal_terminate":
-		return "terminal_terminate"
-	case "attachment_read", "attachment_materialize", "parent_file_copy", "image_read":
+	case toolnames.CommandRun, toolnames.CommandReadOutput, toolnames.CommandWriteStdin, toolnames.CommandTerminate,
+		"attachment_read", "attachment_materialize", "parent_file_copy", "image_read":
 		return toolName
 	case "file_write":
 		return "file.updated"
@@ -68,16 +58,16 @@ func toolSuccessSummary(toolName string) string {
 
 func toolSuccessDetails(toolName string, data any) string {
 	switch toolName {
-	case "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate":
+	case toolnames.CommandRun, toolnames.CommandReadOutput, toolnames.CommandWriteStdin, toolnames.CommandTerminate:
 		// Invocation success does not establish process exit or output coverage.
 		facts, _ := data.(map[string]any)
-		if facts["status"] == terminalProcessStatusRunning {
-			return "Terminal process is still running. Use terminal_read with this process_id to collect needed output."
+		if facts["status"] == commandProcessStatusRunning {
+			return "Command is still running. Use command_read_output with this process_id to collect needed output."
 		}
 		if facts["completed"] == true {
-			return "Terminal process exited; see status and exit_code. Read any remaining output needed for the task."
+			return "Command exited; see status and exit_code. Read any remaining output needed for the task."
 		}
-		return "Terminal process completion is unconfirmed; inspect the observation and available output."
+		return "Command completion is unconfirmed; inspect the observation and available output."
 	default:
 		return "tool execution completed"
 	}
@@ -97,17 +87,17 @@ func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result
 		toolName = strings.TrimSpace(h.toolName)
 	}
 	defer func() {
-		if sharedTerminalTool(toolName) {
+		if toolnames.IsSharedTerminal(toolName) {
 			result.activityInput = map[string]any{"description": call.Args["description"], "terminal_ref": call.Args["terminal_ref"]}
-		} else if commandProcessTool(toolName) {
+		} else if toolnames.IsCommand(toolName) {
 			result.activityInput = terminalActivityInput(call.Args)
 		} else {
 			result.activityInput = cloneAnyMap(call.Args)
 		}
 	}()
-	if h.activityUpdater != nil && (toolName == "terminal_read" || toolName == "terminal_write" || toolName == "terminal_terminate") {
+	if h.activityUpdater != nil && (toolName == toolnames.CommandReadOutput || toolName == toolnames.CommandWriteStdin || toolName == toolnames.CommandTerminate) {
 		displayArgs := terminalActivityInput(call.Args)
-		if proc, lookupErr := h.r.terminalProcessForTool(anyToString(call.Args["process_id"])); lookupErr == nil {
+		if proc, lookupErr := h.r.commandProcessForTool(anyToString(call.Args["process_id"])); lookupErr == nil {
 			displayArgs["command"] = proc.Snapshot().Command
 		}
 		h.activityUpdater(floretActivityForToolCall(toolName, displayArgs), nil)
@@ -282,7 +272,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 		}
 		truncated = truncated || cut
 		return record, truncated, nil
-	case "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate":
+	case toolnames.CommandRun, toolnames.CommandReadOutput, toolnames.CommandWriteStdin, toolnames.CommandTerminate:
 		// Pagination owns output and cursor together; never truncate this page again.
 		return payload, false, nil
 	case "attachment_read", "attachment_materialize", "parent_file_copy", "image_read":
@@ -681,51 +671,51 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool, role *projects.Thre
 			Priority:         100,
 		},
 		{
-			Name:             "terminal_exec",
-			Description:      "Default for ordinary commands, builds and tests in a dedicated local PTY. Use available floeterm tools for user-visible shared shells. Never substitute a new process for a specified terminal. Prefer file_read/file_read_many for text and path_find for file discovery. Waits 5 seconds by default. yield_ms controls waiting, not the command's runtime. Returns exit_code or status=running with process_id. Use terminal_read to observe progress and completion. Results update without starting a new conversation turn. Commands have a 30-minute runtime limit. terminal_terminate, Service shutdown and initial wait cancellation stop the command. Cancelling a read leaves it running. Keep commands in the foreground. Do not use nohup, disown, setsid or backgrounding to leave services running. On macOS/Linux exit cleans up the PTY process group. Escaping it is unsupported.",
+			Name:             toolnames.CommandRun,
+			Description:      "Run ordinary commands, builds and tests in a new independent process with its own PTY. Use shared_terminal tools for user-visible shared shells when available. Never substitute a new process for a specified terminal. Prefer file_read/file_read_many for text and path_find for file discovery. Waits 5 seconds by default. yield_ms controls waiting, not the command's runtime. Returns exit_code or status=running with process_id. Use command_read_output to observe progress and completion. Results update without starting a new conversation turn. Commands have a 30-minute runtime limit. command_terminate, Service shutdown and initial wait cancellation stop the command. Cancelling a read leaves it running. Keep commands in the foreground. Do not use nohup, disown, setsid or backgrounding to leave services running. On macOS/Linux exit cleans up the PTY process group. Escaping it is unsupported.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}, "stdin": map[string]any{"type": "string", "maxLength": 200000, "description": "Interactive PTY input; does not close stdin or send EOF. Echo alone is not command completion."}, "cwd": map[string]any{"type": "string", "description": "The run working directory is the default and relative base. Nonempty cwd and workdir must resolve to the same directory or execution fails."}, "workdir": map[string]any{"type": "string", "description": "Prefer cwd. Both nonempty paths must resolve to the same directory."}, "yield_ms": map[string]any{"type": "integer", "minimum": 0, "maximum": 30000, "description": "Initial wait in milliseconds; omitted or 0 uses 5000. This does not set a command runtime timeout."}, "description": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"command"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
 			Visibility:       ToolVisibilityStandard,
 			Capabilities:     []ToolCapabilityClass{ToolCapabilityShell, ToolCapabilityOpenWorld},
 			Source:           "builtin",
-			Namespace:        "builtin.terminal",
+			Namespace:        toolnames.CommandNamespace,
 			Priority:         100,
 		},
 		{
-			Name:             "terminal_read",
-			Description:      "Read the output stream for a terminal_exec process_id. Get a bounded output page after after_seq. Continue from last_seq when has_more. Waits up to 60 seconds, returning sooner on output or exit; wait_expired does not stop the command. Use further reads when completion is needed for the task; command completion does not start a new conversation turn. Retained final output remains readable after restart; an unavailable observation does not prove the command stopped.",
-			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing command/task description in the user's language."}, "after_seq": map[string]any{"type": "integer", "minimum": 0, "description": "0 for the first read; then the previous result's last_seq unchanged."}}, "required": []string{"process_id", "after_seq"}, "additionalProperties": false}),
+			Name:             toolnames.CommandReadOutput,
+			Description:      "Read the output stream for a command_run process_id. Get a bounded output page after after_seq. Continue from last_seq when has_more. Waits up to 60 seconds, returning sooner on output or exit; wait_expired does not stop the command. Use further reads when completion is needed for the task; command completion does not start a new conversation turn. Retained final output remains readable after restart; an unavailable observation does not prove the command stopped.",
+			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": commandDescriptionMaxRunes, "description": "User-facing command/task description in the user's language."}, "after_seq": map[string]any{"type": "integer", "minimum": 0, "description": "0 for the first read; then the previous result's last_seq unchanged."}}, "required": []string{"process_id", "after_seq"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
 			Visibility:       ToolVisibilityStandard,
 			Capabilities:     []ToolCapabilityClass{ToolCapabilityShell},
 			Source:           "builtin",
-			Namespace:        "builtin.terminal",
+			Namespace:        toolnames.CommandNamespace,
 			Priority:         100,
 		},
 		{
-			Name:             "terminal_write",
-			Description:      "Write to a running terminal_exec process_id. Append a newline to submit. Check results with terminal_read.",
-			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "input": map[string]any{"type": "string", "maxLength": 200000}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing intent in the user's language; omit input values and secrets."}}, "required": []string{"process_id", "input"}, "additionalProperties": false}),
+			Name:             toolnames.CommandWriteStdin,
+			Description:      "Send input to a running command_run process_id through its PTY without closing stdin. Append a newline to submit. Check results with command_read_output.",
+			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "input": map[string]any{"type": "string", "maxLength": 200000}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": commandDescriptionMaxRunes, "description": "User-facing intent in the user's language; omit input values and secrets."}}, "required": []string{"process_id", "input"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
 			Visibility:       ToolVisibilityStandard,
 			Capabilities:     []ToolCapabilityClass{ToolCapabilityShell},
 			Source:           "builtin",
-			Namespace:        "builtin.terminal",
+			Namespace:        toolnames.CommandNamespace,
 			Priority:         100,
 		},
 		{
-			Name:             "terminal_terminate",
-			Description:      "Stop only the terminal_exec command identified by process_id.",
-			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing command/task being stopped, in the user's language."}}, "required": []string{"process_id"}, "additionalProperties": false}),
+			Name:             toolnames.CommandTerminate,
+			Description:      "Stop only the command_run command identified by process_id.",
+			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": commandDescriptionMaxRunes, "description": "User-facing command/task being stopped, in the user's language."}}, "required": []string{"process_id"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
 			Visibility:       ToolVisibilityStandard,
 			Capabilities:     []ToolCapabilityClass{ToolCapabilityShell},
 			Source:           "builtin",
-			Namespace:        "builtin.terminal",
+			Namespace:        toolnames.CommandNamespace,
 			Priority:         100,
 		},
 		{
@@ -855,7 +845,7 @@ func registerWorkTools(reg *InMemoryToolRegistry, r *run, snapshot workSnapshot,
 		if def.Namespace == "builtin.docs" && !docsEnabled {
 			continue
 		}
-		if sharedTerminalTool(def.Name) && (!r.canShareTerminal() || work != nil && work.Binding.Kind != "project.role") {
+		if toolnames.IsSharedTerminal(def.Name) && (!r.canShareTerminal() || work != nil && work.Binding.Kind != "project.role") {
 			continue
 		}
 		if def.Namespace == "builtin.project" {

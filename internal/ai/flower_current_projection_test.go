@@ -717,12 +717,12 @@ func TestFlowerUnconfirmedTerminalExitEvidence(t *testing.T) {
 	input := flruntime.ThreadTurnFailureInput{ThreadID: "thread", TurnID: "turn", RunID: "run"}
 	for _, variant := range []string{"success", "command_failed", "cleanup_error", "wrong_thread", "wrong_turn", "wrong_run", "wrong_process", "wrong_call", "other_tool", "inherited", "bound", "no_end", "other_failure"} {
 		t.Run(variant, func(t *testing.T) {
-			work := flruntime.HostWork{WorkID: "process", TurnID: input.TurnID, RunID: input.RunID, ToolName: "terminal_exec", ToolCallID: "call", State: "completed", Notice: "private-notice"}
-			snapshot := terminalProcessSnapshot{ThreadID: "thread", TurnID: "turn", RunID: "run", ToolName: work.ToolName, ToolID: work.ToolCallID, ProcessID: work.WorkID, EndedAtUnixMs: 10, Status: terminalProcessStatusSuccess, Output: "private-output", Command: "private-command"}
+			work := flruntime.HostWork{WorkID: "process", TurnID: input.TurnID, RunID: input.RunID, ToolName: "command_run", ToolCallID: "call", State: "completed", Notice: "private-notice"}
+			snapshot := commandProcessSnapshot{ThreadID: "thread", TurnID: "turn", RunID: "run", ToolName: work.ToolName, ToolID: work.ToolCallID, ProcessID: work.WorkID, EndedAtUnixMs: 10, Status: commandProcessStatusSuccess, Output: "private-output", Command: "private-command"}
 			failure := &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureEffectOutcomeUnknown}
 			switch variant {
 			case "command_failed", "cleanup_error":
-				snapshot.Status, snapshot.ExitCode = terminalProcessStatusError, 7
+				snapshot.Status, snapshot.ExitCode = commandProcessStatusError, 7
 				snapshot.Error = &aitools.ToolError{Code: aitools.ErrorCodeCommandFailed}
 				if variant == "cleanup_error" {
 					snapshot.Error.Code = "CLEANUP_FAILED"

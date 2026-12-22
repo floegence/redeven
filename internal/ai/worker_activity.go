@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/toolnames"
 	"github.com/floegence/redeven/internal/projects"
 )
 
@@ -57,7 +58,7 @@ type workerStepEvent struct {
 
 func workerStepKind(tool string) string {
 	switch strings.ToLower(tool) {
-	case "bash", "shell", "run_command", "terminal_exec", "command_execution", "verification":
+	case "bash", "shell", "run_command", toolnames.CommandRun, "command_execution", "verification":
 		return "command"
 	case "read", "view_file", "file_read", "file_read_many":
 		return "read"

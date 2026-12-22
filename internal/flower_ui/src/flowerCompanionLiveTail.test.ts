@@ -37,7 +37,7 @@ function message(overrides: Partial<FlowerChatMessage> = {}): FlowerChatMessage 
 function activityItem(overrides: Partial<FlowerActivityItem> = {}): FlowerActivityItem {
   return {
     item_id: 'tool-live',
-    tool_name: 'terminal_exec',
+    tool_name: 'command_run',
     kind: 'tool',
     status: 'running',
     severity: 'normal',
