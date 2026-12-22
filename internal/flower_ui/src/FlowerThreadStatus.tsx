@@ -250,6 +250,14 @@ export function createFlowerStatusLayout(pending: () => string, hasActions: () =
   };
 }
 
+export function FlowerThreadStatusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
+    </svg>
+  );
+}
+
 export function FlowerThreadStatusCard(props: StatusProps & {
   children?: JSX.Element;
   registerToggle?: (button: HTMLButtonElement | undefined) => void;
@@ -344,9 +352,7 @@ export function FlowerThreadStatusCard(props: StatusProps & {
       setOpen(!open());
       if (!props.layout || !inGutter()) trigger.focus({ preventScroll: true });
     }}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <circle cx="5.5" cy="6.5" r="3"/><circle cx="5.5" cy="17.5" r="3"/><path d="M13 6.5h8.5M13 17.5h8.5"/>
-    </svg>
+    <FlowerThreadStatusIcon />
     <Show when={badgePresence.mounted()} fallback={<Show when={!open() && props.childLabel}><span class="flower-status-indicator" aria-hidden="true"/></Show>}>
       <small ref={badge} aria-hidden="true" data-presence={badgePresence.state()}>{displayedCount()}</small>
     </Show>

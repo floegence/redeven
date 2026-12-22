@@ -10,7 +10,7 @@ import (
 	"unicode"
 )
 
-var schema = func() map[string]string {
+var schemaV29 = func() map[string]string {
 	current := maps.Clone(schemaV28)
 	current["project_role_models"] = `CREATE TABLE project_role_models(project_id TEXT NOT NULL,role_id TEXT NOT NULL,chat TEXT NOT NULL,agent TEXT NOT NULL,model TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>=0),PRIMARY KEY(project_id,role_id),FOREIGN KEY(project_id,role_id) REFERENCES project_team(project_id,role_id))`
 	return current

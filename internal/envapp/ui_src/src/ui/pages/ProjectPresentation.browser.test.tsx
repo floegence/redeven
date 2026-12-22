@@ -111,6 +111,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
   const approved={repository_id:'mobile',baseline:'b'.repeat(40),worker:'codex',worker_version:'codex-cli 0.172.0',model:'studio/reader',profile:'fixture',role_version:1,policy_revision:0};
   const release = bindSessionHTTP({fetch: async (input,init) => {
     const url = String(input).split('?')[0]; let data: unknown;
+    if (url.endsWith('/questions')) return Response.json({ok:true,data:{questions:[],attention:[]}});
     if (url.startsWith(api + '/atlas/delivery-preview/')) return Response.json({ok:true,data:{preview:null}});
     const route = url.match(/\/atlas\/work-items\/([^/]+)\/runs(?:\/([^/]+)\/(\d+))?$/);
     const record = route && fixture.records.get(route[1]);
@@ -975,7 +976,7 @@ it('returns to the first conversation without hiding warm content or rebuilding 
   expect.soft(pages.get('thread-1')!.loadHistory).toHaveBeenCalledTimes(1);
   await settleMotion(host);
   const height = () => host.querySelector('.pr-conversation__head')!.getBoundingClientRect().height;
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await page.getByRole('button',{name:'Worker status',exact:true}).click();
   await expect.element(page.getByRole('tabpanel')).toBeVisible();
   await settleMotion(host);
   const baseline = height();
@@ -1163,6 +1164,10 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   const choice = page.getByText(answer, { exact: true });
   await expect.element(choice).toBeVisible();
   await expect.poll(manager).toBe('ask');
+  expect(host.querySelector('.pr-composer .flower-decision-surface')).toBeNull();
+  const retainedEditor = host.querySelector<HTMLTextAreaElement>('.pr-composer textarea')!;
+  await page.elementLocator(retainedEditor).fill('Independent draft');
+  expect(host.querySelector('.pr-transcript .flower-decision-surface')).toBeTruthy();
   await expect.poll(() => host.querySelector(working)).toBeNull();
   const toggle = () => host.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   await expect.poll(() => toggle().ariaExpanded).toBe('true');
@@ -1190,6 +1195,9 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await expect.poll(() => host.querySelector(working)).not.toBeNull();
   expect(host.querySelector('.flower-input-request-choice')).toBeNull();
   await expect.poll(manager).toBe('tool');
+  expect(host.querySelector('.pr-composer textarea')).toBe(retainedEditor);
+  expect(retainedEditor.value).toBe('Independent draft');
+  await page.elementLocator(retainedEditor).fill('');
   await publish(4);
   await expect.element(page.getByText(result)).toBeVisible();
   await expect.poll(manager).toBe('done');
@@ -1625,17 +1633,19 @@ it('keeps a new result unread until its exact prerequisite is opened', async () 
   expect(host.querySelector('.pr-waiting')?.textContent).not.toContain('Codex');
   await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-waiting')!).getByRole('img',{name:'Codex'})).toBeVisible();
   expectAligned(host, '.pr-waiting > .pr-icon, .pr-stop, .pr-role-disclosure', 'center');
-  expect(host.querySelectorAll('.pr-running')).toHaveLength(1);
+  await expect.poll(()=>host.querySelectorAll('.pr-running').length).toBe(1);
   await page.getByRole('button',{name:'取消: 优化构建缓存'}).click();
   await expect.poll(()=>host.querySelector('.pr-waiting')).toBeNull();
   await page.getByRole('button',{name:/地图页导航与手势/}).first().click();
-  await page.getByRole('button',{name:'工作 · 1'}).click();
+  await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
+  await page.getByRole('tabpanel').getByText('地图页导航与手势',{exact:true}).click();
   await page.getByRole('button',{name:'验收标准'}).click();
   await expect.element(page.getByText('已验收的前置工作')).toBeVisible();
   const links=host.querySelectorAll<HTMLButtonElement>('.pr-criteria .pr-related button');
   expect(links).toHaveLength(1);
   expect(links[0].textContent).toContain(fixture.works[0].goal);
   expect(fixture.seen).toBe(0);
+  fixture.records.set('work-0',{runs:[{project_id:'atlas',work_item_id:'work-0',work_id:'run-approved',worker_agent_id:'pi',status:'completed',started_at_ms:10,ended_at_ms:50}],output:{'run-approved':['Verified']}});
   await page.elementLocator(links[0]).click();
   await expect.poll(()=>fixture.seen).toBe(1);
   await expect.element(page.getByRole('img',{name:'有新结果'})).not.toBeInTheDocument();
@@ -1702,7 +1712,8 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   expect(fixture.deliveries[0]).not.toHaveProperty('reason');
   await expect.element(composer).toHaveValue('保留我的下一条问题');
   await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
-  await page.getByRole('button',{name:'工作 · 1'}).click();
+  await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
+  await page.getByRole('tabpanel').getByText((fixture.deliveries[0] as {goal:string}).goal,{exact:true}).click();
   fixture.staleEvidence=true;
   await page.getByRole('button',{name:'查看变更与测试'}).click();
   const evidence=page.getByRole('dialog',{name:'查看变更与测试'});
@@ -2213,7 +2224,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(header.querySelector('.pr-role-mark,.pr-worker-parent,.pr-worker-icon,.pr-status')).toBeNull();
     expect(header.querySelector('h1')!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
     expect(header.querySelector('.pr-repository')).toBeNull();
-    expect(header.querySelector('.pr-criteria-toggle')!.getBoundingClientRect().width).toBeGreaterThan(24);
+    expect(header.querySelector('.pr-worker-status')!.getBoundingClientRect().width).toBeGreaterThan(24);
     expectAligned(host, '.pr-panel-hide, .pr-files .pr-asset button:last-child', 'center');
     expectAligned(host, '.pr-panel-head .pr-icon:not(.pr-panel-hide), .pr-files .pr-asset button:first-of-type', 'center');
     expectAligned(host, '.pr-panel-tab svg:first-child:not(.pr-panel-close *), .pr-file-actions button:first-child svg, .pr-files .pr-asset > svg', 'center');
@@ -2222,8 +2233,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     const actionIcons = panel.element().querySelectorAll('.pr-asset button svg');
     expect(actionIcons).toHaveLength(4);
     for (const icon of actionIcons) expect(icon.getBoundingClientRect().width).toBeGreaterThanOrEqual(14);
-    const meta = host.querySelector('.pr-meta')!;
-    expect(meta.textContent).not.toContain('Codex');
+    expect(header.querySelector('.pr-meta,.pr-criteria-toggle')).toBeNull();
     const selectedWorker = host.querySelector<HTMLElement>('.pr-thread > .pr-work[aria-current]')!;
     expect(selectedWorker.parentElement!.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     expect(selectedWorker.textContent).toBe(fixture.works[2].goal);
@@ -2237,7 +2247,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     }
     expect(size('.pr-title-line h1')).toBeLessThanOrEqual(13);
     expect(size('.pr-files .pr-asset strong')).toBeLessThanOrEqual(13);
-    expect(meta.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+    expect(header.querySelector('.pr-worker-status')!.getBoundingClientRect().height).toBeLessThanOrEqual(32);
     expect(host.querySelector('.pr-panel-head')!.getBoundingClientRect().bottom).toBeCloseTo(header.getBoundingClientRect().bottom,0);
     expect(host.querySelector('.flower-composer')!.getBoundingClientRect().right).toBeLessThanOrEqual(panel.element().getBoundingClientRect().left);
     for (const icon of host.querySelectorAll<HTMLImageElement>('[data-terminal-agent-glyph] img')) expect(icon.naturalWidth).toBeGreaterThan(0);

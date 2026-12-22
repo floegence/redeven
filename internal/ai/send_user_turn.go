@@ -40,9 +40,10 @@ type typedSendOperation struct {
 }
 
 type SendUserTurnRequest struct {
-	TerminalShare      *TerminalShareIntent `json:"terminal_share,omitempty"`
-	SubmissionMode     string               `json:"submission_mode,omitempty"`
-	roleModelSelected  bool                 // Set by authenticated role admission only.
+	projectAnswer      *flruntime.MessageContextItem // Built only from an owner-scoped committed answer.
+	TerminalShare      *TerminalShareIntent          `json:"terminal_share,omitempty"`
+	SubmissionMode     string                        `json:"submission_mode,omitempty"`
+	roleModelSelected  bool                          // Set by authenticated role admission only.
 	automationInternal bool
 	withoutTerminal    bool // Explicit Retry without sharing, never a client-supplied option.
 	sharedStart        bool // Route idle workspace Steer through Send without changing the submitted intent.
@@ -422,6 +423,9 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		}
 		turnInput.Context = projection.Context
 	}
+	if req.projectAnswer != nil {
+		turnInput.Context = append(turnInput.Context, *req.projectAnswer)
+	}
 	if err := contextOwner.attachTurnRules(ctx, &turnInput); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
@@ -734,7 +738,14 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 	if err != nil || !found {
 		return SendUserTurnResponse{}, false, err
 	}
-	if err := s.validateTypedSendReplay(meta, req.Input, original); err != nil {
+	comparison := original
+	if req.projectAnswer != nil {
+		if len(original.Context) == 0 || original.Context[0] != *req.projectAnswer {
+			return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
+		}
+		comparison.Context = original.Context[1:]
+	}
+	if err := s.validateTypedSendReplay(meta, req.Input, comparison); err != nil {
 		return SendUserTurnResponse{}, true, err
 	}
 	ack, err := s.admitTypedUserInput(ctx, req, original)

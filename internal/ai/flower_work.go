@@ -22,7 +22,7 @@ var flowerWorkProfiles = []flowerwork.Profile{
 	{ID: "automation.design", ToolNames: []string{"automation_read_schema", "automation_read_definition", "automation_edit_definition"}, Skills: []string{"redeven-automation-authoring"}, ResultContract: flowerwork.ResultContract{Kind: "workflow-definition", SubmissionTool: "automation_edit_definition", Description: "Automation validates revision-bound drafts. Saving never enables scheduling or grants execution."}, Guidance: "Use skill_use to read the redeven-automation-authoring skill before designing or editing this workflow."},
 	{ID: "automation.execute", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Execute only the assigned node. For predecessor results, index with dependencies=true and kind=result, then read the matching body by ID. Confirmed results are shared automatically. Reserve automation_contribute for distinct findings or decisions. Do not modify the workflow or start other runs."},
 	{ID: "app.analyze", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Analyze only the assigned app work using its provided materials. Read shared context as needed, contribute supported findings and submit the structured result with automation_submit_result. Do not modify the workflow or start other runs."},
-	{ID: "project.role", ToolNames: []string{"worker_start", "worker_continue", "work_lookup", "worker_control", "worker_result", "project_automation_create", "project_inspect", "capability_lookup", "project_manage", "role_delegate", "project_prepare_delivery"}, ResultContract: flowerwork.ResultContract{Kind: "project-work", Description: "The role owns the response. Relay outcomes by work ID. Receipt alone is not verification."}},
+	{ID: "project.role", ToolNames: []string{"worker_start", "worker_continue", "work_lookup", "worker_control", "worker_result", "project_automation_create", "project_inspect", "capability_lookup", "project_manage", "role_delegate", "project_prepare_delivery", "project_ask"}, ResultContract: flowerwork.ResultContract{Kind: "project-work", Description: "The role owns the response. Relay outcomes by work ID. Receipt alone is not verification."}},
 }
 
 func (r *run) projectCoordinator(ctx context.Context) (bool, error) {
@@ -230,6 +230,9 @@ func (r *run) resolveWorkSnapshot(ctx context.Context) (workSnapshot, error) {
 			profile.ToolNames = append(profile.ToolNames, "worker_continue")
 		}
 		if !binding.Delivery && !binding.Archived && r.projectToolRoot() {
+			if r.canProposeDelivery() && liveInteractivePrincipal(meta) {
+				profile.ToolNames = append(profile.ToolNames, "project_ask")
+			}
 			if binding.WorkItemID == "" && r.canProposeDelivery() {
 				profile.ToolNames = append(profile.ToolNames, "project_prepare_delivery")
 			}

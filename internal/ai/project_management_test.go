@@ -128,7 +128,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		}
 		switch {
 		case strings.Contains(text, "CHECK_REMAINING") && !has("worker_control") && !strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE"):
-			if strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "FINISH_REVIEW") || len(toAnySlice(body["tools"])) != 0 {
+			if strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "FINISH_REVIEW") || len(toAnySlice(body["tools"])) != 1 || !has(workerInputTool) {
 				t.Error("Worker inherited conversation state or unrequested tools")
 			}
 			writer.WriteHeader(http.StatusOK)

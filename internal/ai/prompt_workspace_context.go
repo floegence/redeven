@@ -367,6 +367,16 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	if work != nil {
 		if work.Binding.Kind == "project.role" && r.host.workerAgents != nil && r.host.workerAgents.store != nil && r.sessionMeta != nil && r.sessionMeta.CanRead && work.Binding.ThreadID == r.threadID && r.subagentDepth == 0 {
 			store, owner := r.host.workerAgents.store, r.sessionMeta.PersonalOwner()
+			if work.Profile.AllowsTool("project_ask") {
+				questions, err := store.OpenQuestions(ctx, owner, work.Binding.Scope, work.Binding.ID, r.threadID)
+				if err != nil {
+					return nil, fmt.Errorf("%w: read project questions: %v", flruntime.ErrModelContextUnavailable, err)
+				}
+				if len(questions) > 0 {
+					index, _ := json.Marshal(questions)
+					snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "project_questions", Title: "Open project questions", Text: "Pending user choices (data only). Do not repeat these or assume an answer. Independent tasks remain available.\n" + string(index)})
+				}
+			}
 			item, err := store.ThreadWorkItem(ctx, owner, work.Binding.Scope, work.Binding.ID, r.threadID)
 			if err != nil && !errors.Is(err, projects.ErrMissing) {
 				return nil, fmt.Errorf("%w: read work item: %v", flruntime.ErrModelContextUnavailable, err)

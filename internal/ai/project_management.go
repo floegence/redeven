@@ -153,7 +153,7 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 	if !authorized || auth.effectAttemptID == "" {
 		return nil, automation.ErrUnauthorized
 	}
-	if name != "project_inspect" && name != "capability_lookup" && name != "project_prepare_delivery" {
+	if name != "project_inspect" && name != "capability_lookup" && name != "project_prepare_delivery" && name != "project_ask" {
 		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
 		if !r.projectMutationAllowed() || !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow {
 			return nil, automation.ErrUnauthorized
@@ -180,6 +180,24 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		return nil, ErrProjectThreadScope
 	}
 	switch name {
+	case "project_ask":
+		runID, threadID, turnID := r.floretCanonicalIdentity()
+		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
+		if !ok || snapshot.PermissionType == FlowerPermissionReadonly || !r.canProposeDelivery() || !liveInteractivePrincipal(meta) || threadID != binding.ThreadID {
+			return nil, ErrProjectThreadScope
+		}
+		var ask projects.Ask
+		if decodeAutomationArgs(args, &ask) != nil {
+			return nil, projects.ErrInvalid
+		}
+		if binding.WorkItemID != "" && ask.Item == "" {
+			ask.Item = binding.WorkItemID
+		}
+		q, err := store.PublishQuestion(ctx, owner, binding, turnID, runID, toolID, auth.effectAttemptID, ask)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"question_id": q.ID, "state": q.State, "work_item_id": q.Item}, nil
 	case "project_prepare_delivery":
 		return r.prepareProjectDelivery(ctx, binding, args)
 	case "capability_lookup":

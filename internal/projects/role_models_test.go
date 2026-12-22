@@ -164,7 +164,7 @@ func TestRoleModelMigrationV28(t *testing.T) {
 	if _, err = s.db.Exec(`INSERT INTO project_execution VALUES(?,?)`, project, string(data)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.db.Exec(`DROP TABLE project_role_models;PRAGMA user_version=28`); err != nil {
+	if _, err = s.db.Exec(`DROP TABLE project_questions; DROP TABLE project_role_models;PRAGMA user_version=28`); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {

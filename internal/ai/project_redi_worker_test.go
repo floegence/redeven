@@ -25,8 +25,8 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestRediWorkerRepository(t *testing.T)     { exerciseRediRepository(t, false, false) }
-func TestProjectWorkerReturnModel(t *testing.T) { exerciseRediRepository(t, false, true) }
+func TestRediWorkerRepository(t *testing.T)     { exerciseRediRepository(t, false, false, false) }
+func TestProjectWorkerReturnModel(t *testing.T) { exerciseRediRepository(t, false, true, false) }
 
 func TestHostWorkMissingSelection(t *testing.T) {
 	service := newSendTurnTestService(t)
@@ -53,9 +53,10 @@ func TestRediWorkerSandboxCommand(t *testing.T) {
 	if os.Getenv("REDEVEN_TEST_REDI_SANDBOX") != "1" {
 		t.Skip("requires native command sandbox")
 	}
-	exerciseRediRepository(t, true, false)
+	exerciseRediRepository(t, true, false, false)
 }
-func exerciseRediRepository(t *testing.T, command, switchModel bool) {
+func TestProjectWorkerNeedsInput(t *testing.T) { exerciseRediRepository(t, false, false, true) }
+func exerciseRediRepository(t *testing.T, command, switchModel, needsInput bool) {
 	var item, repoID string
 	startNew := !command && !switchModel
 	extra := ""
@@ -84,12 +85,24 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 			if strings.Contains(text, "PRIVATE_ROLE_MESSAGE") || strings.Contains(text, "worker_agent_delegate") || strings.Contains(text, "worker_start") || strings.Contains(text, "worker_continue") || !strings.Contains(text, "NATIVE_REPOSITORY_GUIDANCE") || body["model"] != "gpt-5.1" {
 				t.Errorf("wrong worker context: %s", boundedWorkerTestBody(text))
 			}
-			switch workerCalls.Add(1) {
+			n := workerCalls.Add(1)
+			if needsInput && n > 1 {
+				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "blocked", "Missing a destination.")
+				return
+			}
+			switch n {
 			case 1:
 				close(live)
 				select {
 				case <-release:
 				case <-req.Context().Done():
+					return
+				}
+				if needsInput {
+					if !strings.Contains(text, workerInputTool) || strings.Contains(text, "project_ask") {
+						t.Error("unexpected Worker question capability")
+					}
+					writeEncodingIntegrationCall(w, workerInputTool, "blocked", `{"reason":"Choose a new directory","missing":["destination"],"effect_state":"no_change"}`)
 					return
 				}
 				writeEncodingIntegrationCall(w, "file_write", "write-one", `{"file_path":"result.txt","content":"first result"}`)
@@ -370,6 +383,16 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 			break
 		}
 		time.Sleep(15 * time.Millisecond)
+	}
+	if needsInput {
+		record, err := store.ProjectWorkItem(ctx, owner, project, item)
+		if err != nil || !record.NeedsCoordination || attempt.Status != "interrupted" || attempt.Notice != "Choose a new directory" {
+			t.Fatalf("missing blocker: %+v %v", attempt, err)
+		}
+		if questions, err := store.Questions(ctx, owner, project); err != nil || len(questions) > 0 {
+			t.Fatal("Worker created a question", questions, err)
+		}
+		return
 	}
 	if attempt.Status != "completed" || attempt.WorkerModel != "openai/gpt-5.1" || !slices.Contains(attempt.Tools, "file_write") {
 		t.Fatalf("receipt %+v calls %d %s", attempt, workerCalls.Load(), boundedWorkerTestBody(last.Load()))

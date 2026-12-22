@@ -198,7 +198,7 @@ var schemaV6 = func() map[string]string {
 }()
 
 func Open(path string) (*Store, error) {
-	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 29,
+	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 30,
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
 			for _, table := range []string{"projects", "project_role_versions", "project_repositories", "project_threads", "project_thread_intents", "project_receipts", "project_materials", "project_app_bindings", "project_resource_bindings", "project_role_extensions"} {
@@ -278,7 +278,10 @@ func Open(path string) (*Store, error) {
 			if err := createRoleGreetings(tx); err != nil {
 				return err
 			}
-			return createRoleModels(tx)
+			if err := createRoleModels(tx); err != nil {
+				return err
+			}
+			return createQuestions(tx)
 		}, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 			_, err := tx.Exec(appBindingsSchema)
 			return err
@@ -294,12 +297,12 @@ func Open(path string) (*Store, error) {
 			}
 			_, err := tx.Exec(`INSERT INTO project_role_extensions(project_id,role_id,version,skills,mcp_connections,agent_plugins,worker_agents) SELECT project_id,id,version,'[]','[]','[]','[]' FROM project_role_versions`)
 			return err
-		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}, {FromVersion: 20, ToVersion: 21, Apply: createWorkerModels}, {FromVersion: 21, ToVersion: 22, Apply: createNativeDeliveries}, {FromVersion: 22, ToVersion: 23, Apply: createRediWorkers}, {FromVersion: 23, ToVersion: 24, Apply: enableDefaultRediWorker}, {FromVersion: 24, ToVersion: 25, Apply: createConversationWork}, {FromVersion: 25, ToVersion: 26, Apply: createRoleHomes}, {FromVersion: 26, ToVersion: 27, Apply: createWorkerActivity}, {FromVersion: 27, ToVersion: 28, Apply: createRoleGreetings}, {FromVersion: 28, ToVersion: 29, Apply: createRoleModels}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
+		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}, {FromVersion: 20, ToVersion: 21, Apply: createWorkerModels}, {FromVersion: 21, ToVersion: 22, Apply: createNativeDeliveries}, {FromVersion: 22, ToVersion: 23, Apply: createRediWorkers}, {FromVersion: 23, ToVersion: 24, Apply: enableDefaultRediWorker}, {FromVersion: 24, ToVersion: 25, Apply: createConversationWork}, {FromVersion: 25, ToVersion: 26, Apply: createRoleHomes}, {FromVersion: 26, ToVersion: 27, Apply: createWorkerActivity}, {FromVersion: 27, ToVersion: 28, Apply: createRoleGreetings}, {FromVersion: 28, ToVersion: 29, Apply: createRoleModels}, {FromVersion: 29, ToVersion: 30, Apply: createQuestions}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 				return err
 			}
-			if version < 1 || version > 29 {
+			if version < 1 || version > 30 {
 				return fmt.Errorf("unsupported project database version %d", version)
 			}
 			var kind string
@@ -318,7 +321,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	return verifyVersion(tx, 29)
+	return verifyVersion(tx, 30)
 }
 
 func verifyVersion(tx *sql.Tx, version int) error {
@@ -377,6 +380,8 @@ func verifyVersion(tx *sql.Tx, version int) error {
 		wantSchema = schemaV27
 	} else if version == 28 {
 		wantSchema = schemaV28
+	} else if version == 29 {
+		wantSchema = schemaV29
 	}
 	rows, err := tx.Query(`SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name!='__redeven_db_meta'`)
 	if err != nil {
@@ -795,6 +800,11 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 			_, err = tx.ExecContext(ctx, `INSERT INTO project_materials(project_id,id,kind,name,address,digest,size) VALUES(?,?,'upload',?,'',?,?)`, projectID, change.RequestID, change.Name, objectID, change.uploadSize)
 		case "archive", "restore":
 			project.Archived = action == "archive"
+			if project.Archived {
+				if _, err = tx.ExecContext(ctx, `UPDATE project_questions SET invalidated=1 WHERE project_id=? AND receipt=''`, projectID); err != nil {
+					return "", err
+				}
+			}
 			_, err = tx.ExecContext(ctx, `DELETE FROM project_reply_grants WHERE route IN (SELECT id FROM project_channel_routes WHERE project_id=?)`, projectID)
 			if err == nil {
 				_, err = tx.ExecContext(ctx, `DELETE FROM project_answer_grants WHERE project_id=?`, projectID)

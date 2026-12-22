@@ -74,6 +74,7 @@ function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<
 
 export function ProjectRuns(props: {
   project: string; item: string; goal: string; chosen: string; choose: (id: string) => void;
+  update?: string; seen: (update:string) => void;
   onStatus: (state?: string) => void; onSettled: () => void; controls: (run: string) => JSX.Element;
   latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string;
 }) {
@@ -170,6 +171,17 @@ export function ProjectRuns(props: {
       const path = base() + '/' + id + '/';
       const version = createMemo(() => run().progress?.revision ?? run().status);
       const { output, partial, failed, activity } = createRunOutput((cursor, signal) => read(path + cursor, signal), version, revision, ended);
+      createEffect(() => {
+        const update=props.update;
+        if (!update || props.latest!==id || !ended() || failed() || output()===undefined) return;
+        const observer=new IntersectionObserver(entries=>{
+          if (!entries.some(entry=>entry.isIntersecting) || document.visibilityState!=='visible' || section.closest('[inert]')) return;
+          if (props.update===update && runID()===id && props.latest===id) props.seen(update);
+          observer.disconnect();
+        });
+        observer.observe(section);
+        onCleanup(()=>observer.disconnect());
+      });
       const notice = createMemo(() => run().notice?.trim() !== output()?.trim() ? run().notice : undefined);
       const assignment = () => run().task || props.goal;
       const inDetails = () => run().status === 'completed' && !!output();

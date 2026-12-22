@@ -1151,3 +1151,38 @@
   .pr-project-row { min-height: 44px; }
   .pr-start-actions { margin-top: 9px; }
 }
+
+/* The compact Worker sheet occupies the transcript, leaving the chat editor live. */
+.pr-panels--cover[data-workers=true] {
+  inset-block: 42px var(--pr-editor-height);
+  border-block: 1px solid var(--pr-edge);
+}
+.pr-worker-status { position: relative; }
+.pr-worker-status > svg { width: 17px; height: 17px; }
+.pr-worker-status[aria-expanded=true] { background: var(--floe-state-hover); color: var(--foreground); }
+.pr-status-unread,.pr-status-running { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--floe-accent-ink); }
+.pr-status-running { background: var(--redeven-status-success-foreground); }
+.pr-worker-status > span { position: absolute; top: 3px; inset-inline-end: 2px; box-shadow: 0 0 0 2px var(--background); }
+.pr-worker-list h2 { font-size: var(--floe-type-supporting); margin: 0 0 8px; color: var(--pr-quiet); }
+.pr-worker-list * + h2 { margin-top: 18px; }
+.pr-worker-entry,.pr-request-link {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center;
+  padding: 10px 8px; width: 100%; text-align: start; border-radius: var(--floe-radius-md); overflow-wrap: anywhere;
+}
+.pr-worker-entry:hover,.pr-request-link:hover { background: var(--floe-state-hover); }
+.pr-worker-entry bdi { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; }
+.pr-worker-entry small { display: block; margin-top: 3px; }
+.pr-worker-entry small,.pr-worker-phase,.pr-question header span,.pr-question > span { color: var(--pr-quiet); font-size: var(--floe-type-caption); }
+.pr-worker-phase,.pr-question > span { display: inline-flex; align-items: center; gap: 6px; }
+.pr-worker-phase { max-width: 7rem; }
+.pr-worker-entry[data-waiting=true] .pr-worker-phase,.pr-request-link strong { font-weight: 600; color: var(--floe-accent-ink); }
+.pr-worker-back { margin-bottom: 8px; }
+.pr-question { min-width: 0; display: grid; gap: 10px; margin-block: 10px; padding: 14px; border: 1px solid var(--pr-edge); border-radius: 14px; background: var(--card); overflow-wrap: anywhere; }
+.pr-question header,.pr-question footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.pr-question footer > :first-child { margin-inline-end: auto; }
+.pr-question fieldset { min-inline-size: 0; padding: 0; }
+.pr-question legend { margin-bottom: 6px; white-space: pre-wrap; }
+.pr-question label { display: flex; align-items: center; gap: 10px; padding: 9px; border-radius: 9px; cursor: pointer; }
+.pr-question label:hover,.pr-question label:has(:checked) { background: var(--floe-state-hover); }
+.pr-question input[type=radio] { flex: none; accent-color: var(--primary); }
+.pr-question textarea { width: 100%; margin-top: 8px; }

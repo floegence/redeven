@@ -101,6 +101,7 @@ func cleanStringList(values []string) []string {
 
 var builtinDefinitions = map[string]Definition{
 	"project_inspect":            {Name: "project_inspect", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "projects", "args", "result"), operation("project_inspect"))},
+	"project_ask":                {Name: "project_ask", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "projects", "args", "result"), operation("project_ask"))},
 	"project_prepare_delivery":   {Name: "project_prepare_delivery", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "projects", "args", "result"), operation("project_prepare_delivery"))},
 	"project_resources":          {Name: "project_resources", Presentation: withPresentationOptions(presentation(ToolPresentationContext, "readonly", "structured", "projects", "args", "result"), operation("project_resources"))},
 	"project_manage":             {Name: "project_manage", Mutating: true, RequiresApproval: true, Presentation: withPresentationOptions(presentation(ToolPresentationMutation, "approval", "structured", "projects", "args", "result"), operation("project_manage"))},

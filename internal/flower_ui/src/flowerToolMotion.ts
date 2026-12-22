@@ -77,6 +77,7 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   project_resources: { icon: 'files', cycle: 2400, tracks: [] },
   project_manage: { icon: 'cog', cycle: 2400, tracks: [] },
   project_assign: { icon: 'user-round-check', cycle: 2400, tracks: [] },
+  project_ask: { icon: 'message-circle-question-mark', cycle: 2400, tracks: [] },
   project_prepare_delivery: { icon: 'file-output', cycle: 2400, tracks: [] },
   project_automation_create: { icon: 'workflow', cycle: 2400, tracks: [] },
   worker_agent_delegate: { icon: 'git-fork', cycle: 2400, tracks: [] },

@@ -44,7 +44,7 @@ func IsFirstParty(name string) bool {
 		return true
 	case "extension_query", "extension_change", "parent_file_copy":
 		return true
-	case "project_route", "environment_projects", "project_inspect", "project_resources", "project_manage", "project_assign", "project_automation_create", "project_prepare_delivery":
+	case "project_route", "environment_projects", "project_inspect", "project_resources", "project_manage", "project_assign", "project_automation_create", "project_prepare_delivery", "project_ask":
 		return true
 	case "worker_agent_delegate", "worker_agent_manage", "worker_agent_report", "worker_start", "worker_continue", "worker_control", "worker_result", "work_lookup", "capability_lookup", "role_delegate":
 		return true

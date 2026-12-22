@@ -2186,7 +2186,7 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		return r.delegateProjectWorker(ctx, toolID, toolName, args)
 	case "worker_result", "work_lookup", "worker_control":
 		return r.manageProjectWorker(ctx, meta, toolID, toolName, args)
-	case "project_inspect", "capability_lookup", "project_manage", "role_delegate", "environment_projects", "project_prepare_delivery":
+	case "project_inspect", "capability_lookup", "project_manage", "role_delegate", "environment_projects", "project_prepare_delivery", "project_ask":
 		return r.executeProjectTool(ctx, toolID, toolName, args)
 	case "project_automation_create":
 		return r.createRoleAutomation(ctx, toolID, args)

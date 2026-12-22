@@ -665,6 +665,9 @@ export type FlowerEmbeddedConversation = Readonly<{
   }>;
   companionControl?: Readonly<{ label: string; containsPopup?: (node: Node | null) => boolean; render: (measure: boolean) => JSX.Element }>;
   scope: string;
+  /** Keep the chat editor mounted and use non-steering sends while decisions are pending. */
+  decisionPlacement?: 'timeline' | 'composer';
+  renderTimelineEnd?: (threadID: string) => JSX.Element;
   renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
   progressPlacement?: 'conversation' | 'composer';
@@ -2424,8 +2427,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const currentMessageEdit = rootMessageEdit.currentMessageEdit;
   const referenceMessageEdit = createMemo(() => currentMessageEdit()?.sessionKey === referenceEditSessionKey() ? currentMessageEdit() : undefined);
   const currentComposerSessionKey = createMemo(() => trimString(selectedThreadID()) || pendingDraftKey());
-  const bottomActionMode = createMemo<'chat' | 'input_request' | 'approval'>(() => {
-    if (reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
+  const timelineDecisions = () => props.embeddedConversation?.decisionPlacement === 'timeline';
+  const bottomActionMode = () => timelineDecisions() ? 'chat' : decisionMode();
+  const decisionMode = createMemo<'chat' | 'input_request' | 'approval'>(() => {
+    if (!timelineDecisions() && reactiveDraftSnapshotFor(currentComposerSessionKey()).value.goal_command) return 'chat';
     if (selectedInputRequest() && !inputRequestSubmissionHandoffActive()) return 'input_request';
     if (selectedComposerApprovalActions().length > 0) return 'approval';
     return 'chat';
@@ -2437,7 +2442,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const adapter = props.adapter;
     if (!threadID || !turn.input_fingerprint || !adapter.prepareQueuedTurnDraft || !adapter.takeBackQueuedTurn
       || queueTakeBackPending().has(threadID) || queuedTurnSendBlocked(threadID) || composerSendPreparing()
-      || selectedInputRequest() || selectedComposerApprovalDisplayAction()) return;
+      || !timelineDecisions() && (selectedInputRequest() || selectedComposerApprovalDisplayAction())) return;
     setQueueTakeBackPending(previous => new Map(previous).set(threadID, turn.queue_id));
     const epoch = liveTransport.connectionEpoch();
     const draftSession = draftSessionFor(threadID);
@@ -2972,8 +2977,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     : threadListState() === 'error';
   const surfaceWarmupActive = createMemo(() => warmupState() !== null || initialConversationPending());
   createEffect(() => {
-    const ordinaryComposerBlocked = Boolean(selectedInputRequest())
-      || Boolean(selectedComposerApprovalDisplayAction())
+    const ordinaryComposerBlocked = !timelineDecisions() && (Boolean(selectedInputRequest())
+      || Boolean(selectedComposerApprovalDisplayAction()))
       || selectedThreadReadOnly()
       || surfaceWarmupActive();
     if (longTextPreparing() && ordinaryComposerBlocked) cancelActiveLongTextSubmission?.();
@@ -7718,6 +7723,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (pendingThreadSelection()) return;
     const terminalShare = terminalDetached() ? undefined : props.embeddedConversation?.terminal?.capture(displayedPermissionType(), selectedThreadHasActiveTurnEvidence(), submissionMode === 'queue', selectedThreadID());
     if (typeof terminalShare === 'string') { notifyComposerError(terminalShare); return; }
+    // Explicit live sharing has its own idle-only admission. Ordinary project
+    // messages always use SendAck, including races with an arriving decision.
+    if (timelineDecisions() && !terminalShare) submissionMode = 'queue';
     // Preserve focus ownership while preparing this immutable submission.
     const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const focusSelectionSequence = threadLoadSequence;
@@ -8247,7 +8255,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const submitChat = async (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => {
     if (pendingThreadSelection()) return;
-    if (inputRequestSubmissionHandoffActive()) return;
+    if (!timelineDecisions() && inputRequestSubmissionHandoffActive()) return;
     if (composerTakingBackQueuedTurn()) return;
     composerHistory.reset();
     const draftText = composerRef?.value ?? currentComposerSessionDraft().chatDraft;
@@ -8259,7 +8267,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       notifyComposerError(selectedThreadReadOnlyDisplay());
       return;
     }
-    if (selectedInputRequest()) {
+    if (!timelineDecisions() && selectedInputRequest()) {
       await submitInputRequest();
       return;
     }
@@ -8268,7 +8276,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (selectedThreadCanStop() && !promptOverLimit && !prompt && !composerHasAttachments() && !composerHasReferences()) {
-      await stopSelectedThreadFromComposer();
+      if (!timelineDecisions()) await stopSelectedThreadFromComposer();
       return;
     }
     if (threadLoadError() && selectedThreadID()) return;
@@ -8349,6 +8357,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const readyItems = attachmentController?.snapshot().items ?? [];
       const launchInput: FlowerTurnLaunchInput = {
         client_request_id: requestID, thread_id: threadID, prompt: input.prompt,
+        ...(timelineDecisions() ? {submission_mode:'queue' as const} : {}),
         ...(input.context ? { context_action: input.context } : {}),
         ...(stagingScope ? { staging_scope: stagingScope, attachment_ids: readyItems.map(item => item.staged!.attachment_id) } : {}),
         decision: null,
@@ -9690,36 +9699,42 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
   };
 
+  let timelineDecisionRef: HTMLDivElement | undefined;
+  const decisionSurface = () => timelineDecisions() ? timelineDecisionRef : composerSurfaceRef;
+  const handleAnswerKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || pendingThreadSelection()) return;
+    const question = activeInputQuestion();
+    if (!question) return;
+    // An expandable companion owns Escape so it can collapse and restore the live editor.
+    if (event.key === 'Escape' && !props.companionRegionID && questionMode(question) === 'select_or_write') {
+      event.preventDefault();
+      event.stopPropagation();
+      const draft = questionDraft(question.id);
+      updateInputQuestion(question.id, { ...draft, answer_kind: draft.choice_id ? 'choice' : undefined });
+      decisionSurface()?.querySelector<HTMLButtonElement>('.flower-input-request-choice-custom')?.focus({ preventScroll: true });
+      return;
+    }
+    if (!shouldSubmitOnEnterKeydown(event)) return;
+    event.preventDefault();
+    if (event.repeat || !selectedDecisionAvailable()) return;
+    if (!questionAnswer(question)) {
+      notifyComposerError(chatCopyValue('inputRequestAnswerRequired', 'Answer every question before continuing.'));
+    } else if (selectedInputRequest()?.questions[inputRequestQuestionIndex() + 1]) {
+      setActiveInputQuestionByOffset(1, event);
+    } else if (firstMissingQuestion() >= 0) {
+      setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event);
+    } else if (timelineDecisions()) {
+      timelineDecisionRef?.querySelector<HTMLButtonElement>('.flower-input-request-submit')?.focus();
+    } else {
+      void submitInputRequest();
+    }
+  };
+
   const handleComposerKeyDown = (event: KeyboardEvent) => {
     if (pendingThreadSelection()) { event.preventDefault(); return; }
     if (event.defaultPrevented) return;
     if (event.isComposing || isComposing() || event.keyCode === 229) return;
-    if (bottomActionMode() === 'input_request' && !goalCommand()) {
-      const question = activeInputQuestion();
-      if (!question) return;
-      // An expandable companion owns Escape so it can collapse and restore the live editor.
-      if (event.key === 'Escape' && !props.companionRegionID && questionMode(question) === 'select_or_write') {
-        event.preventDefault();
-        event.stopPropagation();
-        const draft = questionDraft(question.id);
-        updateInputQuestion(question.id, { ...draft, answer_kind: draft.choice_id ? 'choice' : undefined });
-        composerSurfaceRef?.querySelector<HTMLButtonElement>('.flower-input-request-choice-custom')?.focus({ preventScroll: true });
-        return;
-      }
-      if (!shouldSubmitOnEnterKeydown(event)) return;
-      event.preventDefault();
-      if (event.repeat || !selectedDecisionAvailable()) return;
-      if (!questionAnswer(question)) {
-        notifyComposerError(chatCopyValue('inputRequestAnswerRequired', 'Answer every question before continuing.'));
-      } else if (selectedInputRequest()?.questions[inputRequestQuestionIndex() + 1]) {
-        setActiveInputQuestionByOffset(1, event);
-      } else if (firstMissingQuestion() >= 0) {
-        setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event);
-      } else {
-        void submitChat();
-      }
-      return;
-    }
+    if (bottomActionMode() === 'input_request' && !goalCommand()) return handleAnswerKeyDown(event);
     if (goalCommand()) {
       if (event.key === 'Escape' || event.key === 'Backspace' && !goalCommand()!.text) { event.preventDefault(); exitGoalCommand(); return; }
       if (shouldSubmitOnEnterKeydown(event)) { event.preventDefault(); executeComposerCommand(); return; }
@@ -10120,11 +10135,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               <div class="flower-queued-turn-actions">
                 <Show when={transport()} fallback={<>
                   <Show when={props.adapter.prepareQueuedTurnDraft && props.adapter.takeBackQueuedTurn && turn().input_fingerprint}><button type="button" class="flower-queued-turn-action"
-                    disabled={queuedTurnSendBlocked(trimString(selectedThreadID())) || composerSendPreparing() || Boolean(selectedInputRequest()) || Boolean(selectedComposerApprovalDisplayAction())}
+                    disabled={queuedTurnSendBlocked(trimString(selectedThreadID())) || composerSendPreparing() || !timelineDecisions() && (Boolean(selectedInputRequest()) || Boolean(selectedComposerApprovalDisplayAction()))}
                     data-flower-queued-turn-edit={queueID()} aria-label={copy().chat.queuedEdit} title={copy().chat.queuedEdit}
                     aria-busy={queueTakeBackPending().get(trimString(selectedThreadID())) === queueID() ? 'true' : undefined}
                     onClick={event => { event.stopPropagation(); void takeBackQueuedTurn(turn()); }}><Show when={queueTakeBackPending().get(trimString(selectedThreadID())) !== queueID()} fallback={<Refresh class="motion-safe:animate-spin" aria-hidden="true" />}><Pencil aria-hidden="true" /></Show></button></Show>
-                  <Show when={props.adapter.sendQueuedTurnNow}><button type="button" class="flower-queued-turn-action flower-queued-turn-send"
+                  <Show when={!timelineDecisions() && props.adapter.sendQueuedTurnNow}><button type="button" class="flower-queued-turn-action flower-queued-turn-send"
                     disabled={queuedTurnSendBlocked(trimString(selectedThreadID()))}
                     aria-busy={queuedTurnSendPending(trimString(selectedThreadID()), queueID()) ? 'true' : undefined}
                     aria-label={copy().chat.queuedSendNow} title={copy().chat.queuedSendNowDescription}
@@ -10615,9 +10630,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const next = move && selectedInputRequest()?.questions[inputRequestQuestionIndex() + move.offset];
     if (!answer && !next) return;
     // Keep pointer navigation in reading mode. Keyboard activation follows the answer controls.
-    const handoff = next && move?.event.detail === 0 ? captureBottomActionFocus(selectedThreadID()) : null;
+    const handoff = !timelineDecisions() && next && move?.event.detail === 0 ? captureBottomActionFocus(selectedThreadID()) : null;
     if (next) {
-      const region = composerSurfaceRef?.querySelector<HTMLElement>('.flower-input-request-surface');
+      const region = decisionSurface()?.querySelector<HTMLElement>('.flower-input-request-surface');
       if (!handoff) region?.focus({ preventScroll: true });
       const viewport = region?.querySelector('.flower-input-request-questions');
       if (viewport) viewport.scrollTop = 0;
@@ -10628,6 +10643,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       activeInputQuestionID: next?.id ?? questionID,
     }));
     if (handoff) scheduleBottomActionFocus(handoff);
+    if (timelineDecisions() && next && move?.event.detail === 0) {
+      queueMicrotask(() => {
+        if (next === activeInputQuestion() && timelineDecisionRef?.contains(document.activeElement)) {
+          timelineDecisionRef.querySelector<HTMLElement>('.flower-timeline-answer,.flower-input-request-choice:not(:disabled)')?.focus();
+        }
+      });
+    }
   };
 
   const selectInputChoice = (question: FlowerInputRequestQuestion, choice: FlowerInputRequestChoice, activation?: UIEvent) => {
@@ -10642,7 +10664,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const identity = bottomActionFocusIdentity();
     updateInputQuestion(question.id, { ...questionDraft(question.id), answer_kind: 'custom' });
     // Focus in the activating gesture so touch keyboards can open.
-    if (identity === bottomActionFocusIdentity()) focusComposerIfConnected();
+    if (identity !== bottomActionFocusIdentity()) return;
+    if (timelineDecisions()) timelineDecisionRef?.querySelector<HTMLElement>('.flower-timeline-answer')?.focus();
+    else focusComposerIfConnected();
   };
 
   const updateInputText = (question: FlowerInputRequestQuestion, text: string) => {
@@ -10684,7 +10708,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const composerAttachmentEditingAllowed = createMemo(() => (
     !composerTakingBackQueuedTurn()
-    && (!selectedComposerApprovalDisplayAction() && (!selectedInputRequest() || inputRequestSubmissionHandoffActive()))
+    && (timelineDecisions() || !selectedComposerApprovalDisplayAction() && (!selectedInputRequest() || inputRequestSubmissionHandoffActive()))
     && !selectedThreadDetailPending()
     && !selectedThreadReadOnly()
     && !surfaceWarmupActive()
@@ -11388,8 +11412,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadReadOnly()) return labels.readOnly;
     const edit = referenceMessageEdit();
     if (edit) return edit.state !== 'editing' || !settingsReady() ? labels.frozen : '';
-    if (selectedComposerApprovalDisplayAction()) return labels.approval;
-    if (selectedInputRequest()) return labels.input;
+    if (!timelineDecisions() && selectedComposerApprovalDisplayAction()) return labels.approval;
+    if (!timelineDecisions() && selectedInputRequest()) return labels.input;
     if (!composerReferenceRemovalAllowed() || draftSubmissionActive(currentComposerDraftOperation().session.snapshot().value)) return labels.frozen;
     return '';
   });
@@ -11606,7 +11630,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       && signature !== composerReferenceDismissedSignature()
       && (composerReferenceCandidates().length || (state.status !== 'idle' && hasStableContent))
       && composerReferenceMutationCount() === 0
-      && ((!selectedInputRequest() || inputRequestSubmissionHandoffActive()) && !selectedComposerApprovalDisplayAction()),
+      && (timelineDecisions() || (!selectedInputRequest() || inputRequestSubmissionHandoffActive()) && !selectedComposerApprovalDisplayAction()),
     );
   });
   const composerReferenceActiveCandidate = createMemo(() => {
@@ -11987,8 +12011,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const composerPrimaryActionIsStop = () => ['stop', 'cancel_long_text'].includes(composerPrimaryActionKind());
   const composerPrimaryActionDisabled = createMemo(() => {
-    if (inputRequestSubmissionHandoffActive() && !composerPrimaryActionIsStop()) return true;
-    if (awaitingAcceptedInputView() && !composerPrimaryActionIsStop()) return true;
+    if (!timelineDecisions() && inputRequestSubmissionHandoffActive() && !composerPrimaryActionIsStop()) return true;
+    if (!timelineDecisions() && awaitingAcceptedInputView() && !composerPrimaryActionIsStop()) return true;
     if (resumingThreads().has(selectedThreadID())) return true;
     if (goalCommand()) return !settingsReady() || !goalCommand()!.text.trim() || goalPending() || !props.adapter.manageGoal || props.adapter.canMutate === false || selectedThreadReadOnly();
     if (composerTakingBackQueuedTurn()) return true;
@@ -12494,7 +12518,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         <Show when={showCustomChoice()}>
                           <Pencil class="flower-input-request-choice-custom-icon h-4 w-4" aria-hidden="true" />
                         </Show>
-                        <Show when={showCustomChoice() && !customSelected()} fallback={composerTextEditor()}>
+                        <Show when={showCustomChoice() && !customSelected()} fallback={timelineDecisions() ? <Show when={!question().is_secret} fallback={
+                            <input class="flower-timeline-answer" type="password" autocomplete="off" aria-label={question().question}
+                              value={questionDraft(question().id).text ?? ''} onInput={event => updateInputText(question(), event.currentTarget.value)}
+                              disabled={selectedThreadReadOnly() || inputRequestIsSubmitting()} onKeyDown={handleAnswerKeyDown} />
+                          }>
+                            <textarea class="flower-timeline-answer" rows={2} aria-label={question().question} placeholder={question().write_label}
+                              data-flower-input-custom-answer={showCustomChoice() ? 'true' : undefined}
+                              value={questionDraft(question().id).text ?? ''} onInput={event => updateInputText(question(), event.currentTarget.value)}
+                              disabled={selectedThreadReadOnly() || inputRequestIsSubmitting()} onKeyDown={handleAnswerKeyDown} />
+                          </Show> : composerTextEditor()}>
                           <button type="button" class="flower-input-request-choice-custom" data-flower-input-answer-kind="custom"
                             disabled={selectedThreadReadOnly() || inputRequestIsSubmitting()}
                             onClick={() => selectInputCustomAnswer(question())}>
@@ -16752,6 +16785,99 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
+  const decisionContent = () => (
+    <Switch>
+      <Match when={decisionMode() === 'approval'}>
+        <Show when={selectedComposerApprovalActions().length > 0}>
+          <span class="flower-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{approvalQueueAnnouncement()}</span>
+          <section
+            ref={(element) => { composerApprovalCardRef = element; }}
+            class="flower-approval-surface"
+            tabIndex={-1}
+            data-flower-approval-layout={selectedComposerApprovalActions().length === 1 ? 'single' : 'multi'}
+            aria-label={selectedComposerApprovalActions().length === 1
+              ? copy().chat.toolApprovalComposerTitle
+              : copy().chat.toolApprovalPendingCount(selectedComposerApprovalActions().length)}
+          >
+            <Show when={selectedComposerApprovalActions().length > 1}>
+              <div class="flower-approval-queue-header">
+                <span class="flower-approval-queue-progress">{copy().chat.toolApprovalPendingCount(selectedComposerApprovalActions().length)}</span>
+                <Show when={selectedApprovalBatchActions().length !== selectedComposerApprovalActions().length}>
+                  <span class="flower-approval-eligible-count">{copy().chat.toolApprovalEligibleCount(selectedApprovalBatchActions().length)}</span>
+                </Show>
+              </div>
+            </Show>
+            <div class="flower-approval-queue-list" {...props.approvalScrollViewportProps}>
+              <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected}
+                focusTarget={element => element}
+                each={selectedComposerApprovalActions()} identity={action => JSON.stringify([selectedThreadID(), action.turn_id, action.run_id, action.action_id])}>
+                {approval => {
+                  const actionID = untrack(() => approval().action_id);
+                  return approvalActionCard(actionID, approval, true);
+                }}
+              </FlowerKeyedList>
+            </div>
+            <Show when={selectedComposerApprovalActions().length > 1}>
+              <div class="flower-composer-approval-actions flower-approval-queue-footer">
+                {approvalControls()}
+                <Show when={!selectedComposerApprovalActions().some(action =>
+                  action.summary.targets?.some(target => target.kind === 'host_execution' || target.kind === 'access_reason' || target.kind === 'review_reason'))}>
+                  <FlowerApprovalDecisionActions
+                    label={copy().chat.toolApprovalPendingCount(selectedApprovalBatchActions().length)}
+                    rejectLabel={copy().chat.toolApprovalRejectBatch(selectedApprovalBatchActions().length)}
+                    approveLabel={copy().chat.toolApprovalApproveBatch(selectedApprovalBatchActions().length)}
+                    rejectAriaLabel={copy().chat.toolApprovalRejectBatchAction(selectedApprovalBatchActions().length)}
+                    approveAriaLabel={copy().chat.toolApprovalApproveBatchAction(selectedApprovalBatchActions().length)}
+                    disabled={selectedApprovalBatchActions().length < 2 || selectedApprovalBatchActions().some(candidate => !approvalActionCanDecide(candidate))}
+                    onReject={() => void submitApprovalBatchDecision(false)} onApprove={() => void submitApprovalBatchDecision(true)} />
+                </Show>
+              </div>
+            </Show>
+          </section>
+        </Show>
+      </Match>
+      <Match when={decisionMode() === 'input_request'}>
+        {inputRequestPrompt(selectedInputRequest, { surface: 'composer' })}
+        <Show when={!hasComputerContinuation(selectedInputRequest())}><div class="flower-decision-actions flower-input-request-actions">
+          <Show when={selectedThreadReadOnly()}>
+            <span class="flower-decision-readonly-status flower-composer-readonly-chip" role="status">
+              {selectedThreadReadOnlyDisplay()}
+            </span>
+          </Show>
+          <Button
+            variant="secondary"
+            icon={FlowerStopIcon}
+            size="icon"
+            class="flower-composer-stop rounded-full"
+            aria-label={selectedThreadStopLabel()}
+            title={selectedThreadStopLabel()}
+            disabled={!selectedThreadCanStop() || selectedThreadStopPending()}
+            loading={selectedThreadStopPending()}
+            onClick={() => void stopSelectedThreadFromComposer()}
+          />
+          <Show when={firstMissingQuestion() >= 0 && firstMissingQuestion() < inputRequestQuestionIndex()
+            && inputRequestQuestionIndex() === (selectedInputRequest()?.questions.length ?? 0) - 1}>
+            <Button size="sm" variant="ghost" class="flower-input-request-missing" disabled={inputRequestIsSubmitting()}
+              onClick={event => setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event)}>
+              {copy().chat.inputRequestReturn(firstMissingQuestion() + 1)}
+            </Button>
+          </Show>
+            <Button
+              variant="primary"
+              icon={ArrowUp}
+              size="icon"
+              class="flower-composer-continue flower-input-request-submit rounded-full"
+              aria-label={chatCopyValue('inputRequestSubmit', 'Continue')}
+              title={chatCopyValue('inputRequestSubmit', 'Continue')}
+              disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || !inputRequestReadyToSubmit()}
+              loading={inputRequestIsSubmitting()}
+              onClick={() => void submitInputRequest()}
+            />
+        </div></Show>
+      </Match>
+    </Switch>
+  );
+
   // Keep the ordinary input mounted; inline revisions own a separate editor instance.
   const composerInputSurface = () => (
               <div
@@ -16930,94 +17056,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   inert={companionActionVisible() || companionSummaryVisible()}
                 >
                 <Switch>
-                  <Match when={bottomActionMode() === 'approval'}>
-                    <Show when={selectedComposerApprovalActions().length > 0}>
-                      <span class="flower-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{approvalQueueAnnouncement()}</span>
-                      <section
-                        ref={(element) => { composerApprovalCardRef = element; }}
-                        class="flower-approval-surface"
-                        tabIndex={-1}
-                        data-flower-approval-layout={selectedComposerApprovalActions().length === 1 ? 'single' : 'multi'}
-                        aria-label={selectedComposerApprovalActions().length === 1
-                          ? copy().chat.toolApprovalComposerTitle
-                          : copy().chat.toolApprovalPendingCount(selectedComposerApprovalActions().length)}
-                      >
-                        <Show when={selectedComposerApprovalActions().length > 1}>
-                          <div class="flower-approval-queue-header">
-                            <span class="flower-approval-queue-progress">{copy().chat.toolApprovalPendingCount(selectedComposerApprovalActions().length)}</span>
-                            <Show when={selectedApprovalBatchActions().length !== selectedComposerApprovalActions().length}>
-                              <span class="flower-approval-eligible-count">{copy().chat.toolApprovalEligibleCount(selectedApprovalBatchActions().length)}</span>
-                            </Show>
-                          </div>
-                        </Show>
-                        <div class="flower-approval-queue-list" {...props.approvalScrollViewportProps}>
-                          <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected}
-                            focusTarget={element => element}
-                            each={selectedComposerApprovalActions()} identity={action => JSON.stringify([selectedThreadID(), action.turn_id, action.run_id, action.action_id])}>
-                            {approval => {
-                              const actionID = untrack(() => approval().action_id);
-                              return approvalActionCard(actionID, approval, true);
-                            }}
-                          </FlowerKeyedList>
-                        </div>
-                        <Show when={selectedComposerApprovalActions().length > 1}>
-                          <div class="flower-composer-approval-actions flower-approval-queue-footer">
-                            {approvalControls()}
-                            <Show when={!selectedComposerApprovalActions().some(action =>
-                              action.summary.targets?.some(target => target.kind === 'host_execution' || target.kind === 'access_reason' || target.kind === 'review_reason'))}>
-                              <FlowerApprovalDecisionActions
-                                label={copy().chat.toolApprovalPendingCount(selectedApprovalBatchActions().length)}
-                                rejectLabel={copy().chat.toolApprovalRejectBatch(selectedApprovalBatchActions().length)}
-                                approveLabel={copy().chat.toolApprovalApproveBatch(selectedApprovalBatchActions().length)}
-                                rejectAriaLabel={copy().chat.toolApprovalRejectBatchAction(selectedApprovalBatchActions().length)}
-                                approveAriaLabel={copy().chat.toolApprovalApproveBatchAction(selectedApprovalBatchActions().length)}
-                                disabled={selectedApprovalBatchActions().length < 2 || selectedApprovalBatchActions().some(candidate => !approvalActionCanDecide(candidate))}
-                                onReject={() => void submitApprovalBatchDecision(false)} onApprove={() => void submitApprovalBatchDecision(true)} />
-                            </Show>
-                          </div>
-                        </Show>
-                      </section>
-                    </Show>
-                  </Match>
-                  <Match when={bottomActionMode() === 'input_request'}>
-                    {inputRequestPrompt(selectedInputRequest, { surface: 'composer' })}
-                    <Show when={!hasComputerContinuation(selectedInputRequest())}><div class="flower-decision-actions flower-input-request-actions">
-                      <Show when={selectedThreadReadOnly()}>
-                        <span class="flower-decision-readonly-status flower-composer-readonly-chip" role="status">
-                          {selectedThreadReadOnlyDisplay()}
-                        </span>
-                      </Show>
-                      <Button
-                        variant="secondary"
-                        icon={FlowerStopIcon}
-                        size="icon"
-                        class="flower-composer-stop rounded-full"
-                        aria-label={selectedThreadStopLabel()}
-                        title={selectedThreadStopLabel()}
-                        disabled={!selectedThreadCanStop() || selectedThreadStopPending()}
-                        loading={selectedThreadStopPending()}
-                        onClick={() => void stopSelectedThreadFromComposer()}
-                      />
-                      <Show when={firstMissingQuestion() >= 0 && firstMissingQuestion() < inputRequestQuestionIndex()
-                        && inputRequestQuestionIndex() === (selectedInputRequest()?.questions.length ?? 0) - 1}>
-                        <Button size="sm" variant="ghost" class="flower-input-request-missing" disabled={inputRequestIsSubmitting()}
-                          onClick={event => setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event)}>
-                          {copy().chat.inputRequestReturn(firstMissingQuestion() + 1)}
-                        </Button>
-                      </Show>
-                        <Button
-                          variant="primary"
-                          icon={ArrowUp}
-                          size="icon"
-                          class="flower-composer-continue flower-input-request-submit rounded-full"
-                          aria-label={chatCopyValue('inputRequestSubmit', 'Continue')}
-                          title={chatCopyValue('inputRequestSubmit', 'Continue')}
-                          disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || !inputRequestReadyToSubmit()}
-                          loading={inputRequestIsSubmitting()}
-                          onClick={() => void submitChat()}
-                        />
-                    </div></Show>
-                  </Match>
+                  <Match when={bottomActionMode() !== 'chat'}>{decisionContent()}</Match>
                   <Match when={bottomActionMode() === 'chat'}>
                 <input
                   ref={attachmentPickerRef}
@@ -17692,6 +17731,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               <HistoryLoadingContext.Provider value={mainHistoryLoading}>{readingTimeline(false)}</HistoryLoadingContext.Provider>
               {threadLevelApprovalPanel()}
             </Show>
+            <Show when={timelineDecisions() && decisionMode() !== 'chat'}>
+              <div ref={timelineDecisionRef} class="flower-decision-surface flower-timeline-decision" data-flower-bottom-mode={decisionMode()}>
+                {decisionContent()}
+              </div>
+            </Show>
+            {props.embeddedConversation?.renderTimelineEnd?.(selectedThreadID())}
           </div>
         </div>
         <FlowerScrollToLatest visible={showScrollToLatestButton()} label={copy().chat.scrollToLatest}

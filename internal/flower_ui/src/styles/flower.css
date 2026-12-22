@@ -15085,3 +15085,23 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.flower-timeline-decision {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.flower-timeline-decision .flower-input-request-questions { max-height: none; overflow: visible; }
+.flower-timeline-answer {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  padding: .5rem .75rem;
+  font: inherit;
+  background: var(--background);
+  resize: vertical;
+}

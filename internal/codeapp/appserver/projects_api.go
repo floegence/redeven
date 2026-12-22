@@ -129,6 +129,64 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 	if action == "channels" && len(parts) == 2 {
 		return g.handleProjectChannels(w, r, meta, id)
 	}
+	if action == "questions" {
+		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id || meta.RestoredPersonalOwner != nil || (meta.ChannelID == "local-ui" || meta.LocalAppSession) && (meta.LocalEntry == nil || meta.LocalEntry.Current == nil || !meta.LocalEntry.Current()) {
+			return fail(403, "active project login required")
+		}
+		if err := g.projects.ProjectExists(r.Context(), owner, id, true); err != nil {
+			return fail(404, "not found")
+		}
+		if len(parts) == 2 && r.Method == http.MethodGet {
+			list, err := g.projects.Questions(r.Context(), owner, id)
+			if err != nil {
+				return fail(503, "questions unavailable")
+			}
+			var attention []ai.ProjectAttention
+			if g.aiProvider != nil {
+				service, lease, _, release, e := g.aiProvider.AcquireAIService(r.Context())
+				if release != nil {
+					defer release()
+				}
+				if e == nil && service != nil && lease != nil && release != nil {
+					attention, _ = service.ProjectAttention(ai.WithProjectScope(lease, id, owner), meta, id)
+				}
+			}
+			writeJSON(w, 200, apiResp{OK: true, Data: map[string]any{"questions": list, "attention": attention}})
+			return true
+		}
+		if len(parts) != 3 || r.Method != http.MethodPost || uuid.Validate(parts[2]) != nil {
+			return fail(404, "not found")
+		}
+		if !requireSessionPermission(w, meta, requiredPermissionFull) {
+			return true
+		}
+		var reply projects.Reply
+		if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 32<<10), &reply) != nil {
+			return fail(400, "invalid reply")
+		}
+		if g.aiProvider == nil {
+			return fail(503, "Redi unavailable")
+		}
+		service, lease, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+		if release != nil {
+			defer release()
+		}
+		if err != nil || service == nil || lease == nil || release == nil {
+			return fail(503, "Redi unavailable")
+		}
+		q, err := service.AnswerProjectQuestion(ai.WithProjectScope(lease, id, owner), meta, id, parts[2], reply)
+		if err != nil {
+			if errors.Is(err, projects.ErrInvalid) {
+				return fail(400, "invalid answer")
+			}
+			if errors.Is(err, projects.ErrConflict) || errors.Is(err, projects.ErrMissing) {
+				return fail(409, "question changed")
+			}
+			return fail(503, "answer delivery unconfirmed")
+		}
+		writeJSON(w, 200, apiResp{OK: true, Data: q})
+		return true
+	}
 	if action == "work-seen" && len(parts) == 3 && r.Method == http.MethodPost && uuid.Validate(parts[2]) == nil {
 		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id || meta.RestoredPersonalOwner != nil || meta.ChannelID == "local-ui" && (meta.LocalEntry == nil || meta.LocalEntry.Current == nil || !meta.LocalEntry.Current()) {
 			return fail(403, "active project login required")

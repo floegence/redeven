@@ -52,6 +52,7 @@ type workerAgentManager struct {
 }
 
 type workerAgentProcess struct {
+	blocker      *workerInputNeeded
 	activity     *workerActivity
 	workerID     string
 	cancel       context.CancelFunc
@@ -99,17 +100,18 @@ type workerAgentStartRequest struct {
 }
 
 type workerAgentProcessSnapshot struct {
-	ProjectID   string `json:"project_id"`
-	RoleID      string `json:"role_id"`
-	RoleName    string `json:"role_name"`
-	ThreadID    string `json:"thread_id"`
-	WorkID      string `json:"work_id"`
-	WorkerID    string `json:"worker_agent_id"`
-	Task        string `json:"task"`
-	Status      string `json:"status"`
-	StartedAtMS int64  `json:"started_at_ms"`
-	EndedAtMS   int64  `json:"ended_at_ms,omitempty"`
-	ExitCode    int    `json:"exit_code,omitempty"`
+	Blocker     *workerInputNeeded `json:"blocker,omitempty"`
+	ProjectID   string             `json:"project_id"`
+	RoleID      string             `json:"role_id"`
+	RoleName    string             `json:"role_name"`
+	ThreadID    string             `json:"thread_id"`
+	WorkID      string             `json:"work_id"`
+	WorkerID    string             `json:"worker_agent_id"`
+	Task        string             `json:"task"`
+	Status      string             `json:"status"`
+	StartedAtMS int64              `json:"started_at_ms"`
+	EndedAtMS   int64              `json:"ended_at_ms,omitempty"`
+	ExitCode    int                `json:"exit_code,omitempty"`
 }
 
 type workerAgentOutputCapture struct {
@@ -335,7 +337,17 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 				_, err = capture.Write([]byte(output))
 			}
 			status, code, reason := workerAgentExitStatus(ctx, process, err)
-			if status == "completed" {
+			if status == "failed" && errors.As(err, &process.blocker) {
+				report, _ := json.Marshal(process.blocker)
+				if _, writeErr := capture.Write(report); writeErr == nil {
+					status, reason = "interrupted", process.blocker.Reason
+					if process.blocker.Effect == "unknown" {
+						status = "unknown"
+					}
+				} else {
+					status, reason = "unknown", "Could not retain the Worker report."
+				}
+			} else if status == "completed" {
 				reason = "Redi returned a result for review."
 			} else if status == "failed" && errors.Is(err, projects.ErrMaterialBudget) {
 				reason = "Selected text exceeds 96 KiB. Choose fewer or smaller sources. No model request was made."
@@ -506,6 +518,9 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 		outputReason = "cancelled"
 	}
 	snapshot := workerAgentProcessSnapshot{ProjectID: request.ProjectID, RoleID: request.RoleID, RoleName: request.RoleName, ThreadID: request.ThreadID, WorkID: process.workID, WorkerID: cli.id, Task: boundedWorkerTask(request.Task), Status: status, StartedAtMS: process.startedAt.UnixMilli(), EndedAtMS: endedAt.UnixMilli(), ExitCode: exitCode}
+	if status == "interrupted" && ctx.Err() == nil {
+		snapshot.Blocker = process.blocker
+	}
 	facts, marshalErr := json.Marshal(snapshot)
 	if marshalErr != nil {
 		facts = json.RawMessage(`{"status":"failed"}`)
@@ -524,6 +539,9 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 	threadNotice := notice
 	if settled {
 		threadNotice = fmt.Sprintf("Worker %s finished: status=%s. Read worker_result for this work_id. Receipt does not verify the result.", process.workID, status)
+		if snapshot.Blocker != nil {
+			threadNotice += " Disposition: needs_input. Resolve missing facts from available evidence before asking the user."
+		}
 	}
 	work, ok := request.Runtime.(flruntime.ThreadHostWorkService)
 	if ok {

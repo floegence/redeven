@@ -193,7 +193,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 			return ErrConflict
 		}
 	}
-	if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_attempts(run_id,item_id,predecessor) SELECT ?,i.id,? FROM project_work_items i JOIN project_work_links t ON t.item_id=i.id WHERE i.project_id=? AND i.role_id=? AND i.id=? AND i.repository_id=? AND t.thread_id=? AND i.accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'') AND (?='' OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND ended>0 AND ack_thread!='' AND status!='unknown')) ON CONFLICT DO NOTHING`, w.ID, w.Predecessor, w.ProjectID, w.RoleID, w.WorkItemID, w.RepositoryID, w.ThreadID, w.Predecessor, w.Predecessor, w.Predecessor)); err != nil {
+	if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_attempts(run_id,item_id,predecessor) SELECT ?,i.id,? FROM project_work_items i JOIN project_work_links t ON t.item_id=i.id WHERE i.project_id=? AND i.role_id=? AND i.id=? AND i.repository_id=? AND t.thread_id=? AND i.accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'') AND (?='' OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND ended>0 AND ack_thread!='' AND status!='unknown'))`+noPendingQuestion+` ON CONFLICT DO NOTHING`, w.ID, w.Predecessor, w.ProjectID, w.RoleID, w.WorkItemID, w.RepositoryID, w.ThreadID, w.Predecessor, w.Predecessor, w.Predecessor)); err != nil {
 		return err
 	}
 	return tx.Commit()

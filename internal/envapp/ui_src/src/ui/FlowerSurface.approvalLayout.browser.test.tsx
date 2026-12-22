@@ -1,3 +1,4 @@
+import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 import { expectSingleLineButtonLabels } from '../test/buttonLayoutAssertions';
 import '../index.css';
 import './flower-feature.css';
@@ -17,7 +18,7 @@ import { REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS, REDEVEN_WORKBEN
 import { resolveWorkbenchWheelRouting } from './workbench/surface/workbenchInputRouting';
 import { adapter, deferred, inputRequest, liveBootstrap, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-function mountApprovals(count: number, options: { workspace?: boolean; input?: ReturnType<typeof inputRequest>; copy?: FlowerSurfaceProps['copy']; full?: boolean; command?: string; transformAction?: (action: FlowerApprovalAction, index: number) => FlowerApprovalAction } = {}) {
+function mountApprovals(count: number, options: { timeline?: boolean; workspace?: boolean; input?: ReturnType<typeof inputRequest>; copy?: FlowerSurfaceProps['copy']; full?: boolean; command?: string; transformAction?: (action: FlowerApprovalAction, index: number) => FlowerApprovalAction } = {}) {
   let snapshot = thread({
     thread_id: 'approval-layout', status: options.input ? 'waiting_user' : 'waiting_approval', input_request: options.input,
     permission_type: options.workspace ? 'auto_approval' : 'approval_required',
@@ -40,7 +41,10 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
     wake?.();
     return current;
   };
-  const surfaceAdapter = { ...base, submitApproval: vi.fn(base.submitApproval), listThreads: vi.fn(async () => [snapshot]),
+  const surfaceAdapter = { ...base,
+    loadSettings:async()=>withModelDirectoryFixture(await base.loadSettings()),
+    loadModelDirectory:async()=>withModelDirectoryFixture(await base.loadSettings()).model_directory!,
+    launchTurn:vi.fn(base.launchTurn), submitApproval: vi.fn(base.submitApproval), listThreads: vi.fn(async () => [snapshot]),
     workspaceAccess: options.workspace ? async () => ({ directory: '/projects/flower', scratch: '/scratch', backend: 'Seatbelt', available: true, grants: [] }) : undefined,
     loadThread: vi.fn(async () => liveBootstrap(snapshot, version)),
     setThreadPermissionType: vi.fn(async (_threadID, permissionType) => {
@@ -69,6 +73,8 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
   const [open, setOpen] = createSignal(true);
   const product = () => (
       <FlowerSurface adapter={surfaceAdapter} notify={vi.fn()} draftCoordinator={createFlowerComposerDraftCoordinator()}
+        embeddedConversation={options.timeline ? {scope:'project:approval',decisionPlacement:'timeline',threadID:snapshot.thread_id,controlledThread:true,
+          render: parts => <div class="flower-surface flex h-full flex-col"><div class="min-h-0 flex-1">{parts.conversation}</div>{parts.composer}{parts.actionOverlays}</div>} : undefined}
         copy={options.copy} presentation={options.full ? 'full' : 'companion'} companionOpen={open() || phase() !== 'collapsed'} engaged={open()} transcriptVisible={open()}
         approvalScrollViewportProps={REDEVEN_WORKBENCH_TEXT_SELECTION_SCROLL_VIEWPORT_PROPS}
         approvalReadingProps={REDEVEN_WORKBENCH_TEXT_SELECTION_SURFACE_PROPS}
@@ -84,6 +90,19 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
   onTestFinished(() => { dispose(); runtime.remove(); anchor.remove(); mount.remove(); });
   return { mount, phase, surfaceAdapter, replaceActions, actions: snapshot.approval_actions!, setOpen };
 }
+
+it('keeps project approvals in the transcript and submits ordinary words as queued chat', async () => {
+  await page.viewport(1000,720);
+  const {mount,surfaceAdapter}=mountApprovals(1,{full:true,timeline:true});
+  await expect.poll(()=>mount.querySelector('.flower-transcript-stack .flower-approval-decision-approve')).not.toBeNull();
+  expect(mount.querySelector('.flower-composer .flower-approval-surface')).toBeNull();
+  const editor=mount.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await page.elementLocator(editor).fill('I agree');
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(()=>surfaceAdapter.launchTurn.mock.calls.length).toBe(1);
+  expect(surfaceAdapter.launchTurn.mock.calls[0][0]).toMatchObject({thread_id:'approval-layout',submission_mode:'queue',prompt:'I agree'});
+  expect(surfaceAdapter.submitApproval).not.toHaveBeenCalled();
+});
 
 it('shows a localized skill action in regular body type in the narrow designer', async () => {
   await page.viewport(900, 720);

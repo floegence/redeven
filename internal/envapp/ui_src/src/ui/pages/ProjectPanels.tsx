@@ -43,7 +43,7 @@ export function createProjectPanels(options: {
     return `clamp(${minimum}px, ${target}, 100% - ${chatWidth}px)`;
   };
   const visible = () => !!current() && !collapsed() && !options.full();
-  const covered = () => visible() && compact();
+  const covered = () => visible() && compact() && current() !== 'runs';
   const active = () => options.full() ?? (visible() ? current() : undefined);
   const [expanded, setExpanded] = createSignal<Shortcut>();
   createEffect(() => {
@@ -122,13 +122,14 @@ export function createProjectPanels(options: {
     returnTarget = undefined;
   }
   function Reveal() {
-    return <Show when={current() && collapsed() && !options.full()}>
+    return <Show when={current() && current() !== 'runs' && collapsed() && !options.full()}>
       <button type="button" class="pr-icon pr-panel-reveal" title={i18n.t('projectPanels.show')} aria-label={i18n.t('projectPanels.show')}
         onClick={() => open(current()!)}><PanelRight size={16} /></button>
     </Show>;
   }
   function Panels(props: {render: (feature: Panel, displayed: () => boolean) => JSX.Element}) {
     const [pane, setPane] = createSignal<HTMLDivElement>();
+    const composerSize = useResizeObserver(() => active() === 'runs' && compact() ? root()?.querySelector<HTMLElement>('.pr-composer') ?? undefined : undefined);
     const presence = createFloatingPresence({open:visible, element:pane});
     const paneSize = useResizeObserver(() => visible() && !compact() ? pane() : undefined);
     // The accessible size and drag origin include the divider's border.
@@ -169,7 +170,9 @@ export function createProjectPanels(options: {
     const hideLabel = () => i18n.t(compact() ? 'flowerChat.subagents.backToChat' : 'projectPanels.hide');
     return <Show when={mounted().length}>
       <div ref={setPane} id={prefix} hidden={!active()} inert={!active()} data-floating-presence={presence.state()}
-        class="pr-panels" style={{'--pr-panel-width':dockWidth()}}
+        class="pr-panels" data-workers={paintedTab()==='runs' ? 'true' : undefined}
+        onKeyDown={event=>{if (event.key==='Escape' && !event.defaultPrevented && active()==='runs') {event.preventDefault();event.stopPropagation();collapse();}}}
+        style={{'--pr-panel-width':dockWidth(),'--pr-editor-height':(composerSize()?.height ?? 140)+'px'}}
         classList={{'pr-panels--full':!!options.full(), 'pr-panels--dock':!!paintedTab() && !compact(), 'pr-panels--cover':!!paintedTab() && compact()}}>
         <Show when={paintedTab()}>
           <Show when={!compact()}>
@@ -209,7 +212,7 @@ export function createProjectPanels(options: {
   function uncover() {
     if (compact()) setCollapsed(true);
   }
-  return {setRoot, compact, dismissRuns: () => close('runs', false), covered, active, reset, open, uncover, Reveal, Panels, expanded, toggleShortcut, canExpand:options.canExpand};
+  return {setRoot, compact, collapse, runsID: bodyID('runs'), covered, active, reset, open, uncover, Reveal, Panels, expanded, toggleShortcut, canExpand:options.canExpand};
 }
 
 export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {

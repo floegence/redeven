@@ -24,7 +24,7 @@ func projectToolDefinitions(role *projects.ThreadBinding, canDelegate bool) []To
 	add := func(name, description string, properties map[string]any, required ...string) {
 		def := ToolDef{Name: name, Description: description, Namespace: "builtin.project", Source: "builtin", Priority: 100, InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}), Visibility: ToolVisibilityStandard, Mutating: true, RequiresApproval: true, Capabilities: []ToolCapabilityClass{ToolCapabilityMutation}}
 		switch name {
-		case "project_inspect", "capability_lookup", "project_prepare_delivery":
+		case "project_inspect", "capability_lookup", "project_prepare_delivery", "project_ask":
 			def.Mutating = false
 			def.RequiresApproval = false
 			def.Visibility = ToolVisibilitySharedReadonly
@@ -53,6 +53,9 @@ func projectToolDefinitions(role *projects.ThreadBinding, canDelegate bool) []To
 		views = append(views, "extensions")
 	}
 	add("capability_lookup", "Look up authorized routing metadata only. Use exact IDs and digests for materials, resource IDs for infrastructure and only needed extension keys for a Redi Worker. Page by offset.", map[string]any{"offset": number, "view": choices(views...)}, "view")
+	option := map[string]any{"type": "object", "properties": map[string]any{"id": text, "label": text}, "additionalProperties": false, "required": []string{"id", "label"}}
+	field := map[string]any{"type": "object", "properties": map[string]any{"id": text, "label": text, "kind": choices("select", "select_or_write", "write"), "options": list(option)}, "additionalProperties": false, "required": []string{"id", "label", "kind"}}
+	add("project_ask", "Post one non-blocking clarification card for consequential user-only input. Use one stable request_id, title and 1-8 questions with unique IDs. Include 1-12 complete options for select or select_or_write, none for write. Bind only your exact linked work_item_id and its latest related_work_id when available. Never request secrets, consent or authorization. Returns immediately. Do not wait or duplicate the question.", map[string]any{"request_id": text, "work_item_id": text, "related_work_id": text, "title": text, "questions": list(field)}, "request_id", "title", "questions")
 	add("project_prepare_delivery", "Preview a new isolated code change for the user in this chat. No execution or permission change. Choose one linked repository by ID and provide the goal and concrete test criteria. Omit role_id to own it yourself. Managers may nominate an existing specialist using the recipient's worker_routing from project_inspect view team. Never repeat a pending preview or claim work started.", map[string]any{"role_id": text, "repository_id": text, "goal": text, "acceptance_criteria": text, "worker_agent_id": workerSelectionSchema()}, "repository_id", "goal", "acceptance_criteria")
 	// These are the actual functions admitted to the model and authorized at dispatch.
 	// Compose their inputs directly. Never infer authority from a schema.

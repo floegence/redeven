@@ -57,6 +57,9 @@ async function checkManagerReference() {
   const confirmation = 'The release channel is confirmed.';
   const finishTurn = Promise.withResolvers();
   let channelRequests = 0;
+  const locationPrompt='Where should the calculator go?';
+  const weatherPrompt='What is the weather in Changsha?';
+  let asks=0, delivered=0;
   let receivedChannel = false;
   const docs = path.join(root,'home','docs');
   const seen = [];
@@ -116,7 +119,19 @@ async function checkManagerReference() {
       }
       response.end('data: [DONE]\n\n');
     };
-    if (!isTitle && messages.includes(followupPrompt)) {
+    if (!isTitle && messages.includes(locationPrompt)) {
+      if (!asks++) return emitTool('project_ask',{request_id:'location',title:'New calculator directory',questions:[
+        {id:'path',kind:'select_or_write',label:'Choose a location',options:[{id:'scratch',label:'Separate working directory'}]},
+        {id:'start',kind:'select',label:'Starting files',options:[{id:'empty',label:'Empty directory'},{id:'copy',label:'Copy sources'}]},
+      ]});
+      reply='Waiting for the location.';
+      if (messages.includes(weatherPrompt)) reply='Changsha is sunny.';
+      if (messages.includes('calculator-standalone')) {
+        delivered++;
+        assert.ok(messages.includes('question_id') && messages.includes('empty'));
+        reply='Location received.';
+      }
+    } else if (!isTitle && messages.includes(followupPrompt)) {
       channelRequests++;
       if (channelRequests === 1) return emitTool('user_ask', {
         reason_code:'missing_external_input',required_from_user:['Choose a release channel.'],evidence_refs:['message:latest'],
@@ -155,7 +170,7 @@ async function checkManagerReference() {
       await finishDispatch.promise;
       reply = dispatched.report;
     } else if (!isTitle && assignment && !roleRequest) {
-      if (payload.tools?.length || messages.includes('PRIVATE_MANAGER_INPUT') || team.some(other => other!==assignment && messages.includes(other.goal))) coordination.mixed = true;
+      if (payload.tools?.some(tool=>(tool.function ?? tool).name!=='worker_needs_input') || messages.includes('PRIVATE_MANAGER_INPUT') || team.some(other => other!==assignment && messages.includes(other.goal))) coordination.mixed = true;
       coordination.workers.push(assignment.name);
       await releaseWorkers.promise;
       reply = assignment.report;
@@ -163,7 +178,7 @@ async function checkManagerReference() {
     if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
       const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
       const tools = surface.map(tool=>tool.name);
-      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_automation_create'].includes(tool)));
+      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_ask','project_automation_create'].includes(tool)));
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
       const person = team.find(member => messages.includes(member.profile));
       coordination.requests++;
@@ -226,7 +241,7 @@ async function checkManagerReference() {
       reviewed ||= messages.includes('awaiting_user_review');
       const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
       const tools = surface.map(tool=>tool.name);
-      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_automation_create'].includes(tool)));
+      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_ask','project_automation_create'].includes(tool)));
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\\n',' ');
       const repo = decoded.match(/"name"\s*:\s*"Docs"\s*,\s*"repository_id"\s*:\s*"([0-9a-f-]+)"/);
       result.proposal = {tools:tools,inventory:messages.includes('Project worker repositories'),matched:!!repo,prepared,reviewed};
@@ -406,7 +421,8 @@ async function checkManagerReference() {
     await composer.fill(followupPrompt);
     await expect(project().locator('[data-flower-primary-action="send"]')).toBeEnabled();
     await composer.press('Enter');
-    const decision = project().locator('.flower-decision-surface');
+    const decision = project().locator('.pr-transcript .flower-decision-surface');
+    await expect(project().locator('.pr-composer .flower-decision-surface')).toHaveCount(0);
     const working = project().locator('.flower-model-status-indicator');
     const summary = project().locator('.flower-turn-summary-button').last();
     const position = decision.locator('.flower-input-request-navigation-count');
@@ -422,15 +438,26 @@ async function checkManagerReference() {
     await expect(decision.getByRole('radio')).toBeChecked();
     const manual = button(decision,'Enter a path');
     await expect(project().locator('[data-flower-composer-motion]')).toHaveCount(0);
-    const initialRow = await manual.boundingBox();
+    const initialComposer = await composer.boundingBox();
+    await composer.fill('Keep drafting during a native decision');
     await manual.click();
     const editor = decision.getByRole('textbox');
     await expect(editor).toBeFocused();
     await editor.fill(folder);
     await expect(decision.getByRole('radio')).not.toBeChecked();
     await expect(decision.locator('.flower-input-request-choice-selected')).toHaveCount(0);
-    const editingRow = await editor.boundingBox();
-    for (const key of ['y','height']) assert.ok(Math.abs(initialRow[key] - editingRow[key]) <= 1, JSON.stringify({initialRow,editingRow}));
+    await expect(composer).toHaveValue('Keep drafting during a native decision');
+    await composer.press('Enter');
+    const queued=project().locator('[data-flower-queued-turn-dock-id]');
+    await expect(queued).toContainText('Keep drafting during a native decision');
+    await expect(editor).toHaveValue(folder);
+    await expect(decision.locator('.flower-input-request-submit')).toBeDisabled();
+    await expect(queued.locator('.flower-queued-turn-send')).toHaveCount(0);
+    await queued.locator('[data-flower-queued-turn-delete]').click();
+    await expect(queued).toHaveCount(0);
+    assert.equal(channelRequests,1);
+    result.checks.push('Ordinary chat queued and withdrawn without consuming or replacing the partially answered native request');
+    assert.equal((await composer.boundingBox()).width, initialComposer.width);
     await page.screenshot({path:path.join(reports,'manager-inline-answer.png'), animations:'disabled'});
     await editor.press('Enter');
     await expect(position).toHaveText('2 / 3');
@@ -480,8 +507,38 @@ async function checkManagerReference() {
     result.checks.push('Role question replaces progress, the submitted answer resumes one aligned turn and stays before the final reply with the process folded or expanded');
     await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
     await expect(project().locator('.pr-role-start')).toBeVisible();
+    await composer.fill(locationPrompt);
+    await composer.press('Enter');
+    const card=project().locator('.pr-transcript .pr-question');
+    await expect(card).toBeVisible({timeout:15000});
+    await card.getByText('Write an answer').click();
+    await card.getByRole('textbox').fill('calculator-standalone');
+    await button(card,'Next').click();
+    await composer.fill(weatherPrompt);
+    await composer.press('Enter');
+    await expect(project().getByText('Changsha is sunny.',{exact:true})).toBeVisible({timeout:15000});
+    assert.equal(delivered,0);
+    await composer.fill('Keep this chat draft');
+    await button(project(),'Worker status').click();
+    const mirror=activePanel().locator('.pr-question');
+    await expect(mirror).toContainText('2 / 2');
+    await button(mirror,'Previous').click();
+    await expect(mirror.getByRole('textbox')).toHaveValue('calculator-standalone');
+    await button(mirror,'Next').click();
+    await mirror.getByText('Empty directory').click();
+    await page.screenshot({path:path.join(reports,'project-question.png')});
+    await button(mirror,'Submit answers').click();
+    await expect(card).toContainText('Answered',{timeout:15000});
+    await expect(project().getByText('Location received.',{exact:true})).toBeVisible({timeout:15000});
+    await expect(composer).toHaveValue('Keep this chat draft');
+    assert.equal(delivered,1);
+    await button(project(),'Worker status').click();
+    result.checks.push('Asynchronous project question, independent weather turn, mirrored draft, one original-thread receipt');
+    await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
+    await expect(project().locator('.pr-role-start')).toBeVisible();
     await composer.fill(development);
     const submit = project().locator('[data-flower-primary-action="send"]');
+    await project().evaluate(root => Promise.all(root.getAnimations({subtree:true}).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished.catch(()=>{}))));
     const initialSend = await submit.boundingBox();
     await submit.click();
     await expect(project().getByText(development,{exact:true}).first()).toBeVisible({timeout:15000});
@@ -501,7 +558,7 @@ async function checkManagerReference() {
     await button(review,'Decline').click();
     await expect(review).toHaveCount(0);
     await expect(composer).toHaveValue('Draft to keep');
-    await expect(conversations).toHaveCount(3);
+    await expect(conversations).toHaveCount(4);
     await expect(project().locator('.pr-thread .pr-status, .pr-branches summary')).toHaveCount(0);
     result.checks.push('Real role proposal, uncommitted directory blocked, declined without dispatch or draft loss');
     result.coordination = coordination;
@@ -542,9 +599,15 @@ async function checkManagerReference() {
     await composer.fill(release+' PRIVATE_MANAGER_INPUT');
     await composer.press('Enter');
     const header = project().locator('.pr-conversation__head');
-    await expect(button(header,'Work · 1')).toBeVisible({timeout:35000});
+    const inspectRelease=async()=>{
+      const back=button(activePanel(),'Workers');
+      if (await back.isVisible()) await back.click();
+      else await button(header,'Worker status').click();
+      await activePanel().getByText(release,{exact:true}).click({timeout:35000});
+    };
+    await expect(header.locator('.pr-criteria-toggle')).toHaveCount(0);
     await expect(header.locator('.pr-repository, .pr-criteria, .pr-status')).toHaveCount(0);
-    await button(header,'Work · 1').click();
+    await inspectRelease();
     const panel = project().getByRole('tabpanel');
     await expect(button(panel,'Subtasks · 2')).toBeVisible({timeout:35000});
     await expect(conversations).toHaveCount(1);
@@ -568,6 +631,11 @@ async function checkManagerReference() {
       return sample().map((value,index) => value !== start[index]);
     });
     assert.deepEqual(movement,[true,true,true]);
+    await button(panel,'Workers').click();
+    await expect(panel.locator('.pr-worker-entry')).toHaveCount(3);
+    await expect(panel.locator('.pr-worker-entry .pr-running')).toHaveCount(2);
+    for (const member of team) await expect(panel.locator('.pr-worker-entry').filter({hasText:member.goal})).toContainText(member.name);
+    await page.screenshot({path:path.join(reports,'worker-status.png'),animations:'disabled'});
     await expect(conversations).not.toContainText(team[0].goal);
     const originalChat = await conversations.innerText();
     for (const person of [team[1],team[0]]) {
@@ -619,7 +687,7 @@ async function checkManagerReference() {
     await composer.press('Enter');
     await expect(conversations).toHaveCount(2,{timeout:35000});
     await expect(project().locator('.pr-thread [aria-current] .pr-status')).toHaveCount(0);
-    await button(header,'Work · 1').click();
+    await inspectRelease();
     await expect(panel.locator('.pr-meta .pr-status')).toHaveAttribute('data-state','verified',{timeout:35000});
     await expect(header.locator('.pr-meta .pr-status')).toHaveCount(0);
     await button(panel,'Subtasks · 2').click();
@@ -642,7 +710,7 @@ async function checkManagerReference() {
     await expect(project().locator('.pr-work-record')).toHaveCount(1);
     await project().getByRole('radio',{name:'Roles'}).click();
     await expect(conversations).toHaveCount(2);
-    await button(header,'Work · 1').click();
+    await inspectRelease();
     const evidence = button(panel,'Acceptance evidence');
     if (await evidence.getAttribute('aria-expanded') !== 'true') await evidence.click();
     await expect(panel.getByText('API and notes agree on deduplication',{exact:true})).toBeVisible();

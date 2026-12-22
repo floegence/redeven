@@ -191,6 +191,15 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding projects.ThreadBindi
 				hosted = []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search", ReplaySafe: true, Options: map[string]any{"wire_shape": mode}}}
 			}
 		}
+		var blocker atomic.Pointer[workerInputNeeded]
+		if !binding.Delivery && developmentRequest(r.sessionMeta) == "" {
+			report, err := workerInputReportTool(snapshot, &blocker)
+			if err != nil {
+				return "", err
+			}
+			items = append(items, report)
+			prompt += " If missing user-only data prevents completion, call worker_needs_input with the exact gap and observed effects, then finish. Only the coordinator can ask the user."
+		}
 		for _, tool := range items {
 			allowed[tool.Definition.Name] = true
 		}
@@ -211,13 +220,15 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding projects.ThreadBindi
 			gateway.onToolDecision = documents.decidingRequest
 		}
 		authorize := flruntime.EffectAuthorizationGateFunc(func(execution context.Context, req flruntime.EffectAuthorizationRequest, effect flruntime.AuthorizedEffect) (flruntime.EffectDispatchResult, error) {
-			if ctx.Err() != nil || !allowed[req.ToolName] || req.Permission.Mode != fltools.PermissionAllow || check(execution) != nil {
+			if blocker.Load() != nil || ctx.Err() != nil || !allowed[req.ToolName] || req.Permission.Mode != fltools.PermissionAllow || check(execution) != nil {
 				return flruntime.EffectDispatchResult{}, ErrProjectThreadScope
 			}
 			revision := floretEffectPolicyRevision(binding.ThreadID, snapshot)
 			proof := flruntime.EffectAuthorizationProof{EffectAttemptID: req.EffectAttemptID, RequestFingerprint: req.RequestFingerprint, ThreadID: req.ThreadID, TurnID: req.TurnID, RunID: req.RunID, ToolCallID: req.ToolCallID, PolicyRevision: revision, AuditReference: "project_worker:" + workID + ":" + req.EffectAttemptID, AuditHash: floretEffectAuditHash(req, snapshot, revision, ""), AuthorizedAt: time.Now()}
-			if err := store.RecordRediStep(execution, workID, req.ToolName); err != nil {
-				return flruntime.EffectDispatchResult{}, err
+			if req.ToolName != workerInputTool {
+				if err := store.RecordRediStep(execution, workID, req.ToolName); err != nil {
+					return flruntime.EffectDispatchResult{}, err
+				}
 			}
 			bound, cancel := context.WithCancel(execution)
 			stop := context.AfterFunc(ctx, cancel)
@@ -245,6 +256,15 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding projects.ThreadBindi
 		reply, err := conversation.send(ctx, agent, workID, flruntime.UserInput{Text: string(input), Context: rules})
 		if err != nil {
 			return "", err
+		}
+		if b := blocker.Load(); b != nil {
+			if err := check(ctx); err != nil {
+				return "", err
+			}
+			if err := store.RecordRediStep(ctx, workID, workerInputTool); err != nil {
+				return "", err
+			}
+			return "", b
 		}
 		if strings.TrimSpace(reply.Text) == "" {
 			return "", errors.New("empty Worker response")

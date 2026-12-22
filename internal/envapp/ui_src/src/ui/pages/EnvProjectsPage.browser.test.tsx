@@ -84,6 +84,8 @@ let mcpUnavailable = false;
 const mobileItem = {work_item_id: 'work-mobile', role_id: roleDeveloper.id, latest_thread_id: 'thread-c', repository_id: 'repo-main', goal: 'Mobile shell', acceptance_criteria: 'Pass navigation tests', status: 'running'};
 const initialItems = [mobileItem, ...initialThreads.slice(0, 2).map(thread => ({ ...mobileItem, role_id: thread.project_role_id, work_item_id: `work-${thread.thread_id}`, latest_thread_id: thread.thread_id, goal: thread.title }))];
 let workItems = initialItems;
+let question: Record<string,unknown> | undefined;
+const replies: unknown[] = [];
 const runningWorker = { work_id: 'worker-1', work_item_id: mobileItem.work_item_id, role_id: roleDeveloper.id, thread_id: 'thread-c', worker_agent_id: 'claude_code', task: 'Review navigation', status: 'running' };
 let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?: {phase: string; since_ms: number} }> = [runningWorker];
 let workLoads = 0;
@@ -215,6 +217,13 @@ function bind() {
         if (route === '/worker-1/1') return json({sealed:true,complete:true,last_seq:2,chunks:[{seq:2,text:' · second part'}]});
         throw new Error('Unexpected output cursor');
       }
+      if (path.endsWith('/questions')) return json({questions:question?[question]:[],attention:[]});
+      if (path.endsWith('/questions/pending') && init?.method==='POST') {
+        expect(new Headers(init.headers).get('X-Redeven-Project-ID')).toBe(projectID);
+        replies.push(JSON.parse(String(init.body)));
+        question={...question,state:'delivered'};
+        return json(question);
+      }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers`) return workerStatus === 200 ? json(workerRows) : new Response(null,{status:workerStatus});
       if (path === `/_redeven_proxy/api/projects/${projectID}/work-items`) { workLoads++; return json(workItems); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
@@ -301,6 +310,13 @@ function bind() {
   });
 }
 
+async function openWorker(goal:string) {
+  const back=host.querySelector<HTMLButtonElement>('.pr-worker-back');
+  if (back) await page.elementLocator(back).click();
+  else await page.getByRole('button',{name:'Worker status',exact:true}).click();
+  await page.getByRole('tabpanel').getByText(goal,{exact:true}).click();
+}
+
 function mount(width = 1280, writable = () => true, activity = () => 'projects') {
   const [phase, setPhase] = createSignal<'pending' | 'ready'>('pending');
   host = document.createElement('div');
@@ -358,6 +374,7 @@ afterEach(() => {
   mcpUnavailable = false;
   workerRows = [runningWorker];
   handoffs = [];
+  question=undefined; replies.length=0;
   workLoads = 0; workerStatus = detailStatus = libraryStatus = 200; detailGate = undefined; libraryRows = undefined;
   workItems = initialItems;
   projectWrites = []; createGate = undefined; createStatus = 200;
@@ -428,7 +445,7 @@ it('navigates by conversation identity and keeps internal execution out of the r
   await rail.getByRole('button',{name:/Offline calculator/}).last().click();
   expect(chat()).toBe('unrelated');
   await rail.getByRole('button',{name:/Offline calculator/}).first().click();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(work.goal);
   await expect.element(page.getByRole('tabpanel').getByText('Work item · Failed',{exact:true})).toBeVisible();
   expect(chat()).toBe(source.thread_id);
   const draft = page.getByRole('textbox',{name:'Project draft'});
@@ -497,17 +514,51 @@ it('keeps the role conversation independent of parallel work and later follow-up
   await draft.fill('New independent question');
   expect(host.querySelector('.pr-conversation__head')?.textContent).not.toMatch(/Main|Acceptance criteria|Failed/);
   expect(group.element().textContent).not.toContain('Failed');
-  await page.getByRole('button',{name:'Work · 2'}).click();
+  await openWorker(mobileItem.goal);
   const panel = page.getByRole('tabpanel');
   await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
-  await panel.getByRole('combobox',{name:'Execution'}).click();
-  await page.getByRole('option',{name:'Compare desktop'}).click();
+  await openWorker(second.goal);
   await panel.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(panel.getByText('Pass navigation tests')).toBeVisible();
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
   await expect.element(draft).toHaveValue('New independent question');
   expect(createBody).toBeUndefined();
+});
+
+it.each([1280,320])('shares a pending question with its Worker and keeps chat available at %ipx',async width=>{
+  const first={...mobileItem,role_id:roleArchitect.id,latest_thread_id:'thread-a',last_run_id:'worker-1'};
+  workItems=[first,initialItems[1]];
+  question={question_id:'pending',thread_id:'thread-a',turn_id:'dispatch',run_id:'first',role_id:roleArchitect.id,
+    work_item_id:first.work_item_id,related_work_id:first.last_run_id,title:'Choose destination',state:'pending',questions:[
+      {id:'location',label:'Where?',kind:'select_or_write',options:[{id:'default',label:'Local folder'}]},
+      {id:'contents',label:'Which files?',kind:'select',options:[{id:'new',label:'Start empty'}]},
+    ]};
+  await page.viewport(width,780);seedSelection();mount(width);
+  const chat=page.getByRole('textbox',{name:'Project draft'});
+  await chat.fill('Keep this draft');
+  const card=page.getByRole('region',{name:'Choose destination'});
+  await card.getByText('Local folder').click();
+  await card.getByText('Write an answer').click();
+  await expect.element(card.getByRole('button',{name:'Next'})).toBeDisabled();
+  await card.getByRole('textbox').fill('calculator-standalone');
+  await card.getByRole('button',{name:'Next'}).click();
+  await page.getByRole('button',{name:'Worker status',exact:true}).click();
+  const panel=page.getByRole('tabpanel');
+  await expect.element(panel.getByText('Reply needed')).toBeVisible();
+  await panel.getByText(first.goal,{exact:true}).click();
+  await expect.element(panel.getByText('2 / 2')).toBeVisible();
+  await panel.getByRole('button',{name:'Previous'}).click();
+  await expect.element(panel.getByRole('textbox',{name:'Where?'})).toHaveValue('calculator-standalone');
+  await panel.getByRole('button',{name:'Next'}).click();
+  await panel.getByText('Start empty').click();
+  await expect.element(chat).toHaveValue('Keep this draft');
+  expect(replies).toHaveLength(0);
+  await panel.getByRole('button',{name:'Submit answers'}).click();
+  await expect.element(panel.getByText('Answered')).toBeVisible();
+  expect(replies).toEqual([{answers:[{id:'location',text:'calculator-standalone'},{id:'contents',option_id:'new'}]}]);
+  await page.getByRole('button',{name:'Worker status',exact:true}).click();
+  await expect.element(chat).toHaveValue('Keep this draft');
 });
 
 it('opens the exact dispatched attempt from a handoff without moving the conversation', async () => {
@@ -1208,7 +1259,7 @@ it.each(['completed', 'cancelled'])('reconciles a %s specialist turn with its re
   expect(draft.element()).toBe(node); await expect.element(draft).toHaveValue('Keep planning');
   await page.getByRole('button',{name:/Mobile shell/}).click();
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(mobileItem.goal);
   await expect.element(page.getByRole('tabpanel').getByText('Awaiting review',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText(outcome === 'completed' ? 'Original report' : 'Follow-up after interruption')).toBeVisible();
@@ -1425,7 +1476,7 @@ it.each([1200, 360])('inspects child work and its parent beside the same convers
   if (width === 360) await page.getByRole('button',{name:'Roles and work'}).click();
   await page.getByRole('button',{name:'Release review',exact:true}).click();
   if (width === 360) await expect.element(page.getByRole('main')).toHaveFocus();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(root.goal);
   await expect.element(page.getByRole('tabpanel').getByText('Verified 1/2')).toBeVisible();
   const group = page.getByRole('button',{name:'Subtasks · 2'});
   (group.element() as HTMLButtonElement).focus();
@@ -1482,7 +1533,7 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await draft.fill('Still typing');
   await expect.element(draft).toHaveValue('Still typing');
   await expect.element(page.getByRole('tabpanel')).not.toBeInTheDocument();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(mobileItem.goal);
   const panel = page.getByRole('tabpanel');
   await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
@@ -1531,7 +1582,7 @@ it('groups running workers under their source work after the Redi turn ends', as
   const identity = () => header.querySelector('.pr-role-mark,.pr-worker-icon,.pr-worker-parent,.pr-status');
   await expect.poll(identity).toBeNull();
   expect(header.getBoundingClientRect().height).toBeLessThanOrEqual(41);
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(mobileItem.goal);
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
   host.style.width = '720px';
@@ -1578,16 +1629,16 @@ it('keeps a continuation draft inside one work item while the same role works on
   workItems = [mobileItem, {...mobileItem, work_item_id: 'work-desktop', goal: 'Desktop shell', latest_thread_id: 'other-thread', status: 'interrupted'}];
   await page.viewport(1280, 900); seedSelection(); mount();
   await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Desktop shell',exact:true}).click();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker('Desktop shell');
   await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   const draft = page.getByRole('textbox', {name:'Project draft'});
   await draft.fill('Inspect the partial desktop edit');
   await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Mobile shell',exact:true}).click();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker(mobileItem.goal);
   await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   await expect.element(draft).toHaveValue('');
   await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Desktop shell',exact:true}).click();
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker('Desktop shell');
   await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   await expect.element(draft).toHaveValue('Inspect the partial desktop edit');
   expect(createBody).toBeUndefined();
@@ -2464,7 +2515,7 @@ it('links shared infrastructure resources and queries their other Projects', asy
 
 it('keeps focus, open criteria and the composer mounted through a real polling interval', async () => {
   await page.viewport(1120, 800); seedSelection(); mount(1120);
-  await page.getByRole('button',{name:'Work · 1'}).click();
+  await openWorker('Data model');
   const criteria = page.getByRole('button', { name: 'Acceptance criteria' });
   await criteria.click();
   const draft = page.getByRole('textbox', { name: 'Project draft' });

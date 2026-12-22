@@ -89,7 +89,7 @@ func TestRoleHomeMigrationAndConcurrentAdmission(t *testing.T) {
 	role := workspace.Roles[0]
 	bindTestThread(t, ctx, store, owner, project, role.ID, 1, "prior")
 	bindTestThread(t, ctx, store, owner, project, role.ID, 1, "recent")
-	if _, err = store.db.Exec("UPDATE project_threads SET created=1 WHERE thread_id='prior'; DROP TABLE project_role_models; DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; DROP TABLE project_worker_review_notes; DROP TABLE project_role_homes; PRAGMA user_version=25"); err != nil {
+	if _, err = store.db.Exec("UPDATE project_threads SET created=1 WHERE thread_id='prior'; DROP TABLE project_questions; DROP TABLE project_role_models; DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; DROP TABLE project_worker_review_notes; DROP TABLE project_role_homes; PRAGMA user_version=25"); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.Close(); err != nil {

@@ -1,3 +1,6 @@
+import { FlowerThreadStatusIcon } from '../../../../../flower_ui/src/FlowerThreadStatus';
+import { createProjectQuestions, type ProjectQuestions } from './ProjectQuestions';
+import { questionText } from '../i18n/locales/projectQuestions';
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 import { Mail } from 'lucide-solid';
@@ -72,7 +75,7 @@ function workState(item: WorkItem) {
   if (item.status !== 'open' || !item.assignment_status) return item.status;
   switch (item.assignment_status) {
     case 'completed': return 'review';
-    case 'attention_required': return 'waiting_user';
+    case 'attention_required': return 'review';
     case 'pending': return 'accepted';
     case 'yielded': return 'open';
     default: return item.assignment_status;
@@ -91,6 +94,7 @@ function groupCount(item: WorkItem) {
 function workLabel(i18n: ReturnType<typeof useI18n>, item: WorkItem) {
   if (item.user_editing) return handoffText[i18n.locale()].editing;
   if (item.status === 'review' && item.last_run_id && !item.reviewed_and_acknowledged) return collaboration[i18n.locale()].pending;
+  if (item.needs_coordination || item.assignment_status==='attention_required' && item.status==='open') return questionText[i18n.locale()].coordinate;
   if (item.child_count && workState(item) === 'open') {
     return `${i18n.t('projectWork.verified')} ${groupCount(item)}`;
   }
@@ -180,15 +184,17 @@ function recoverableRead(reason: unknown) {
 }
 
 type TerminalTarget = import('../widgets/TerminalRediPane').TerminalProjectTarget;
-function ScopedExecution(props: { project: string; item: WorkItem; writable: boolean }) {
+function ScopedExecution(props: { project: string; item: WorkItem; writable: boolean; thread:string; questions:ProjectQuestions }) {
   const env = useEnvContext();
   const i18n = useI18n();
   const drafts = env.flowerDraftCoordinator ?? createFlowerComposerDraftCoordinator();
   onCleanup(() => { if (!env.flowerDraftCoordinator) drafts.dispose(); });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
-    get scope() { return 'project:' + props.project + ':execution:' + props.item.latest_thread_id; },
-    get threadID() { return props.item.latest_thread_id; },
+    decisionPlacement: 'timeline',
+    get scope() { return 'project:' + props.project + ':execution:' + props.thread; },
+    get threadID() { return props.thread; },
+    renderTurnAttachment: (thread,turn,run) => <props.questions.Cards thread={thread} turn={turn} run={run}/>,
     renderEmpty: ({setup}) => <div class="pr-role-start">{props.writable && setup}</div>,
     get fullAccessScope() { return {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')}; },
     allowFork: false,
@@ -202,6 +208,8 @@ function ScopedExecution(props: { project: string; item: WorkItem; writable: boo
 }
 
 function ProjectWorkFacts(props: {
+  questions: ProjectQuestions;
+  attention?: ProjectThread;
   projectID: string;
   item: WorkItem;
   items: WorkItem[];
@@ -219,6 +227,8 @@ function ProjectWorkFacts(props: {
   const repository = () => props.repositories.find(repo => repo.id === props.item.repository_id);
   const criteriaID = createUniqueId();
   const [executionOpen, setExecutionOpen] = createSignal(false);
+  const attentionThread = () => props.attention?.thread_id;
+  createEffect(on(attentionThread, thread => {if (thread && props.item.execution_thread_id) setExecutionOpen(true);}));
   const [criteriaOpen, setCriteriaOpen] = createSignal(false);
   const [groupOpen, setGroupOpen] = createSignal(false);
   const groupID = createUniqueId();
@@ -270,7 +280,8 @@ function ProjectWorkFacts(props: {
     </div>
     <Show when={props.item.delivery_status && props.item.status === 'open' && props.item.delivery_status !== 'admitted'}><p role="alert" class="mt-2 text-xs">{i18n.t('projectDelivery.unknown')}</p></Show>
     <Show when={executionOpen() && props.item.execution_thread_id && props.item.latest_thread_id} keyed>{_thread =>
-      <ScopedExecution project={props.projectID} item={props.item} writable={props.writable && !!props.item.delivery_status && props.item.status !== 'verified'} />
+      <ScopedExecution project={props.projectID} item={props.item} thread={attentionThread() || props.item.latest_thread_id} questions={props.questions}
+        writable={props.writable && !!props.item.delivery_status && props.item.status !== 'verified'} />
     }</Show>
     <Show when={evidenceOpen() && props.item.has_evidence}><ProjectEvidence project={props.projectID} item={props.item} path={repository()?.path} writable={props.writable} close={() => setEvidenceOpen(false)} /></Show>
   </section>;
@@ -333,7 +344,8 @@ function ProjectFlowerConversation(props: {
   revealPanel: () => JSX.Element;
   active: boolean;
   item?: WorkItem;
-  linked: WorkItem[];
+  workerStatus: () => JSX.Element;
+  questions: ProjectQuestions;
   projectID: string;
   configure:boolean;
   saving:boolean;
@@ -448,10 +460,6 @@ function ProjectFlowerConversation(props: {
     <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" composerElsewhere={props.archived}>
         <Show when={message()}><div role="status" class="pr-model-notice">{message()}</div></Show>
         <Show when={props.archived && props.sidebar.compact()}><div class="pr-archive-notice" role="status"><ArchiveIcon size={15} /><bdi class="truncate">{props.projectName}</bdi>{i18n.t('projectArchive.readOnly')}</div></Show>
-        <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && parts.threadID() === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
-          <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!parts.conversationBusy?.()} team={props.team} repositories={props.repositories}
-            inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
-        }</Show>
     </FlowerConversationLayout>
     {parts.actionOverlays}
   </div>;
@@ -572,15 +580,26 @@ function ProjectFlowerConversation(props: {
       );
     },
   };
+  const handoffs = createWorkerHandoffs({
+      project: () => props.projectID, thread: () => props.thread?.thread_id, items: () => props.items,
+      snapshot: () => props.workerSnapshotAt, unavailable: () => props.itemsFailed,
+      selected: () => props.inspectedRun, status: state => i18n.t(workStatusKey(state)), inspect: props.inspect,
+    });
   const embedded: FlowerEmbeddedConversation = {
     modelPreference: preference,
     get companionControl(){return !props.item && props.configure && !props.readOnly ? companion : undefined;},
     controlledThread: true,
-    renderTurnAttachment: createWorkerHandoffs({
-      project: () => props.projectID, thread: () => props.thread?.thread_id, items: () => props.items,
-      snapshot: () => props.workerSnapshotAt, unavailable: () => props.itemsFailed,
-      selected: () => props.inspectedRun, status: state => i18n.t(workStatusKey(state)), inspect: props.inspect,
-    }),
+    decisionPlacement: 'timeline',
+    renderTimelineEnd: threadID => (
+      <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && threadID === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
+        <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!activeParts()?.conversationBusy?.()} team={props.team} repositories={props.repositories}
+          inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
+      }</Show>
+    ),
+    renderTurnAttachment: (thread,turn,run) => <>
+      {handoffs(thread,turn,run)}
+      <props.questions.Cards thread={thread} turn={turn} run={run}/>
+    </>,
     get terminal() { return props.readOnly ? undefined : props.terminalTarget?.composer; },
     get progressPlacement(): 'conversation' | 'composer' { return props.archived ? 'conversation' : 'composer'; },
     get allowFork() { return !props.readOnly; },
@@ -621,15 +640,9 @@ function ProjectFlowerConversation(props: {
             assist={props.role?.manager && !props.item && !hasDraft() && activeParts()?.modelID?.() && !activeParts()?.conversationBusy?.() ? compose : undefined}
             inspect={(role,source,goal) => setDelivery({scope:embedded.scope,role,source,goal,repository:'',model:activeParts()?.modelID?.() ?? ''})} />}</Show></div>
           {props.revealPanel()}
+          {props.workerStatus()}
         </div>
-        <Show when={props.role?.disabled || props.linked.length}><div class="pr-meta">
-          <Show when={props.role?.disabled}><span class="pr-status">{i18n.t('projectManager.disabled')}</span></Show>
-          <Show when={props.linked.length}>
-            <button type="button" class="pr-criteria-toggle" onClick={() => props.inspect(props.linked)}>
-              <Layers size={14}/>{i18n.t('projectWork.title')} · {props.linked.length}<ChevronRight size={12}/>
-            </button>
-          </Show>
-        </div></Show>
+        <Show when={props.role?.disabled}><div class="pr-meta"><span class="pr-status">{i18n.t('projectManager.disabled')}</span></div></Show>
       </div>
     </header>
     <Show when={props.role} fallback={<div class="grid flex-1 place-items-center text-muted-foreground">{i18n.t('projects.rolesEmpty')}</div>}>
@@ -652,7 +665,8 @@ export default function EnvProjectsPage() {
   let page!: HTMLDivElement;
   // Restoring display restarts CSS keyframes. Settle only workspace entrances
   // before paint, leaving live status, portraits and embedded views alone.
-  createEffect(on(useViewActivation().visible, visible => {
+  const pageVisible = useViewActivation().visible;
+  createEffect(on(pageVisible, visible => {
     if (!visible) return;
     for (const animation of page.getAnimations({subtree:true})) {
       if (animation instanceof CSSAnimation && entryAnimations.has(animation.animationName)) animation.finish();
@@ -697,15 +711,13 @@ export default function EnvProjectsPage() {
   }
   const archivable = (id: string) => {
     const row = conversations().get(id);
-    return row && !activeRunStatuses.has(row.thread.run_status) && row.work.every(item => item.status === 'verified' && !item.unread_update);
+    return row && !questions.open().some(q=>q.thread_id===id) && !activeRunStatuses.has(row.thread.run_status) && row.work.every(item => item.status === 'verified' && !item.unread_update);
   };
   const archivedThread = (id: string) => preferences()[id] === 'archived' && archivable(id);
   let positions: Record<string,Position> = {};
-  const [inspection, setInspection] = createSignal<string[]>([]);
   const [inspectedID, setInspectedID] = createSignal('');
   const [chosenRun, chooseRun] = createSignal('');
-  const inspectedItems = createMemo(() => items().filter(item => inspection().includes(item.work_item_id)));
-  const inspected = () => inspectedItems().find(item => item.work_item_id === inspectedID()) ?? inspectedItems()[0];
+  const inspected = createMemo(() => items().find(item => item.work_item_id === inspectedID()));
   let deliveryRevision = 0;
   const [itemsLoaded, setItemsLoaded] = createSignal(false);
   const [itemsFailed, setItemsFailed] = createSignal(false);
@@ -827,7 +839,7 @@ export default function EnvProjectsPage() {
   const open = (id: string) => batch(() => {
     setArchiveOpen(false);
     panels.reset();
-    setInspection([]);
+    setInspectedID(''); chooseRun('');
     chooseRun('');
     positions = {};
     setHomes(undefined); setSeparate(false);
@@ -1318,19 +1330,89 @@ export default function EnvProjectsPage() {
     setNewRoleConversation(true);
     focusConversation();
   });
+  const labels = () => questionText[i18n.locale()];
+  const questions = createProjectQuestions(() => access()?.phase==='ready' ? selected() : '',
+    id => canExecute() && team().some(member=>member.id===id && !member.disabled), pageVisible);
+  const waiting = createMemo(() => new Set([
+    ...questions.open().map(q=>q.work_item_id), ...questions.attention().map(t=>t.work_item_id),
+  ].filter(Boolean)));
+  const priority = (work:WorkItem) => {
+    if (waiting().has(work.work_item_id) || workState(work)==='waiting_user') return 0;
+    if (work.unread_update) return 1;
+    if (work.status==='running' || work.queued_worker) return 2;
+    return ['verified','cancelled'].includes(work.status) ? 4 : 3;
+  };
+  const [workerQuery,setWorkerQuery] = createSignal('');
+  createEffect(on(selected,()=>setWorkerQuery('')));
+  const sorted = createMemo(()=>{
+    const term=workerQuery().trim().toLocaleLowerCase();
+    return items().filter(work=>!term || [work.goal, displayName(team().find(role=>role.id===work.role_id)),
+      work.last_worker_agent_id,work.queued_worker?.worker_agent_id].join(' ').toLocaleLowerCase().includes(term))
+      .sort((a,b)=>priority(a)-priority(b));
+  });
+  const requests = createMemo(()=>questions.open().filter(q=>!q.work_item_id || !items().some(item=>item.work_item_id===q.work_item_id)));
+  const native = createMemo(()=>questions.attention().filter(t=>!t.work_item_id || !items().some(item=>item.work_item_id===t.work_item_id)));
+  const count = () => requests().length + native().length + items().filter(item=>priority(item)===0).length;
+  function showWorkers() {
+    batch(()=>{setInspectedID(''); chooseRun(''); panels.open('runs'); questions.reload();});
+  }
+  function WorkerStatus() {
+    const expanded = () => panels.active()==='runs';
+    const unread = () => items().some(work=>work.unread_update);
+    const label = () => [labels().status,count() ? String(count()) : '',unread() ? workProgress[i18n.locale()].unread : ''].filter(Boolean).join(' · ');
+    return <button type="button" class="pr-icon pr-worker-status flower-thread-status-toggle flower-header-icon-button"
+      aria-expanded={expanded()} aria-controls={expanded() ? panels.runsID : undefined} title={label()} aria-label={labels().status} aria-description={label()}
+      onClick={()=>expanded()?panels.collapse():showWorkers()} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();showWorkers();}}}>
+      <FlowerThreadStatusIcon/>
+      <Show when={count()} fallback={<Show when={unread()} fallback={<Show when={workers()?.length}><span class="pr-status-running"/></Show>}><span class="pr-status-unread"/></Show>}>
+        <small aria-hidden="true">{count()>99?'99+':count()}</small>
+      </Show>
+    </button>;
+  }
+  function WorkerList() {
+    return <div class="pr-worker-list">
+      <Show when={itemsFailed() || workerFailed() || questions.failed()}><div role="status">{i18n.t('projectRole.unavailable')}<Button size="sm" variant="ghost" onClick={()=>{refreshWork?.();questions.reload();}}>{i18n.t('common.actions.retry')}</Button></div></Show>
+      <Show when={native().length || requests().length}>
+        <h2>{labels().requests}</h2>
+        <For each={native()}>{thread=><button type="button" class="pr-request-link" onClick={()=>{selectThread(thread);panels.uncover();}}>
+          <strong>{thread.run_status==='waiting_approval'?labels().approval:labels().pending}</strong>
+          <bdi>{thread.title || displayName(team().find(member=>member.id===thread.project_role_id))}</bdi><ChevronRight size={14}/>
+        </button>}</For>
+        <For each={requests()}>{q=><questions.Card question={q}/>}</For>
+      </Show>
+      <h2>{labels().workers} · {sorted().length}</h2>
+      <Show when={items().length>8 || workerQuery()}>
+        <Input size="sm" aria-label={labels().workers} placeholder={i18n.t('floeControls.searchPlaceholder')} leftIcon={<Search size={15}/>}
+          value={workerQuery()} onInput={event=>setWorkerQuery(event.currentTarget.value)} />
+      </Show>
+      <Show when={itemsLoaded() && !sorted().length && !itemsFailed()}><p>{i18n.t('projectWork.empty')}</p></Show>
+      <For each={sorted()}>{work=>{
+        const live=()=>workersByItem().get(work.work_item_id);
+        const agent=()=>live()?.worker_agent_id || work.queued_worker?.worker_agent_id || work.last_worker_agent_id;
+        const state=()=>work.status==='running' && (!live()||workerFailed()) ? 'unknown' : workState(work);
+        const pending=()=>waiting().has(work.work_item_id);
+        const approval=()=>questions.attention().some(t=>t.work_item_id===work.work_item_id && t.run_status==='waiting_approval');
+        return <button type="button" class="pr-worker-entry" data-work={work.work_item_id} data-waiting={pending()} onClick={()=>selectWork(work)}>
+          <span class="pr-worker-icon"><Show when={agent()} fallback={<Layers size={16}/>}>{id=><ProjectWorkerMark agent={id()}/>}</Show></span>
+          <span><bdi>{work.goal}</bdi><small>{[displayName(team().find(member=>member.id===work.role_id)),agent() && projectWorkerName(agent()!)].filter(Boolean).join(' · ')}</small></span>
+          <span class="pr-worker-phase">
+            <Show when={work.unread_update}><span class="pr-status-unread" role="img" title={workProgress[i18n.locale()].unread} aria-label={workProgress[i18n.locale()].unread}/></Show>
+            <Show when={live() && !workerFailed()}><ProjectRunActivity/></Show>
+            {pending() ? (approval()?labels().approval:labels().pending) : state()==='unknown' ? i18n.t('projectRole.unavailable') : workLabel(i18n,work)}
+          </span>
+        </button>;
+      }}</For>
+    </div>;
+  }
   function inspectWorks(works: WorkItem[], attempt = '') {
     if (!works.length) return;
     batch(() => {
-      setInspection(works.map(work => work.work_item_id));
       setInspectedID(works[0].work_item_id);
       chooseRun(attempt);
       setFeatures(false);
       panels.open('runs');
     });
   }
-  createEffect(() => {
-    if (!inspected()) untrack(panels.dismissRuns);
-  });
   const selectWork = (work: WorkItem) => inspectWorks([work]);
   const openDelivery = (work: WorkItem, navigate = true) => batch(() => {
     deliveryRevision++;
@@ -1570,9 +1652,9 @@ export default function EnvProjectsPage() {
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}
                   sources={{add:addSource, canConnect:canExecute(), manage:panels.open, count:featureCount, preview:sourcePreview, link:trigger => edit('repository',undefined,trigger)}}
-                  role={role()} item={selectedItem()} linked={conversations().get(roleThreadID())?.work.filter(item => !item.parent_work_item_id) ?? []} thread={selectedRoleThread()} repositories={detail().repositories}
+                  role={role()} item={selectedItem()} workerStatus={WorkerStatus} questions={questions} thread={selectedRoleThread()} repositories={detail().repositories}
                   workerSnapshotAt={workerSnapshotAt()} itemsFailed={itemsFailed()}
-                  onThreadAccepted={acceptRoleThread} onThreadSettled={() => { refreshThreads(value => value + 1); refreshWork?.(); }}
+                  onThreadAccepted={acceptRoleThread} onThreadSettled={() => { questions.reload(); refreshThreads(value => value + 1); refreshWork?.(); }}
                   inspect={inspectWorks} inspectedRun={panels.active() === 'runs' ? chosenRun() || inspected()?.queued_worker?.work_id || inspected()?.last_run_id : undefined}
                   readOnly={detail().project.archived || !!role()?.disabled || !canWrite() || (!!selectedItem() && itemsFailed())} />
               </Show>
@@ -1581,25 +1663,34 @@ export default function EnvProjectsPage() {
           <panels.Panels render={(id, displayed) => <>
           <Show when={id === 'work'}><ProjectWorkList items={items()} team={team()} repositories={detail().repositories} loading={!itemsLoaded()} failed={itemsFailed()}
             state={workState} statusKey={workStatusKey} label={row => workLabel(i18n,row)} open={selectWork} /></Show>
+          <Show when={id === 'runs' && displayed() && !inspected()}><WorkerList/></Show>
           <Show when={id === 'runs' && displayed() && inspected()?.work_item_id} keyed>{item => {
             const [displayedRunStatus, setDisplayedRunStatus] = createSignal<string>();
             const queued = () => inspected()?.queued_worker && (!chosenRun() || chosenRun() === inspected()?.queued_worker?.work_id);
-            createEffect(on(chosenRun, attempt => {
-              const current = inspected();
-              if (current?.unread_update && (!attempt || attempt === current.last_run_id)) void markSeen(current);
-            }));
             return <>
-            <Show when={inspectedItems().length > 1} fallback={<h2 class="pr-run-title" title={inspected()?.goal}>{inspected()?.goal}</h2>}>
-              <ProjectSelect ariaLabel={runText[i18n.locale()].title} value={item} options={inspectedItems().map(work => ({value:work.work_item_id,label:work.goal}))}
-                onChange={next => batch(() => { setInspectedID(next); chooseRun(''); })} />
-            </Show>
-            <ProjectWorkFacts displayedRunStatus={displayedRunStatus()} projectID={detail().project.id} item={inspected()!} items={items()} team={team()} repositories={detail().repositories}
+            <button type="button" class="pr-criteria-toggle pr-worker-back" onClick={showWorkers}><ChevronRight class="rotate-180" size={14}/>{labels().workers}</button>
+            <h2 class="pr-run-title" title={inspected()?.goal} ref={element=>{
+              createEffect(()=>{
+                const row=inspected(); const update=row?.unread_update;
+                if (!row || !update || row.last_run_id || chosenRun() || panels.active()!=='runs') return;
+                const observer=new IntersectionObserver(entries=>{
+                  if (!entries.some(entry=>entry.isIntersecting) || document.visibilityState!=='visible' || element.closest('[inert]')) return;
+                  if (row===inspected() && row.unread_update===update && !row.last_run_id) void markSeen(row);
+                  observer.disconnect();
+                });
+                observer.observe(element);
+                onCleanup(()=>observer.disconnect());
+              });
+            }}>{inspected()?.goal}</h2>
+            <questions.Cards item={item} attempt={chosenRun() || inspected()?.last_run_id}/>
+            <ProjectWorkFacts questions={questions} attention={questions.attention().find(t=>t.work_item_id===item && (!chosenRun() || chosenRun()===inspected()?.last_run_id))} displayedRunStatus={displayedRunStatus()} projectID={detail().project.id} item={inspected()!} items={items()} team={team()} repositories={detail().repositories}
               source={conversations().get(inspected()?.source_thread_id ?? inspected()?.execution_scope?.source_thread ?? '')?.thread}
               writable={canExecute() && !itemsFailed() && team().some(member => member.id === inspected()?.role_id && !member.disabled)}
               openWork={selectWork} openSource={selectThread} onContinue={() => startRoleConversation(team().find(member => member.id === inspected()?.role_id),inspected())} />
             <Show when={canExecute() && queued() && inspected()?.queued_worker}>{pending => <Button size="sm" variant="ghost" disabled={workerFailed() || itemsFailed() || stopPending().includes(pending().work_id)} onClick={() => void stopWorker(pending().work_id,true)}><X size={13}/>{i18n.t('common.actions.cancel')}</Button>}</Show>
             <Show when={!(chosenRun() && queued()) && (chosenRun() || inspected()?.last_run_id || inspectedWorker())}>
-              <ProjectRuns project={detail().project.id} item={item} chosen={chosenRun()} choose={chooseRun} onStatus={setDisplayedRunStatus} onSettled={() => refreshWork?.()} latest={inspected()?.last_run_id} state={inspected()?.status}
+              <ProjectRuns project={detail().project.id} item={item} chosen={chosenRun()} choose={chooseRun} onStatus={setDisplayedRunStatus} update={inspected()?.unread_update}
+                seen={update=>{const row=inspected(); if(row?.unread_update===update && panels.active()==='runs') void markSeen(row);}} onSettled={() => refreshWork?.()} latest={inspected()?.last_run_id} state={inspected()?.status}
                 goal={inspected()!.goal} acknowledged={inspected()?.worker_acknowledged} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)}
                 controls={run => <Show when={canExecute() && inspectedWorker()?.work_id === run}>
                   <Button size="sm" variant="ghost" class="pr-stop" disabled={workerFailed() || itemsFailed() || stopPending().includes(run)} onClick={() => void stopWorker(run)}><Stop size={12}/>{i18n.t('common.actions.stop')}</Button>

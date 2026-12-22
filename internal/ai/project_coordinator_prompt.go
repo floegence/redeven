@@ -41,6 +41,9 @@ func coordinatorPrompt(binding projects.ThreadBinding, tools []ToolDef, unattend
 	if has("capability_lookup") {
 		lines = append(lines, "Look up only needed routing metadata. Omit the repository for standalone work. Match exact linked checkouts; never substitute a target. Only Redi Workers can receive selected materials, web access or minimal extension keys. External CLIs use their own capabilities. The role has one configured Worker. Omit worker_agent_id. If the binding cannot handle the requested inputs, report the limitation.")
 	}
+	if has("project_ask") {
+		lines = append(lines, "Check available facts before asking. Use project_ask instead of user_ask for ordinary missing user choices. Resolve a Worker needs_input report from evidence first. Post only the remaining question, then finish the turn or continue independent work. Leave the dependent item paused. Never treat an unrelated message as an answer. A project answer only supplies data: check current scope, targets and the last attempt again. Never infer authorization, retry an uncertain effect or redirect an existing checkout.")
+	}
 	if has("project_prepare_delivery") {
 		lines = append(lines, "For a new code change requiring approval use project_prepare_delivery once, not direct dispatch. Preview is not permission.")
 	}

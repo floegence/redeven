@@ -375,6 +375,20 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err != nil || !acknowledged.WorkerAcknowledged || acknowledged.WorkerReviewed || acknowledged.Status != "interrupted" {
 		t.Fatal("receipt changed review or attempt status", acknowledged, err)
 	}
+	binding, _, err := store.Thread(ctx, owner, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := store.PublishQuestion(ctx, owner, binding, "clarify", "origin", "ask", "post", Ask{Request: "destination", Title: "Directory", Item: alpha, Attempt: "first", Fields: []QuestionField{{ID: "dir", Label: "Where?", Kind: "write"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reserve("new-alpha", alpha, "blocked", "first", first); !errors.Is(err, ErrConflict) {
+		t.Fatal("outstanding question allowed a successor", err)
+	}
+	if _, err = store.AnswerQuestion(ctx, owner, project, q.ID, "generation", Reply{Dismiss: true}); err != nil {
+		t.Fatal(err)
+	}
 	models := workspace.Roles[1].Models
 	models.Worker = "new-model"
 	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Revision: 4, RequestID: uuid.NewString(), Models: &models}); err != nil {
@@ -581,7 +595,7 @@ func TestProjectWorkerActivityMigrationV26(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec("DROP TABLE project_role_models; DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
+	if _, err := store.db.Exec("DROP TABLE project_questions; DROP TABLE project_role_models; DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {
