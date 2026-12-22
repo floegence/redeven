@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -35,7 +35,7 @@ Schema 28 stores optional role greetings separately from versioned instructions.
 
 Project managers and specialists coordinate, not execute. Clarification, progress, decisions and project administration need no Worker. Delegate research, source analysis, writing, review, implementation and testing. If blocked, explain the missing authority or capability; never fall back to doing the task in the role. SOUL.md cannot override this policy.
 
-Use one Projects binding for the role prompt, context and eligible functions, plus user_ask when permitted. Authorize and execute the exact advertised name. Historical operations cannot be called. When reading older permission lists, worker_start requires both delegation and management. Recheck live authority at dispatch. Exclude generic agents, direct workspace and web tools, repository rules, skill activation and extensions, including on restored turns. This is a tool boundary, not a classifier of generated prose.
+Use one Projects binding for the role prompt, context and eligible functions, plus native input when permitted. [Business clarifications](project-questions.md) remain independent of the runtime wait. Authorize and execute the exact advertised name. Historical operations cannot be called. When reading older permission lists, worker_start requires both delegation and management. Recheck live authority at dispatch. Exclude generic agents, direct workspace and web tools, repository rules, skill activation and extensions, including on restored turns. This is a tool boundary, not a classifier of generated prose.
 
 A role conversation coordinates requests over time. A thread is a Redi persistence identity, not a work item. Each outcome has its own goal, criteria and optional repository. Schema 25 moves ordinary links to project_conversation_work after the schema 24 grant migration. A conversation can coordinate many items and an item can span conversations. Keep reviewed deliveries and specialist assignments in dedicated single-item contexts. Never transfer their authority.
 

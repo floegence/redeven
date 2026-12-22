@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Project workspace interaction
 tags: [projects, flower, ui]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Use the [role opening](project-role-profiles.md) for all empty chats. In a writa
 
 Expand one collection inline with counts, names and direct add dialogs. Its heading opens the panel and collapses choices. Escape restores focus. Keep repositories, materials and services (infrastructure, extensions, Apps, channels) available alongside Redi setup or diagnostics.
 
-Align progress above the composer's left edge. Replace it with pending questions until execution resumes. Keep the [answer before the final reply](../ui/flower-timeline-ordering.md). Shell attention spans chats.
+Align progress with the composer. In Projects keep the ordinary editor mounted through questions, approvals and submission. Place native controls and delivery review inside the scrolling transcript. Render a [role question](project-questions.md) beside its originating turn and in the corresponding Worker detail. Share the page, answers and submission lock. Keep the [answer before the final reply](../ui/flower-timeline-ordering.md). Shell attention spans chats.
 
 No repository selector or dispatch form. List roots first in [references](../ui/flower-composer-references.md). A single explicit @ reference may set the initial directory. Never infer a checkout from item selection, order or history. Restore drafts by role or continuation ID without sending or stealing focus.
 
@@ -39,7 +39,7 @@ Align tabs with the chat header. Drag or use Alt+Shift+Left/Right to reorder ope
 
 ## First delivery
 
-Roles may answer, clarify or [propose a change](project-management.md#reviewed-development). Review goal, recipient, criteria, repository, commit, Worker and routing reason, data access and expiry above the composer. Show Redi and Worker models separately, including the CLI default when no Worker model is pinned. Blocked proposals allow repair or dismissal. Decline this proposal or approve one linked item; reconcile lost receipts with the same request and key. A completed turn proves neither dispatch nor acceptance.
+Roles may answer, clarify or [propose a change](project-management.md#reviewed-development). Review goal, recipient, criteria, repository, commit, Worker and routing reason, data access and expiry in the conversation. Show Redi and Worker models separately, including the CLI default when no Worker model is pinned. Blocked proposals allow repair or dismissal. Decline this proposal or approve one linked item; reconcile lost receipts with the same request and key. A completed turn proves neither dispatch nor acceptance.
 
 Show the latest attempt's patch and independent check. Require separate target confirmation before applying. Never retry an unknown write. On confirmed interruption offer [handoff](project-worker-development.md#stopped-work-and-handoff) under Changes and tests. Guard unsaved text, distinguish returned edits from prior tests and confirm expired scope renewal separately. Neither handoff nor renewal starts work.
 
@@ -53,7 +53,7 @@ Under each role show actionable, queued, running and unread Workers once per ite
 
 Show direct Worker handoffs beside the dispatching turn, outside folded tools. Match the authorized conversation, turn and run to queued or recorded Worker attempts, never to prose, proposals or follow-up reads. Group parallel attempts in dispatch order; clip long titles and disclose large groups. Update each entry in place. Opening it preserves the draft and selects that exact attempt in Execution, never a later retry. An unavailable attempt cannot expose another attempt’s output or controls. Worker completion is not acceptance.
 
-Count activity and unread results without implying an overall verdict. A single Work count opens the linked item switcher. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open restricted execution explicitly. Ordinary continuation starts a linked draft.
+Count activity and unread results without implying an overall verdict. Use Redi’s top-right status icon beside channels to toggle a project-wide list. Prioritize decisions, unread results and running work. Keep pending requests without a unique work target separate. Use one row per item with its actual role and Worker. Selecting a row opens details in place, with a return to the list and history within the item. On compact screens keep the chat editor accessible below the Worker pane. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open a restricted execution on explicit inspection, including a pending decision for that item. Ordinary continuation starts a linked draft.
 
 Group Worker, status, duration, receipt and stop above output. Disclose start, model, PID, tools and task. Distinguish item status from numbered runs. Default to latest. List Worker, start and result per run. Switching cancels stale reads. Inspect without sending. Mark only opened updates seen. Stop only the selected live run. On refresh failure keep selection, hide live state and stop.
 

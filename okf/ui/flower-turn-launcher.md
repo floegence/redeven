@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -15,7 +15,9 @@ Freeze text/resources before asynchronous storage or admission. Published SteerA
 
 Offer explicit Resume only for empty composer and confirmed Stop. Await model/effort edits. Freeze thread/turn/run/settings revision. Preserve source. Start one turn with current model/effort, original restrictions and no message. Stale revisions require refresh and click. Prioritize Send for drafts/files/references. Never resume on Enter/reconnect. Resolve uncertainty via **Inspect and continue**.
 
-Enter/Send (`SteerAck`) starts idle work or guides active execution at steering boundary. Cmd+Enter (macOS)/Ctrl+Enter queues (`SendAck`). Shift+Enter inserts newline. IME never submits. Localize modes. Both adapters preserve frozen `submission_mode` (legacy queued). Keep structured answer, approval, slash and inline edit separate. Send now uses `SteerQueued` on exact item with idle configuration. Release preparation on confirmed consumption only. `LookupSteer` reconciles cancellation/restart. Floret v7.116.0 withdraws pending authorization preserving dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits only.
+For [Projects](../architecture/project-questions.md), ordinary chat always uses `SendAck`. Hide immediate steering for queued messages. Explicit terminal sharing retains idle-only admission.
+
+In other hosts, Enter/Send (`SteerAck`) starts idle work or guides active execution at steering boundary. Cmd+Enter (macOS)/Ctrl+Enter queues (`SendAck`). Shift+Enter inserts newline. IME never submits. Localize modes. Both adapters preserve frozen `submission_mode` (legacy queued). Keep structured answer, approval, slash and inline edit separate. Send now uses `SteerQueued` on exact item with idle configuration. Release preparation on confirmed consumption only. `LookupSteer` reconciles cancellation/restart. Floret v7.116.0 withdraws pending authorization preserving dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits only.
 
 Freeze structured answer in transcript receipt. Allow drafting, blocking Send until confirmed. Prioritize canonical questions/approvals. On definite failure restore answer beside retained draft. Hold uncertainty without replay.
 
