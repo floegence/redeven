@@ -194,8 +194,8 @@ async function navigate(page, docs = 'Docs') {
   await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), docs).click();
   await expect(page.locator('.docs-page')).toBeVisible({ timeout: 10000 });
 }
-async function signIn() {
-  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 940 } });
+async function signIn({ hasTouch = false } = {}) {
+  const context = await browser.newContext({ hasTouch, locale: 'en-US', viewport: { width: 1440, height: 940 } });
   const { page, problems } = await openEnvPage(
     context,
     new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).toString(),
@@ -422,6 +422,31 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function writingTouch() {
+  const page = await signIn({ hasTouch: true });
+  await createResource(page, 'New document');
+  const body = editor(page);
+  await body.click();
+  await page.keyboard.type('# Product launch');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Review the beta on Friday.');
+  await saved(page);
+  await page.setViewportSize({ width: 390, height: 820 });
+  await body.locator('p').tap();
+  await page.locator('.docs-block-action').tap();
+  await expect(page.locator('.docs-block-menu')).toBeInViewport({ ratio: 0.98 });
+  await page.screenshot({ path: path.join(reports, 'block-touch.png'), animations: 'disabled' });
+  await button(page.locator('.docs-block-menu'), 'Edit with Redi').tap();
+  const side = page.locator('.docs-writing-chat');
+  await expect(side.locator('.docs-passage')).toHaveText('Review the beta on Friday.');
+  await expect(side).toBeInViewport({ ratio: 0.98 });
+  await button(side, 'Close').tap();
+  await expect(side).not.toBeVisible();
+  await expect(body.locator('p')).toHaveText('Review the beta on Friday.');
+  await expect(body.locator('h1')).toHaveText('Product launch');
+  await page.context().close();
+  result.checks.push('Touch paragraph menu and Redi handoff at 390px');
+}
 async function writingDesk() {
   const page = await signIn();
   const main = page.locator('.docs-page > main');
@@ -3015,6 +3040,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await writingTouch();
   await writingDesk();
   await libraryTree();
   await workspacePolish();

@@ -93,8 +93,9 @@ export function BlockMenu(props: {
   function tap(e: PointerEvent) {
     if (e.pointerType !== 'mouse' && view.state.selection.empty) hover(e);
   }
-  function leave() {
-    if (!open() && !rail.contains(document.activeElement)) clear();
+  function leave(e: PointerEvent) {
+    // Touch pointers leave immediately after pointerup, even without moving.
+    if (e.pointerType === 'mouse' && !open() && !rail.contains(document.activeElement)) clear();
   }
   function shortcut(e: KeyboardEvent) {
     if (e.isComposing || view.composing || !e.altKey || e.key !== 'F9' || !view.editable) return;
