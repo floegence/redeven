@@ -364,8 +364,8 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	return map[string]any{"work_id": workID, "status": "cancelling"}, nil
 }
 
-func (s *Service) ProjectWorkerOutput(ctx context.Context, meta *session.Meta, project, item, id string, after int64) (flruntime.HostWorkOutputChunkPage, error) {
-	var empty flruntime.HostWorkOutputChunkPage
+func (s *Service) ProjectWorkerOutput(ctx context.Context, meta *session.Meta, project, item, id string, after int64) (workerOutputPage, error) {
+	var empty workerOutputPage
 	if s == nil || meta == nil || !meta.CanRead || item == "" || after < 0 {
 		return empty, projects.ErrMissing
 	}
@@ -383,7 +383,20 @@ func (s *Service) ProjectWorkerOutput(ctx context.Context, meta *session.Meta, p
 	if work.WorkItemID != item {
 		return empty, projects.ErrMissing
 	}
-	return output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(work.ThreadID), WorkID: id, AfterSeq: after, MaxBytes: 32768})
+	chunks, err := output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(work.ThreadID), WorkID: id, AfterSeq: after, MaxBytes: 32768})
+	page := workerOutputPage{HostWorkOutputChunkPage: chunks}
+	// Only the original interactive owner with execution access can inspect tool details.
+	if err == nil && !chunks.HasMore && session.AllowsProcessLaunch(meta) && meta.RestoredPersonalOwner == nil && (meta.ChannelID != "local-ui" || meta.LocalEntry != nil && meta.LocalEntry.Current != nil && meta.LocalEntry.Current()) {
+		manager.mu.Lock()
+		process := manager.processes[id]
+		manager.mu.Unlock()
+		if process != nil {
+			page.Activity = process.activity.snapshot()
+		} else {
+			page.Activity = manager.store.WorkerActivity(ctx, meta.PersonalOwner(), project, item, id)
+		}
+	}
+	return page, err
 }
 
 func (s *Service) StopProjectWorker(ctx context.Context, meta *session.Meta, projectID, id string) (string, error) {

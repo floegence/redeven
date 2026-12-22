@@ -4,6 +4,7 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
 import { CodeXml, Terminal } from 'lucide-solid';
 import { FlowerMarkdownBlock } from '../../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { ProjectWorkerSteps, type WorkerActivity } from './ProjectWorkerSteps';
 import { ProjectSelect } from './ProjectChrome';
 import { CopyButton } from './settings/SettingsPrimitives';
 import { projectRunOutput } from './projectRunOutput';
@@ -20,12 +21,13 @@ type Attempt = {
   work_id: string; work_item_id: string; project_id: string; worker_agent_id: string; task: string;
   status: string; started_at_ms: number; ended_at_ms?: number; acknowledged: boolean; notice?: string; progress?: Progress;
 };
-type OutputPage = {chunks: {seq: number; text: string}[]; last_seq: number; has_more: boolean; complete: boolean; sealed: boolean};
+type OutputPage = {activity?: WorkerActivity; chunks: {seq: number; text: string}[]; last_seq: number; has_more: boolean; complete: boolean; sealed: boolean};
 
 // Own the cursor, requests and view state for exactly one selected run. Publish
 // contiguous pages together so a split JSON record never flashes as Markdown.
 function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<OutputPage>,
   version: () => string, revision: () => number, ended: () => boolean) {
+  const [activity, setActivity] = createStore<WorkerActivity>({steps:[]});
   const [output, setOutput] = createSignal<string>();
   const [partial, setPartial] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -50,7 +52,10 @@ function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<
         if (page.last_seq < cursor || (page.has_more && page.last_seq === cursor)) throw new Error();
         if (page.last_seq > cursor) buffered += page.chunks.map(chunk => chunk.text).join('');
         cursor = page.last_seq;
-        if (!page.has_more) publish();
+        if (!page.has_more) {
+          setActivity(reconcile(page.activity ?? {steps:[]}, {key:'seq'}));
+          publish();
+        }
         setFailed(false);
         setPartial(page.sealed && !page.complete);
         if (page.has_more) pending = true;
@@ -64,7 +69,7 @@ function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<
   };
   createEffect(on([version, revision], () => void load()));
   onCleanup(() => { abort.abort(); clearTimeout(sealCheck); });
-  return { output, partial, failed };
+  return { output, partial, failed, activity };
 }
 
 export function ProjectRuns(props: {project: string; item: string; goal: string; onStatus: (state?: string) => void; controls: (run: string) => JSX.Element; latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string}) {
@@ -163,7 +168,7 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
       const run = () => byID().get(id)!;
       const path = base() + '/' + id + '/';
       const version = createMemo(() => run().progress?.revision ?? run().status);
-      const { output, partial, failed } = createRunOutput((cursor, signal) => read(path + cursor, signal), version, revision, ended);
+      const { output, partial, failed, activity } = createRunOutput((cursor, signal) => read(path + cursor, signal), version, revision, ended);
       const notice = createMemo(() => run().notice?.trim() !== output()?.trim() ? run().notice : undefined);
       const assignment = () => run().task || props.goal;
       const inDetails = () => run().status === 'completed' && !!output();
@@ -182,14 +187,19 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
             </div>
             <div class="pr-run-input-title"><h3>{labels().assignment}</h3><CopyButton iconOnly value={assignment()} label={i18n.t('settings.copyValue',{value:labels().assignment})}/></div>
             <RunMarkdown text={assignment()} />
-            <Show when={run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
+            <Show when={!activity.steps.length && run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
             <Show when={inDetails() && notice()}>{text => <div class="pr-run-note"><RunMarkdown text={text()}/></div>}</Show>
           </div>
         </details>
         <Show when={!inDetails() && (run().status !== 'completed' || output() !== undefined) && notice()}>{text =>
           <div class="pr-run-notice" data-state={run().status}><RunMarkdown text={text()} /></div>
         }</Show>
-        <RunOutput text={output() ?? ''} loaded={output() !== undefined} ended={ended()} partial={partial()} failed={failed()} reload={reload} />
+        <Show when={!activity.steps.length || !!output() || partial() || failed()}>
+          <RunOutput text={output() ?? ''} loaded={output() !== undefined} ended={ended()} partial={partial()} failed={failed()} reload={reload} />
+        </Show>
+        <Show when={activity.steps.length}>
+          <ProjectWorkerSteps activity={activity} ended={ended()} hasReport={!!output() && run().status === 'completed'} failure={props.status('failed')} />
+        </Show>
       </div>;
     }}</Show>
   </section>;

@@ -48,7 +48,7 @@ function example(chinese: boolean) {
   const conversation: Partial<FlowerSurfaceAdapter> = {};
   const branches: {thread_id:string; title:string; project_role_id:string; run_status:string}[] = [];
   const attempts: {work_id:string;work_item_id:string;worker_agent_id:string;task:string;role_id:string;thread_id:string;status:string;started_at_ms:number;progress:{pid:number;phase:string}}[] = [];
-  const records = new Map<string, { runs: object[]; output: Record<string, string[]> }>();
+  const records = new Map<string, { runs: object[]; output: Record<string, string[]>; activity?: Record<string, object> }>();
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
@@ -112,7 +112,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
       const pages = record.output[route[2]];
       const cursor = Number(route[3]);
       const next = Math.min(cursor + 1, pages.length);
-      return Response.json({ok:true,data:{sealed:true,complete:true,last_seq:next,has_more:next < pages.length,
+      return Response.json({ok:true,data:{activity:record.activity?.[route[2]],sealed:true,complete:true,last_seq:next,has_more:next < pages.length,
         chunks:cursor < next ? [{seq:next,text:pages[cursor]}] : []}});
     }
     const attempt = fixture.attempts.find(run => url.startsWith(api + '/atlas/work-items/' + run.work_item_id + '/runs'));
@@ -827,6 +827,83 @@ it('keeps each Worker in place when parallel runs finish, fail or are interrupte
   expect(list.querySelector('.pr-running,.pr-stop,.pr-unread')).toBeNull();
   expect(list.querySelectorAll('.pr-inspect')).toHaveLength(4);
   await capture(host);
+});
+
+it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('follows live Worker steps independently of report pages at %ipx (%s)', async (width, appearance) => {
+  await page.viewport(width, 900);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  const work = fixture.works[2];
+  Object.assign(work, {last_run_id:'live',last_worker_agent_id:'codex'});
+  const run = {project_id:'atlas', work_item_id:work.work_item_id, worker_agent_id:'codex', worker_tools:['legacy_tool'],
+    task:'验证 **导航历史**', started_at_ms:Date.now()-61000, status:'running', progress:{phase:'worker',revision:'a'}};
+  const active = {seq:5, kind:'command', tool:'command_execution', detail:'pnpm test -- navigation', state:'running', output:'Running 12 tests…'};
+  const steps = [
+    {seq:1, kind:'search', tool:'grep', state:'completed'},
+    {seq:2, kind:'read', tool:'file_read', detail:'NavigationHistory.ts', state:'completed'},
+    {seq:3, kind:'edit', tool:'file_change', detail:'NavigationHistory.ts', state:'completed'},
+    {seq:4, kind:'command', tool:'command_execution', detail:'pnpm run typecheck', output:'No errors', state:'completed', exit_code:0}, active,
+  ];
+  const output: string[] = [];
+  const record = {runs:[{...run,work_id:'live'}, {...run,work_id:'previous',ended_at_ms:Date.now(),status:'failed'}],
+    output:{live:output,previous:['上次任务已中断']}, activity:{live:{steps}}};
+  fixture.records.set(work.work_item_id, record);
+  if (appearance === 'dark') {
+    const media = commands as unknown as {emulateMediaPreferences: (value: {reducedMotion: 'reduce' | 'no-preference'}) => Promise<void>};
+    await media.emulateMediaPreferences({reducedMotion:'reduce'});
+    onTestFinished(async () => { await media.emulateMediaPreferences({reducedMotion:'no-preference'}); });
+  }
+  const host = mount(false, undefined, appearance === 'dark');
+  if (width < 720) await page.getByRole('button',{name:'角色与工作'}).click();
+  await page.getByRole('button',{name:'Codex · ' + work.goal}).click();
+  const panel = page.getByRole('tabpanel');
+  const runs = panel.getByRole('region',{name:'执行记录'});
+  const progress = runs.getByRole('region',{name:'执行过程'});
+  await expect.element(progress.getByText(active.output)).toBeVisible();
+  expect(progress.element().querySelectorAll('li')).toHaveLength(5);
+  expect(runs.element().textContent).not.toContain('legacy_tool');
+  expect(runs.element().textContent).not.toContain('等待首次输出');
+  expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+  await capture(host);
+  const first = progress.getByRole('button',{name:/pnpm run typecheck/});
+  await first.click();
+  active.output = '11 passed\n<img src=x> **literal**';
+  run.progress.revision = 'b';
+  await expect.poll(() => progress.element().querySelectorAll('pre')[1]?.textContent).toBe(active.output);
+  await expect.element(first).toHaveFocus();
+  expect(progress.element().querySelector('img')).toBeNull();
+  expect(progress.element().querySelectorAll('li')).toHaveLength(5);
+  if (width === 1440) {
+    await first.click();
+    (document.activeElement as HTMLElement)?.blur();
+    active.output = 'long\n'.repeat(90) + 'latest';
+    run.progress.revision = 'c';
+    const scroller = panel.element();
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(200);
+    scroller.scrollTop = 0;
+    const jump = progress.getByRole('button',{name:'回到最新进度'});
+    await expect.element(jump).toBeVisible();
+    active.output += '\nnew step';
+    run.progress.revision = 'd';
+    await expect.poll(() => progress.element().querySelector('pre')?.textContent).toBe(active.output);
+    expect(scroller.scrollTop).toBe(0);
+    await jump.click();
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(200);
+  }
+  active.output = '12 passed';
+  active.state = 'completed';
+  output.push('## 导航测试\n\n已通过 **12 项检查**。');
+  Object.assign(record.runs[0], {ended_at_ms:Date.now(),status:'completed',progress:undefined});
+  await expect.element(runs.getByRole('heading',{name:'导航测试'})).toBeVisible();
+  await expect.element(progress.getByRole('button',{name:/执行过程/})).toHaveAttribute('aria-expanded','false');
+  await progress.getByRole('button',{name:/执行过程/}).click();
+  await progress.getByRole('button',{name:/pnpm test -- navigation/}).click();
+  await expect.element(progress.getByText('12 passed')).toBeVisible();
+  await runs.getByRole('combobox',{name:'执行历史'}).click();
+  await page.getByRole('option',{name:/第 1 次执行/}).click();
+  await expect.element(runs.getByText('上次任务已中断')).toBeVisible();
+  await expect.element(progress).not.toBeInTheDocument();
 });
 
 it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('reads a historical Worker report separately from its commands at %ipx (%s)', async (width, appearance) => {

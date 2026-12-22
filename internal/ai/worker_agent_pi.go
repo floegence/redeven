@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,8 +27,9 @@ func piNeedsInput(kind, method string) bool {
 }
 
 type piDialogue struct {
-	input  io.WriteCloser
-	output *bufio.Scanner
+	activity *workerActivity
+	input    io.WriteCloser
+	output   *bufio.Scanner
 }
 
 func preparePiDialogue(cmd *exec.Cmd) (*piDialogue, error) {
@@ -41,7 +43,20 @@ func preparePiDialogue(cmd *exec.Cmd) (*piDialogue, error) {
 		return nil, err
 	}
 	scanner := bufio.NewScanner(output)
-	scanner.Buffer(nil, 1<<20)
+	scanner.Buffer(nil, 2<<20)
+	// A large tool update must not hide a later RPC result or dialog.
+	dropping := false
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if dropping || len(data) >= 1<<20 && !bytes.Contains(data, []byte{'\n'}) && largeToolEvent("pi", data) {
+			if i := bytes.IndexByte(data, '\n'); i >= 0 {
+				dropping = false
+				return i + 1, nil, nil
+			}
+			dropping = true
+			return len(data), nil, nil
+		}
+		return bufio.ScanLines(data, atEOF)
+	})
 	return &piDialogue{input: input, output: scanner}, nil
 }
 
@@ -99,6 +114,7 @@ func (dialogue *piDialogue) run(ctx context.Context, cmd *exec.Cmd, request work
 			return err
 		}
 	}
+	dialogue.activity = capture.activity
 	answer, err := dialogue.prompt(ctx, buildWorkerAgentPrompt(request))
 	if err != nil {
 		return err
@@ -120,6 +136,17 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 	for dialogue.output.Scan() {
 		if err := ctx.Err(); err != nil {
 			return "", err
+		}
+		var header struct{ Type string }
+		if json.Unmarshal(dialogue.output.Bytes(), &header) == nil {
+			switch header.Type {
+			case "tool_execution_start", "tool_execution_update", "tool_execution_end":
+				dialogue.activity.piEvent(header.Type, dialogue.output.Bytes())
+				continue
+			case "response", "message_end", "agent_end", "agent_settled", "extension_ui_request":
+			default:
+				continue
+			}
 		}
 		var event struct {
 			Type, ID, Command, Method   string

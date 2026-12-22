@@ -95,7 +95,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 				return
 			case 2:
 				if command {
-					writeEncodingIntegrationCall(w, "terminal_exec", "test-one", `{"command":"cat result.txt && printf sandbox-ok"}`)
+					writeEncodingIntegrationCall(w, "terminal_exec", "test-one", `{"command":"cat result.txt && sleep 2 && printf sandbox-ok"}`)
 				} else {
 					writeEncodingIntegrationCall(w, "file_search", "search-one", `{"paths":["result.txt"],"query":"first result"}`)
 				}
@@ -328,10 +328,18 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	beforeReturn := calls.Load()
 	close(release)
 	var attempt projects.WorkerRun
+	liveCommand := false
 	for {
 		rows, err := store.WorkerAttempts(ctx, owner, project, item)
 		if err != nil || ctx.Err() != nil {
 			t.Fatalf("attempts: %+v %v %s", rows, err, boundedWorkerTestBody(last.Load()))
+		}
+		if command && !liveCommand && len(rows) > 0 && rows[0].Ended == 0 {
+			page, err := svc.ProjectWorkerOutput(ctx, meta, project, item, rows[0].ID, 0)
+			if err == nil && page.Activity != nil && len(page.Activity.Steps) == 2 {
+				step := page.Activity.Steps[1]
+				liveCommand = step.State == "running" && strings.Contains(step.Output, "first result") && len(page.Chunks) == 0
+			}
 		}
 		if len(rows) > 0 && rows[0].Ended != 0 {
 			attempt = rows[0]
@@ -341,6 +349,24 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	}
 	if attempt.Status != "completed" || attempt.WorkerModel != "openai/gpt-5.1" || !slices.Contains(attempt.Tools, "file_write") {
 		t.Fatalf("receipt %+v calls %d %s", attempt, workerCalls.Load(), boundedWorkerTestBody(last.Load()))
+	}
+	page, err := svc.ProjectWorkerOutput(ctx, meta, project, item, attempt.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Activity == nil || len(page.Activity.Steps) < 2 || page.Activity.Steps[0].Tool != "file_write" || page.Activity.Steps[0].Detail != "result.txt" || page.Activity.Steps[0].State != "completed" {
+		t.Fatalf("missing ordered Worker activity: %+v", page.Activity)
+	}
+	if command {
+		steps := page.Activity.Steps
+		if !liveCommand || len(steps) != 3 || steps[1].Tool != "terminal_exec" || !strings.Contains(steps[1].Output, "sandbox-ok") || steps[2].Tool != "verification" || steps[2].ExitCode == nil || *steps[2].ExitCode != 0 {
+			t.Fatalf("unexpected command activity: %+v", steps)
+		}
+	}
+	restricted := *meta
+	restricted.CanExecute = false
+	if limited, err := svc.ProjectWorkerOutput(ctx, &restricted, project, item, attempt.ID, 0); err != nil || limited.Activity != nil || len(limited.Chunks) == 0 {
+		t.Fatal("unexpected read-only output", err)
 	}
 	if switchModel {
 		returned := waitProjectReturn(t, ctx, svc, source, "")

@@ -16,7 +16,7 @@ import (
 	"github.com/floegence/redeven/internal/projects"
 )
 
-type nativeWorkerTask func(context.Context, string, string, string) (string, error)
+type nativeWorkerTask func(context.Context, string, string, string, *workerActivity) (string, error)
 
 type nativeWorkerScope struct {
 	Materials []struct {
@@ -124,7 +124,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 	if err := check(ctx); err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, workID, dir, identity string) (string, error) {
+	return func(ctx context.Context, workID, dir, identity string, activity *workerActivity) (string, error) {
 		if err := check(ctx); err != nil {
 			return "", err
 		}
@@ -160,6 +160,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 				return "", err
 			}
 			defer workspace.close()
+			workspace.activity = activity
 			items, err = workspace.tools(snapshot)
 			if err != nil {
 				return "", err
@@ -226,7 +227,15 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 			stop := context.AfterFunc(ctx, cancel)
 			defer stop()
 			defer cancel()
-			return effect(bound, proof)
+			step := workerStepEvent{key: req.ToolCallID, tool: req.ToolName, state: "running"}
+			activity.observe(step)
+			result, err := effect(bound, proof)
+			step.state = "finished"
+			if err != nil {
+				step.state = "failed"
+			}
+			activity.observe(step)
+			return result, err
 		})
 		config := redevenFloretAgentConfig(prompt, policy, provider.controls.ReasoningSelection)
 		agent, err := flruntime.NewAgent(config, gateway, flruntime.WithAgentUserInput(false), flruntime.WithAgentProviderRetryPolicy(flruntime.ProviderRetryPolicy{Disabled: true}), flruntime.WithAgentProviderRequestTimeoutPolicy(r.providerRequestTimeoutPolicy), flruntime.WithAgentEffectAuthorization(authorize), flruntime.WithAgentTools(items...), flruntime.WithAgentHostedTools(hosted...), flruntime.WithAgentLoopLimits(flruntime.LoopLimits{NoProgressLimit: 2, DuplicateToolLimit: 3}))

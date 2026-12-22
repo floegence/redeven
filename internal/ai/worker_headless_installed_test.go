@@ -130,6 +130,9 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			root, repo := t.TempDir(), t.TempDir()
+			t.Setenv("HOME", root)
+			t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(root, "claude"))
+			t.Setenv("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
 			cli, err := resolveWorkerAgent(t.Context(), id, "/bin/sh", repo, root)
 			if err != nil {
 				t.Fatal(err)
@@ -139,7 +142,7 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := workerAgentStartRequest{WorkerID: id, WorkingDir: repo, Task: "TEST_ASSIGNMENT_ONLY"}
+			req := workerAgentStartRequest{StateDir: root, WorkerID: id, WorkingDir: repo, Task: "TEST_ASSIGNMENT_ONLY"}
 			env := []string{"HOME=" + root, "PATH=" + trustedWorkerPath(repo), "TMPDIR=" + root, "XDG_CONFIG_HOME=" + root, "XDG_DATA_HOME=" + root, "XDG_STATE_HOME=" + root, "XDG_CACHE_HOME=" + root}
 			var requests atomic.Int32
 			if id == "claude_code" {
@@ -184,7 +187,7 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 				defer provider.Close()
 				env = append(env, "ANTHROPIC_BASE_URL="+provider.URL, "ANTHROPIC_API_KEY=sk-ant-test-only", "CLAUDE_CONFIG_DIR="+filepath.Join(root, "claude"), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 			}
-			cmd, err := prepareWorker(ctx, cli, req, identity, repo, nil)
+			cmd, err := prepareWorker(ctx, cli, req, identity, repo, &workerAgentOutputCapture{activity: &workerActivity{}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -200,7 +203,7 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 				if stream.completed() || !stream.finished || !stream.failed || answer.Len() != 0 {
 					t.Fatal("expected an unsigned ERROR result", err)
 				}
-			} else if err != nil || !stream.completed() || answer.String() != "WORKER_FIXTURE_RESULT" || requests.Load() != 1 {
+			} else if !stream.stream || err != nil || !stream.completed() || answer.String() != "WORKER_FIXTURE_RESULT" || requests.Load() != 1 {
 				t.Fatal("missing Claude completion", err, requests.Load(), stream.finished, stream.failed)
 			}
 		})

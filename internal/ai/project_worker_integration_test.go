@@ -492,6 +492,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			raw, _ := json.Marshal(body)
 			last.Store(string(raw))
 			call := calls.Add(1)
+			if strings.Contains(string(raw), "progress_only") {
+				t.Error("Worker progress leaked into role context")
+			}
 			if recoverReport && restarted.Load() != (req.Header.Get("X-Test-Provider") == "alternate") {
 				t.Error("report did not use the explicitly selected provider")
 			}
@@ -685,6 +688,19 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 					continue
 				}
 			}
+			if workerID == "antigravity" && installed == nil && scenario == "natural" {
+				page, err := svc.ProjectWorkerOutput(ctx, meta, projectID, itemID, active[0].ID, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if page.Activity == nil {
+					time.Sleep(15 * time.Millisecond)
+					continue
+				}
+				if len(page.Chunks) != 0 || len(page.Activity.Steps) != 1 || page.Activity.Steps[0].Output != "progress_only" || page.Activity.Steps[0].State != "running" {
+					t.Fatalf("live steps: %+v", page)
+				}
+			}
 			released = true
 			if recoverReport {
 				if err := svc.SetThreadModel(ctx, meta, thread, "alternate/gpt-5.1"); err != nil {
@@ -842,6 +858,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		page, err := svc.ProjectWorkerOutput(ctx, meta, projectID, itemID, history[0].ID, 0)
 		if err != nil || !page.Complete || len(page.Chunks) == 0 {
 			t.Fatal("retained output", err)
+		}
+		if workerID == "antigravity" && installed == nil && (page.Activity == nil || len(page.Activity.Steps) != 1 || page.Activity.Steps[0].Detail != "printf sample" || page.Activity.Steps[0].Output != "sample" || page.Activity.Steps[0].State != "completed") {
+			t.Fatalf("retained steps: %+v", page.Activity)
 		}
 	}
 	if installed != nil {

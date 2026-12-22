@@ -432,7 +432,7 @@ func TestProjectStoreMigratesV1WithoutChangingExistingRecords(t *testing.T) {
 		t.Fatalf("migrated workspace = %+v, %v", workspace, err)
 	}
 	var version int
-	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 26 {
+	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 27 {
 		t.Fatalf("database version = %d, %v", version, err)
 	}
 }

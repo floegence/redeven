@@ -10,7 +10,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-var schema = func() map[string]string {
+var schemaV26 = func() map[string]string {
 	current := maps.Clone(schemaV25)
 	current["project_role_homes"] = "CREATE TABLE project_role_homes (project_id TEXT NOT NULL, role_id TEXT NOT NULL, role_version INTEGER NOT NULL, thread_id TEXT NOT NULL UNIQUE REFERENCES project_threads(thread_id), PRIMARY KEY(project_id,role_id,role_version), FOREIGN KEY(project_id,role_id,role_version) REFERENCES project_role_versions(project_id,id,version))"
 	current["project_worker_review_notes"] = "CREATE TABLE project_worker_review_notes (run_id TEXT NOT NULL REFERENCES project_worker_runs(id), request TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY(run_id,request))"

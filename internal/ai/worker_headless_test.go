@@ -34,6 +34,40 @@ gemini-4-neon-xhigh           Gemini Neon (XHigh)`, []string{"custom-v2", "gemin
 	}
 }
 
+func TestWorkerActivityUnavailableBeforeDispatch(t *testing.T) {
+	for _, id := range []string{"codex", "claude_code"} {
+		t.Run(id, func(t *testing.T) {
+			cli := workerAgentCLI{id: id, shell: "/bin/sh"}
+			bin, repo := t.TempDir(), t.TempDir()
+			t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+			script := `#!/bin/sh
+set -eu
+case "$*" in
+ *--help) if read -r assignment; then exit 8; fi; echo '--unknown-flag'; exit 0;;
+ '--print --output-format json'|'--no-daemon exec -') grep -q 'PRIVATE_ASSIGNMENT' || exit 9;;
+ *) exit 7;;
+esac
+echo task >> launches
+`
+			if err := os.WriteFile(filepath.Join(bin, cli.command()), []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			req := workerAgentStartRequest{StateDir: t.TempDir(), WorkingDir: repo, Task: "PRIVATE_ASSIGNMENT", WorkerID: id}
+			cmd, err := prepareWorker(t.Context(), cli, req, "", repo, &workerAgentOutputCapture{activity: &workerActivity{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cleanupWorkerAnswer(cmd)
+			if err := cmd.Run(); err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(repo, "launches")); err != nil || string(data) != "task\n" {
+				t.Fatal("expected exactly one assignment", err)
+			}
+		})
+	}
+}
+
 func TestWorkerConfiguredShellCatalog(t *testing.T) {
 	home, bin := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
@@ -109,8 +143,10 @@ IFS= read -r line
 case "$line" in *'"event":"user"'*'"message":{"content":'*'Bounded fixture assignment'*) ;; *) exit 8;; esac
 if read -r extra; then exit 9; fi
 echo 1 >> launches
+echo '{"event":"step_update","step_update":{"step_index":0,"step_type":"tool","tool_name":"run_command","state":"ACTIVE","tool_info":{"parameters":{"CommandLine":"printf sample"},"output":"progress_only"}}}'
 while [ ! -f release ]; do sleep 0.02; done
 echo '{"event":"init","init":{"cwd":"private"}}'
+echo '{"event":"step_update","step_update":{"step_index":0,"step_type":"tool","tool_name":"run_command","state":"DONE","tool_info":{"output":"sample"}}}'
 echo '{"event":"result","result":{"status":"` + tc.result + `","response":"WORKER_FIXTURE_RESULT"}}'
 `
 			home := t.TempDir()

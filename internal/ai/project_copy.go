@@ -273,10 +273,18 @@ func captureDeliveryEvidence(ctx context.Context, request workerAgentStartReques
 	if request.AuthorizeDevelopment != nil && request.AuthorizeDevelopment(ctx) != nil {
 		return evidence, errors.New("development authorization changed before independent verification")
 	}
+	step := workerStepEvent{verifier: true, key: "verification", tool: "verification", state: "running", detail: command}
+	capture.activity.observe(step)
 	observed, err := runOfflineCheck(ctx, checkRoot, temp, identity, command)
 	if err != nil {
+		step.state = "failed"
+		capture.activity.observe(step)
 		return evidence, err
 	}
+	step.state = "completed"
+	step.output = observed.Output
+	step.exit = &observed.Code
+	capture.activity.observe(step)
 	evidence.ExitCode, evidence.Output = observed.Code, observed.Output
 	if _, err := fmt.Fprintf(capture, "\nIndependent check on a clean copy of the proposed patch: %s\nExit code: %d\n%s\n", command, observed.Code, observed.Output); err != nil {
 		return evidence, err

@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -47,8 +46,9 @@ func TestInstalledWorkerNativeShell(t *testing.T) {
 				t.Fatal(err)
 			}
 			cli := installedModelCLI(t, id)
-			request := workerAgentStartRequest{WorkingDir: repo, WorkerID: id, Task: "Bounded fixture assignment"}
-			cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
+			activity := &workerActivity{}
+			request := workerAgentStartRequest{StateDir: t.TempDir(), WorkingDir: repo, WorkerID: id, Task: "Bounded fixture assignment"}
+			cmd, err := prepareWorker(ctx, cli, request, identity, repo, &workerAgentOutputCapture{activity: activity})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,15 +60,21 @@ func TestInstalledWorkerNativeShell(t *testing.T) {
 				if err = cmd.Start(); err != nil {
 					t.Fatal(err)
 				}
+				dialogue.activity = activity
 				answer, err := dialogue.prompt(ctx, buildWorkerAgentPrompt(request))
 				if waitErr := dialogue.finish(cmd, err == nil); waitErr != nil || err != nil || answer != "Checked." {
 					t.Fatal(err, waitErr, answer)
 				}
 			} else {
-				cmd.Stdout = io.Discard
-				if err := cmd.Run(); err != nil {
-					t.Fatal(err)
+				var answer strings.Builder
+				stream := cmd.Stdout.(*workerJSONOutput)
+				stream.answer = &answer
+				if err := cmd.Run(); err != nil || !stream.completed() || !strings.Contains(answer.String(), "Checked.") {
+					t.Fatal(err, answer.String())
 				}
+			}
+			if a := activity.snapshot(); a == nil || len(a.Steps) != 1 || a.Steps[0].State != "completed" || !strings.Contains(a.Steps[0].Output, "NATIVE_CHECK_PASSED") {
+				t.Fatalf("unexpected activity: %+v", a)
 			}
 			if value, err := os.ReadFile(filepath.Join(repo, "result")); err != nil || string(value) != "fixture" || model.calls.Load() != 2 {
 				t.Fatal(err, model.calls.Load())
@@ -102,15 +108,24 @@ func TestInstalledWorkerReadOnlyProfile(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	request := workerAgentStartRequest{WorkingDir: repo, WorkerID: cli.id, Task: "Bounded fixture assignment"}
-	cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
+	activity := &workerActivity{}
+	request := workerAgentStartRequest{StateDir: t.TempDir(), WorkingDir: repo, WorkerID: cli.id, Task: "Bounded fixture assignment"}
+	cmd, err := prepareWorker(ctx, cli, request, identity, repo, &workerAgentOutputCapture{activity: activity})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var answer strings.Builder
-	cmd.Stdout = &answer
-	if err := cmd.Run(); err != nil || !settleWorkerGroup(ctx, cmd) || strings.TrimSpace(answer.String()) != "Checked." || model.calls.Load() != 2 {
+	defer cleanupWorkerAnswer(cmd)
+	stream, ok := cmd.Stdout.(*workerJSONOutput)
+	if !ok {
+		t.Fatal("expected public JSON support")
+	}
+	stream.answer = &answer
+	if err := cmd.Run(); err != nil || !settleWorkerGroup(ctx, cmd) || !stream.completed() || strings.TrimSpace(answer.String()) != "Checked." || model.calls.Load() != 2 {
 		t.Fatal("unconfirmed completion", err, model.calls.Load())
+	}
+	if a := activity.snapshot(); a == nil || len(a.Steps) != 1 || a.Steps[0].State != "failed" {
+		t.Fatalf("unexpected activity: %+v", a)
 	}
 	if _, err := os.Stat(filepath.Join(repo, "result")); !os.IsNotExist(err) {
 		t.Fatal("read-only profile allowed a write", err)

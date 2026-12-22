@@ -307,6 +307,10 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err != nil || len(preview) != 1 || preview[0].Task != assignment[:200] {
 		t.Fatal("expected a bounded task preview in the worker list", err)
 	}
+	activity := &WorkerActivity{Steps: []WorkerStep{{Seq: 1, Tool: "bash", Kind: "command", Detail: "go test", State: "running"}}}
+	if err := store.SaveWorkerActivity(ctx, "first", activity); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.SettleWorker(ctx, "first", "interrupted", "Partial edits"); err != nil {
 		t.Fatal(err)
 	}
@@ -323,6 +327,15 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	}
 	stranger := owner
 	stranger.User = "stranger"
+	if got := store.WorkerActivity(ctx, owner, project, alpha, "first"); got == nil || len(got.Steps) != 1 || got.Steps[0] != activity.Steps[0] {
+		t.Fatalf("missing activity: %+v", got)
+	}
+	if store.WorkerActivity(ctx, stranger, project, alpha, "first") != nil || store.WorkerActivity(ctx, owner, project, bravo, "first") != nil || store.SaveWorkerActivity(ctx, "first", activity) == nil {
+		t.Fatal("activity escaped attempt scope")
+	}
+	if _, err := store.db.Exec("UPDATE project_worker_activity SET snapshot='{' WHERE run_id='first'"); err != nil || store.WorkerActivity(ctx, owner, project, alpha, "first") != nil {
+		t.Fatal("expected malformed optional activity to be unavailable", err)
+	}
 	if _, err := store.WorkerAttempts(ctx, stranger, project, alpha); !errors.Is(err, ErrMissing) {
 		t.Fatal("foreign owner could inspect execution", err)
 	}
@@ -529,5 +542,36 @@ func TestProjectWorkItemMigrationRetainsLegacyRunInSourceOnly(t *testing.T) {
 	}
 	if err := store.AcknowledgeWorker(ctx, owner, project, role, "original", "legacy"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProjectWorkerActivityMigrationV26(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
+	id, err := store.Apply(t.Context(), owner, "", "create", "", Change{Name: "Existing", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec("DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upgraded.Close()
+	if ws, err := upgraded.Workspace(t.Context(), owner, id); err != nil || ws.Project.Name != "Existing" {
+		t.Fatal("lost workspace", err)
+	}
+	var count int
+	if err := upgraded.db.QueryRow("SELECT COUNT(*) FROM project_worker_activity").Scan(&count); err != nil || count != 0 {
+		t.Fatal("expected no invented history", err)
 	}
 }

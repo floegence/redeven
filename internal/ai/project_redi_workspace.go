@@ -18,6 +18,7 @@ import (
 // A fresh run and terminal manager give the Worker no handles to the role's
 // own files, live terminals, task coordination or ordinary chat operations.
 type rediWorkspace struct {
+	activity    *workerActivity
 	run         *run
 	scope       runPathScope
 	rules       []flruntime.MessageContextItem
@@ -81,7 +82,16 @@ func (w *rediWorkspace) tools(snapshot PermissionSnapshot) ([]fltools.Tool, erro
 	}
 	return tools, nil
 }
-func (w *rediWorkspace) invoke(ctx context.Context, inv fltools.Invocation[map[string]any]) (fltools.Result, error) {
+func (w *rediWorkspace) invoke(ctx context.Context, inv fltools.Invocation[map[string]any]) (result fltools.Result, invokeErr error) {
+	step := workerStepEvent{key: inv.CallID, tool: inv.Name, state: "running", detail: workerStepDetail(inv.Name, json.RawMessage(inv.RawArgs))}
+	w.activity.observe(step)
+	defer func() {
+		step.state = "completed"
+		if invokeErr != nil {
+			step.state = "failed"
+		}
+		w.activity.observe(step)
+	}()
 	var empty fltools.Result
 	if got, err := workerDirectoryIdentity(w.run.workingDir); err != nil || got != w.identity {
 		return empty, ErrDeliveryRepository
@@ -157,8 +167,19 @@ func (w *rediWorkspace) command(ctx context.Context, inv fltools.Invocation[map[
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		step := workerStepEvent{key: inv.CallID, tool: inv.Name, state: "running", output: result.Output, clipped: result.Truncated || result.HasMore}
+		if result.HasMore && result.OutputPreview != "" {
+			step.output = result.OutputPreview
+		}
 		if result.Status != terminalProcessStatusRunning {
+			step.state = "completed"
+			if result.Status != terminalProcessStatusSuccess {
+				step.state = "failed"
+			}
+			step.exit = &result.ExitCode
+			w.activity.observe(step)
 			return map[string]any{"status": result.Status, "exit_code": result.ExitCode, "output": result.Output, "truncated": result.Truncated || result.HasMore}, nil
 		}
+		w.activity.observe(step)
 	}
 }

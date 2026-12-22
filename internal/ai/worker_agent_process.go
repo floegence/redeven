@@ -52,6 +52,7 @@ type workerAgentManager struct {
 }
 
 type workerAgentProcess struct {
+	activity     *workerActivity
 	workerID     string
 	cancel       context.CancelFunc
 	completion   chan struct{}
@@ -111,6 +112,7 @@ type workerAgentProcessSnapshot struct {
 }
 
 type workerAgentOutputCapture struct {
+	activity    *workerActivity
 	changed     func(string)
 	pi          *piDialogue
 	mu          sync.Mutex
@@ -293,7 +295,8 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", err
 	}
 
-	capture := &workerAgentOutputCapture{changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
+	process.activity = &workerActivity{changed: func() { m.store.WorkerOutputChanged(workID) }}
+	capture := &workerAgentOutputCapture{activity: process.activity, changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
 	sourceDir := request.WorkingDir
 	if request.Scope != nil {
 		if err = request.useDeliveryCopy(ctx); err == nil {
@@ -326,7 +329,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		m.mu.Unlock()
 		go func() {
 			defer m.store.SetWorkerProgress(workID, "", 0)
-			output, err := request.Native(ctx, workID, request.WorkingDir, cwdID)
+			output, err := request.Native(ctx, workID, request.WorkingDir, cwdID, process.activity)
 			if err == nil {
 				_, err = capture.Write([]byte(output))
 			}
@@ -355,6 +358,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		err = cmd.Start()
 	}
 	if err != nil {
+		cleanupWorkerAnswer(cmd)
 		m.completeStartFailure(request.Runtime, request, workID, "failed", "Worker process could not start.", workloadRelease)
 		cancel()
 		return "", err
@@ -365,6 +369,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		cancel()
 		_ = terminateWorkerProcessGroup(cmd)
 		waitErr := cmd.Wait()
+		cleanupWorkerAnswer(cmd)
 		status, notice := "interrupted", "The Worker launched but startup tracking was interrupted. The process exited; partial changes may remain. Do not automatically replay."
 		if workerProcessGroupUnconfirmed(cmd) || errors.Is(waitErr, exec.ErrWaitDelay) {
 			releaseScratch = false
@@ -451,6 +456,7 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 	if stream, ok := cmd.Stdout.(*workerJSONOutput); ok && status == "completed" && !stream.completed() {
 		status, reason = "failed", cli.name+" did not confirm a complete answer. No automatic replay was attempted."
 	}
+	cleanupWorkerAnswer(cmd)
 	if status == "completed" && capture.preview() == "" {
 		status, reason = "failed", "The CLI exited without returning an answer. Verify the CLI account and model settings; the task was not replayed."
 	}
@@ -512,6 +518,7 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 			notice = workerBoundedText(capture.preview(), workerAgentNoticeBytes)
 		}
 	}
+	m.retainActivity(process)
 	settled := m.settle(process.workID, status, notice)
 	threadNotice := notice
 	if settled {
