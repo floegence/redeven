@@ -17,6 +17,8 @@ Key lazy status by thread. Switching preserves Activity and composer without rep
 
 [Shared terminals](../ai/terminal-tool-runtime.md#shared-interactive-shells) accept interleaved user and Redi input. Show one sharing switch. Respect thread and Project permissions. Stop before private input. Earlier observations remain. Confirm shell termination. Closing a pane preserves sharing. Existing terminals exclude scrollback.
 
+While the [sidebar](../../internal/envapp/ui_src/src/ui/widgets/TerminalSessionNavigator.tsx) shows a Redi badge, omit the passive unread dot and its space. Preserve unread state, accessible descriptions, live output and explicit input requests.
+
 Header, sidebar and menu Ask Redi resume the linked draft/thread in place. Dock one pane in four directions. Follow the source [screen and selection](flower-composer-references.md#terminal-snapshots) until Send. History may attach running work. Selection quotes into open chat independently of sharing.
 
 The [pane](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) shares drafts, composer, transport, transcript and approvals. Isolate loading, use terminal palette and animate only content. Project drafts retain source through assignment until deliberate navigation. Reconnect exact session and confirmed thread only. Layout grants nothing.
@@ -61,7 +63,7 @@ Present safe details only. Preserve Floret status, order, persistence, acknowled
 
 - [Retry tests](../../internal/ai/shared_terminal_retry_test.go) cover history, restart, access changes and upstream outage after confirmed PTY write. [HTTP](../../internal/codeapp/appserver/terminal_retry_test.go) and [browser](../../internal/envapp/ui_src/src/ui/FlowerSurface.terminalRetry.browser.test.tsx) cover confirmation/cancellation.
 
-- [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) checks model/browser parity, interleaved input, revocation, offline work, cancellation and cold restart.
+- [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) checks model/browser parity, interleaved input, revocation, offline work, cancellation and cold restart. [First send](../../internal/envapp/ui_src/scripts/sharedTerminalModel.mjs) samples both rendered frames and DOM state for transcript gaps, composer loss and duplicate messages.
 
 - `redeven:internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.ts` - Source.
 - `redeven:internal/ai/terminal_activity_test.go` - Tests.
