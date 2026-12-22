@@ -1924,7 +1924,7 @@ it("reviews generic tool grants from the live catalog and keeps invalid paramete
   await page.getByRole("button", { name: "Publish version", exact: true }).click();
   await page.getByText("Authorization details", { exact: true }).click();
   await expect.element(page.getByRole("checkbox", { name: "file_write", exact: true })).toBeChecked();
-  await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("terminal");
+  await page.getByRole("searchbox", { name: "Find a tool", exact: true }).fill("command");
   await userEvent.click(page.getByRole("checkbox", { name: "command_run", exact: true }).element().closest("label")!);
   await page.getByRole("dialog").getByRole("button", { name: "Publish version", exact: true }).click();
   await expect.poll(() => state.publishBody?.tools).toContain("command_run");
