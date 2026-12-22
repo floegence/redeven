@@ -74,7 +74,7 @@ function createProseLayout() {
 // A streamed answer can be owned by the tail, the open process and finally
 // the root page. Only the row shell changes. Transfer the parser and mounted
 // content within that publication, never between readers or authorizations.
-export function createAnswerPublication(document: () => { generation(): number } | undefined, follow: (element: HTMLElement) => void) {
+export function createAnswerPublication(document: () => { generation(): number } | undefined, follow: (element: HTMLElement, message: FlowerChatMessage) => void) {
   const owner = getOwner();
   const mount = (props: FlowerMarkdownBlockProps) => createRoot(dispose => {
     const [current, update] = createSignal(props);
@@ -99,7 +99,7 @@ export function createAnswerPublication(document: () => { generation(): number }
     const key = JSON.stringify([reader.generation(), message.thread_id, message.turn_id, message.run_id, message.id, index]);
     const prior = blocks.get(key);
     const block = prior ?? mount(props);
-    if (block.element instanceof HTMLElement && props.streaming) follow(block.element);
+    if (block.element instanceof HTMLElement) follow(block.element, message);
     const restore = prior && selectionIn(block.element);
     if (restore) queueMicrotask(() => { if (blocks.get(key) === block) restore(); });
     prior?.prose.transfer();

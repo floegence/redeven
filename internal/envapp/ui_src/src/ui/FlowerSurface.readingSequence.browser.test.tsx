@@ -1,6 +1,8 @@
 import '../index.css';
 import './flower-feature.css';
 import './widgets/terminal-redi.css';
+import './automation/automation-run.css';
+import './automation/automation-flower.css';
 import { FlowerConversationLayout } from '../../../../flower_ui/src/FlowerConversationLayout';
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, createSignal } from 'solid-js';
@@ -36,7 +38,10 @@ async function openPrivateThread(root: HTMLElement) {
   await userEvent.click(await firstVisibleSideRow(root));
 }
 
-async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: DetailTransport) {
+type TurnOpening = { history?: (seed: ReturnType<typeof thread>) => ReturnType<typeof publishedTranscript>; height?: number };
+
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: DetailTransport, opening?: TurnOpening) {
+  const height = (opening?.height ?? 720) + 'px';
   const embedded = !['main', 'private', 'subagent'].includes(pane);
   const canvas = pane === 'tessiven' ? 'canvas' : undefined;
   const seed = thread({ thread_id: 'reading-sequence', messages: [], updated_at_ms: Date.parse(process.created_at), tessiven_canvas_id: canvas });
@@ -48,7 +53,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const summary = subagentSummary({ thread_id: seed.thread_id, parent_thread_id: parentID });
   const parent = thread({ thread_id: parentID, persistent_side_threads: 'create', messages: [], ...(pane === 'subagent' && { subagents: [summary] }) });
   const emptyParent = publishedTranscript(parent, pane === 'main' ? [text('peer', 'Other conversation.', 1)] : [], 0);
-  let publication: ReturnType<typeof publishedTranscript> | undefined;
+  let publication = opening?.history?.(seed);
   const history = () => publication ?? publishedTranscript(seed, [turn()], 0, { leaf, children, current: { activity: 'active', run_progress: { phase: 'streaming' }, turn_id: 'turn', run_id: 'run', view_version: version, items },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
   const snapshot = async () => (await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
@@ -78,11 +83,18 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     } }, embedded ? {
       presentation: 'companion', engaged: true, transcriptVisible: true,
       embeddedConversation: {
+        progressPlacement: pane === 'automation-run' ? 'conversation' : undefined,
         scope: pane === 'project' ? 'project:demo:role:review:thread:' + seed.thread_id
           : pane === 'terminal' ? 'ordinary:terminal:["local","term"]' : pane + ':canvas',
         threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
-        render: parts => pane === 'terminal' ? <div class="terminal-work-area" style={{ height: '720px', width: '600px' }}>
-          <div class="tr-chat" style={{ height: '720px' }}>
+        render: parts => pane === 'automation-run' ? <>
+          <div class="automation-run-flower flower-surface flower-surface-companion">
+            <div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}>
+              <div class="automation-flower-conversation">{parts.conversation}</div>
+            </div>
+          </div>{parts.actionOverlays}
+        </> : pane === 'terminal' ? <div class="terminal-work-area" style={{ height, width: '600px' }}>
+          <div class="tr-chat" style={{ height }}>
             <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
               <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />
               {parts.actionOverlays}
@@ -93,7 +105,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
         </div>,
       },
     } : { get focusThreadRequest() { return focus(); } });
-  mount.style.height = '720px';
+  mount.style.height = height;
   const click = async (selector: string) => {
     await expect.poll(() => mount.querySelector(selector)).toBeTruthy();
     await userEvent.click(mount.querySelector(selector)!);
@@ -234,6 +246,12 @@ const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 
 
 const followCases = [
   ...livePanes.map(pane => ({ pane, mode: 'publication' })),
+  ...readingPanes.flatMap(pane => ['cold', 'cold-live', 'reference'].map(mode => ({ pane, mode }))),
+  ...['compact', 'compact-reduced', 'threshold', 'threshold-reduced'].map(mode => ({ pane: 'terminal', mode })),
+  { pane: 'automation-run', mode: 'reduced' },
+  { pane: 'main', mode: 'cold-pair' },
+  { pane: 'main', mode: 'cold-boundary' },
+  { pane: 'main', mode: 'next-run' },
   ...['short', 'boundary', 'reflow', 'inline', 'finishing', 'reduced'].map(mode => ({ pane: 'main', mode })),
   { pane: 'subagent', mode: 'reduced' },
 ];
@@ -241,26 +259,37 @@ const followCases = [
 it.each(followCases)('anchors unattended output through the turn fold in $pane ($mode)', async ({ pane, mode }) => {
   await page.viewport(1180, 960);
   const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
-  const turn = { ...process, tool_count: 1 };
-  const children = new Map<string, ReadingNode[]>([['turn', [tool('fetch')]]]);
-  const { root, seed, show, turnButton } = await openTurn(children, () => turn, false, [], undefined, pane);
-  const paragraphs = mode === 'short' ? 1 : mode === 'boundary' ? 9 : 23;
+  const cold = mode.startsWith('cold');
+  const boundary = mode.endsWith('boundary');
+  const compact = mode.startsWith('compact');
+  const reduced = mode.endsWith('reduced');
+  const work = mode === 'cold-pair' ? [tool('fetch'), tool('compare')] : [tool('fetch')];
+  const turn = { ...process, tool_count: work.length };
+  const children = new Map<string, ReadingNode[]>([['turn', work]]);
+  const paragraphs = mode === 'short' ? 1 : boundary ? 9 : 23;
   const earlier = { ...text('earlier', 'Earlier reply.\n\n'.repeat(paragraphs), 1), turn_id: 'earlier', run_id: 'old' };
   const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', canonical_ordinal: 2, text: 'Compare these options.' } };
   const draft = { ...thought, id: 'answer', ordinal: 4, kind: 'assistant' as const, text: 'Persistent paragraph.\n\nOriginal last paragraph.' };
-  let revision = 1;
-  const publish = async (stage: 'writing' | 'provisional' | 'growth' | 'done') => {
+  if (mode === 'reference') draft.text += '\n\n[document]:';
+  const preceding = cold && !boundary ? [question] : [earlier, question];
+  let revision = cold ? 0 : 1;
+  const history = (source: ReturnType<typeof thread>, stage: 'writing' | 'provisional' | 'growth' | 'done') => {
     const done = stage === 'done';
     const final = text(draft.id, draft.text, draft.ordinal);
-    children.set('turn', [tool('fetch'), ...(stage === 'provisional' ? [final] : [])]);
-    await show(publishedTranscript(seed, [earlier, question, turn, ...(done ? [{ ...final, item: { ...final.item!, final: true } }] : [])], 0, {
+    children.set('turn', [...work, ...(stage === 'provisional' ? [final] : [])]);
+    return publishedTranscript(source, [...preceding, turn, ...(done ? [{ ...final, item: { ...final.item!, final: true } }] : [])], 0, {
       leaf: stage, children, current: { view_version: ++revision, turn_id: 'turn', run_id: 'run',
         ...(done ? { activity: 'idle', last_outcome: 'completed', items: [] } : { activity: 'active', run_progress: { phase: stage === 'provisional' ? 'finalizing' : 'streaming' }, items: stage === 'provisional' ? [] : [{ ...draft }] }) },
       turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 5000, waiting_ms: 0, work_duration_ms: 5000,
         ...(done && { outcome: 'completed', ended_at: '2026-12-06T09:00:05Z', final_boundary_complete: true }) } },
-    }));
+    });
   };
-  await publish('writing');
+  const { root, seed, show, turnButton } = await openTurn(children, () => turn, false, [], undefined, pane, undefined, {
+    height: compact ? 359 : mode.startsWith('threshold') ? 360 : pane === 'automation-run' ? 600 : undefined,
+    history: cold ? source => history(source, mode === 'cold-live' ? 'writing' : 'provisional') : undefined,
+  });
+  const publish = (stage: Parameters<typeof history>[1]) => show(history(seed, stage));
+  if (!cold) await publish('writing');
   const reply = '[data-flower-message-id="answer"]';
   const last = () => [...root.querySelectorAll(reply + ' p')].filter(row => row.textContent === 'Original last paragraph.');
   await expect.poll(() => last().length).toBe(1);
@@ -271,17 +300,30 @@ it.each(followCases)('anchors unattended output through the turn fold in $pane (
   const reflow = mode === 'reflow' || mode === 'inline';
   if (reflow) prior.style.paddingBottom = '24px';
   const settled = () => Math.abs(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight) <= 1;
-  await expect.poll(() => preview.offsetHeight).toBe(44);
+  const toolsHeight = 44 * work.length;
+  if (cold && mode !== 'cold-live') {
+    await expect.poll(() => preview.contains(last()[0]) && preview.offsetHeight > toolsHeight).toBe(true);
+  } else await expect.poll(() => preview.offsetHeight).toBe(toolsHeight);
   await expect.poll(settled, { timeout: 5000 }).toBe(true);
-  if (mode === 'boundary') root.style.height = (root.offsetHeight + viewport.scrollTop - 18) + 'px';
-  if (mode === 'reduced') await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  if (boundary) root.style.height = (root.offsetHeight + viewport.scrollTop - 18) + 'px';
+  if (reduced) await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  if (pane === 'subagent') {
+    const panel = root.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
+    await expect.poll(() => panel.dataset.floatingPresence).toBe('open');
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    await expect.poll(async () => {
+      const before = last()[0].getBoundingClientRect().bottom;
+      await paint(); await paint();
+      return last()[0].getBoundingClientRect().bottom - before;
+    }).toBe(0);
+  }
   await paint(); await paint();
   const sample = () => {
     const rows = last();
     const bounds = viewport.getBoundingClientRect();
     const rect = rows[0]?.getBoundingClientRect();
     return { question: root.querySelector('[data-flower-message-id="question"]')!.getBoundingClientRect().top,
-      header: turnButton().getBoundingClientRect().top, bottom: rect?.bottom ?? -Infinity, preview: preview.offsetHeight,
+      header: turnButton().getBoundingClientRect().top, bottom: rect?.bottom ?? -Infinity, preview: preview.offsetHeight, height: viewport.clientHeight,
       visible: rows.length === 1 && !!rect && rect.height > 0 && rect.bottom <= bounds.bottom + 1 && rect.top >= bounds.top - 1
         && rows[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) };
   };
@@ -297,7 +339,14 @@ it.each(followCases)('anchors unattended output through the turn fold in $pane (
     handle = requestAnimationFrame(tick);
   });
   try {
-    if (mode === 'boundary') expect(viewport.scrollTop).toBeCloseTo(18, 0);
+    if (boundary) expect(viewport.scrollTop).toBeCloseTo(18, 0);
+    if (mode === 'reference') {
+      expect(root.querySelectorAll(reply + ' p')).toHaveLength(3);
+      draft.text += ' https://example.org/doc';
+      await publish('growth');
+      await expect.poll(() => root.querySelectorAll(reply + ' p').length).toBe(2);
+      await paint();
+    }
     if (reflow) {
       prior.style.removeProperty('padding-bottom');
       await paint(); await paint();
@@ -337,16 +386,50 @@ it.each(followCases)('anchors unattended output through the turn fold in $pane (
     } else {
       expect(Math.max(...positions.map(entry => Math.abs(entry.bottom - initial.bottom))), report).toBeLessThanOrEqual(1);
       expect(reversal, report).toBeLessThanOrEqual(1);
-      const released = initial.preview + (mode === 'inline' ? 24 : 0);
+      const released = toolsHeight + (mode === 'inline' ? 24 : 0);
       expect(end.header - initial.header).toBeCloseTo(released, 0);
       expect(end.question - initial.question).toBeCloseTo(released, 0);
     }
-    expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+    const gain = pane === 'automation-run' ? 40 : compact ? 26 : 0;
+    expect(end.height - initial.height).toBe(gain);
+    const retained = parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0;
+    if (mode === 'reference') expect(retained).toBeGreaterThan(20);
+    else expect(retained).toBeCloseTo(gain, 0);
+    if (pane === 'automation-run') {
+      root.style.height = '800px';
+      await expect.poll(() => viewport.clientHeight).toBe(800);
+      await paint();
+      expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+      expect(settled()).toBe(true);
+    }
+    if (mode === 'next-run') {
+      const execution = { turn_id: 'second', run_id: 'next-run' };
+      const nextTurn = { ...turn, ...execution, key: { kind: 'process' as const, id: 'second' } };
+      const nextQuestion = { ...question, ...execution, key: { kind: 'item' as const, id: 'second-question' } };
+      const final = text(draft.id, draft.text, draft.ordinal);
+      const timing = { started_at: process.created_at, elapsed_ms: 5000, waiting_ms: 0, work_duration_ms: 5000 };
+      const completed = { outcome: 'completed' as const, ended_at: '2026-12-06T09:00:05Z', final_boundary_complete: true };
+      children.set('second', [{ ...tool('second-call'), ...execution }]);
+      const next = (done: boolean) => publishedTranscript(seed, [...preceding, turn, { ...final, item: { ...final.item!, final: true } }, nextQuestion, nextTurn], 0, {
+        children, leaf: done ? 'second-done' : 'second-live',
+        turns: { turn: { ...timing, run_id: 'run', ...completed }, second: { ...timing, run_id: execution.run_id, ...(done && completed) } },
+        current: { ...execution, view_version: ++revision, items: [], ...(done ? { activity: 'idle', last_outcome: 'completed' }
+          : { activity: 'active', run_progress: { phase: 'waiting_response' } }) },
+      });
+      await show(next(false));
+      const second = () => [...root.querySelectorAll<HTMLElement>('.flower-reading-process-viewport')].at(-1)!;
+      await expect.poll(() => second().offsetHeight).toBe(44);
+      await expect.poll(settled).toBe(true);
+      await show(next(true));
+      await expect.poll(() => second().hidden && settled()).toBe(true);
+      await paint();
+      expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+    }
   } finally {
     cancelAnimationFrame(handle);
     observer.disconnect();
     pulse.remove();
-    if (mode === 'reduced') await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+    if (reduced) await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
   }
 });
 

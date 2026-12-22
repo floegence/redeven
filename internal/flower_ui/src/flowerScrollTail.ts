@@ -28,7 +28,7 @@ export type FlowerScrollTailController = Readonly<{
   preserveLayoutAnchor: (title?: HTMLElement) => void;
   retainTailExtent: () => (() => void) | undefined;
   preserveReplyPosition: () => void;
-  followAnswer: (element: HTMLElement) => void;
+  followAnswer: (element: HTMLElement, current?: () => boolean) => void;
   activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean, preview?: HTMLElement) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
@@ -100,7 +100,7 @@ export function createFlowerScrollTailController(
   let publicationPending = false;
   let readingTailSpace = 0;
   let streamingTailSpace = 0;
-  let followedAnswer: { element: HTMLElement; top?: number; height?: number } | undefined;
+  let followedAnswer: { element: HTMLElement; current?: () => boolean; top?: number; segment?: Element; inset?: number; fraction?: number } | undefined;
   let startSpace = 0;
   const setStartSpace = (height: number) => {
     if (startSpace === height) return;
@@ -348,6 +348,7 @@ export function createFlowerScrollTailController(
     if (title) anchor = readingAnchor(title);
   };
   const startFollowing = () => {
+    setStartSpace(0);
     if (followedAnswer) followedAnswer.top = undefined;
     setHold(undefined);
     downwardInspection = undefined;
@@ -522,8 +523,7 @@ export function createFlowerScrollTailController(
     if (extent) node?.style.setProperty('--flower-reading-tail-space', `${extent}px`);
     else node?.style.removeProperty('--flower-reading-tail-space');
   };
-  const measureAnswerShift = (target: HTMLDivElement, tracking: boolean) => {
-    if (followedAnswer && !target.contains(followedAnswer.element)) followedAnswer = undefined;
+  const measureAnswerShift = (target: HTMLDivElement, tracking: boolean, frame: boolean) => {
     if (!followedAnswer || !tracking) {
       if (followedAnswer) followedAnswer.top = undefined;
       return;
@@ -532,17 +532,27 @@ export function createFlowerScrollTailController(
     if (!bounds.height) return;
     const top = bounds.top - target.getBoundingClientRect().top + target.scrollTop - startSpace;
     const previous = followedAnswer.top;
-    const shrink = Math.min(0, bounds.height - (followedAnswer.height ?? bounds.height));
-    followedAnswer.height = bounds.height;
+    let segment = followedAnswer.element.querySelector?.('.flower-chat-md-content')?.lastElementChild ?? undefined;
+    while (segment && !segment.firstElementChild) segment = segment.previousElementSibling ?? undefined;
+    const inset = segment ? segment.getBoundingClientRect().top - bounds.top : 0;
+    const reflow = segment && segment === followedAnswer.segment ? Math.min(0, inset - (followedAnswer.inset ?? inset)) : 0;
+    followedAnswer.segment = segment;
+    followedAnswer.inset = inset;
     if (previous === undefined || target.clientWidth !== knownViewportWidth || immediateTail) {
+      followedAnswer.fraction = 0;
       followedAnswer.top = top;
       return;
     }
     const offset = growthScroll?.position ?? knownScrollTop;
     const available = startSpace + Math.max(0, target.scrollHeight - target.clientHeight - offset);
-    const shift = Math.min(top - previous + shrink, available);
+    if (top > previous + available && !automaticFold) {
+      if (frame) followedAnswer.top = top;
+      else scheduleLayout();
+      return 0;
+    }
+    const shift = Math.min(top - previous + reflow, available);
     followedAnswer.top = Math.min(top, previous + available);
-    const correction = Math.max(-startSpace, -shift - offset);
+    const correction = shift > 0 ? -Math.min(startSpace, shift) : Math.max(0, -shift - offset);
     if (correction) setStartSpace(startSpace + correction);
     return shift + correction;
   };
@@ -685,17 +695,20 @@ export function createFlowerScrollTailController(
     const paceGrowth = sending || live || lastLayoutLive || request?.arrival || growthScroll || contracting;
     const previousNaturalHeight = knownNaturalScrollHeight;
     const tracking = canTrackTail() && (options.canFollowLatest?.() ?? true) && !options.preparing?.() && !presentationHidden;
-    if (startSpace && (options.preparing?.() || viewportWidth !== knownViewportWidth || !followedAnswer || !target.contains(followedAnswer.element))) {
+    const priorStart = startSpace;
+    if (followedAnswer && (!target.contains(followedAnswer.element) || followedAnswer.current && !untrack(followedAnswer.current))) followedAnswer = undefined;
+    if (startSpace && (options.preparing?.() || viewportWidth !== knownViewportWidth || !followedAnswer)) {
       setStartSpace(0);
       scrollHeight = target.scrollHeight;
     } else if (startSpace && scrollHeight > viewportHeight && !automaticFold && tracking) {
-      setStartSpace(Math.max(0, startSpace - (scrollHeight - viewportHeight)));
+      setStartSpace(Math.max(0, startSpace - Math.max(0, scrollHeight - viewportHeight - readingTailSpace)));
       scrollHeight = target.scrollHeight;
     }
     const beforeSpace = startSpace;
-    const answerShift = measureAnswerShift(target, tracking && !sending && !smoothScroll && !request?.smooth && (live || lastLayoutLive || Boolean(automaticFold)));
+    const answerShift = measureAnswerShift(target, tracking && !sending && !smoothScroll && !request?.smooth
+      && (live || lastLayoutLive || Boolean(automaticFold) || readingTailSpace > 0), advanceInput);
     if (startSpace !== beforeSpace) scrollHeight = target.scrollHeight;
-    const shift = answerShift ?? 0;
+    const shift = answerShift === undefined ? 0 : answerShift - Math.min(priorStart - beforeSpace, growthScroll?.position ?? knownScrollTop);
     const unanchoredFold = automaticFold && answerShift === undefined;
     const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight - Math.round(shift);
     if (growthScroll && shift) {
@@ -703,7 +716,10 @@ export function createFlowerScrollTailController(
       growthScroll.bottom += shift;
       if (growthScroll.sample) growthScroll.sample.bottom += shift;
     }
-    if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
+    if (answerShift !== undefined) {
+      setStreamingTailSpace(0);
+      scrollHeight = target.scrollHeight;
+    } else if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
       || !tracking || automaticFold)) {
       setStreamingTailSpace(0);
       scrollHeight = target.scrollHeight;
@@ -717,7 +733,6 @@ export function createFlowerScrollTailController(
       setStreamingTailSpace(streamingTailSpace - naturalDelta);
       scrollHeight = target.scrollHeight;
     }
-    lastLayoutLive = live;
     // A single screen-sized batch of new tool titles can arrive between two
     // paints. Reveal it like a send, without restarting continuous growth.
     const revealBatch = request?.send || request?.arrival && !growthScroll && !smoothScroll;
@@ -731,6 +746,17 @@ export function createFlowerScrollTailController(
       const position = Math.min(Math.max(0, scrollHeight - viewportHeight), Math.max(0, nextTop));
       if (anchor) anchor.top += nextTop - position;
       nextTop = position;
+    } else if (answerShift !== undefined && followedAnswer) {
+      replyPosition = undefined;
+      const position = growthScroll?.position ?? knownScrollTop + shift + (followedAnswer.fraction ?? 0);
+      const naturalBottom = scrollHeight - readingTailSpace - viewportHeight;
+      const resized = !automaticFold && (live || !lastLayoutLive) && viewportHeight !== knownViewportHeight;
+      const needed = resized || position <= 0 ? 0 : Math.max(0, Math.round(position - naturalBottom));
+      if (needed && scrollHeight === viewportHeight && target.firstElementChild) preserveReadingRange(position, true);
+      else setReadingTailSpace(needed);
+      scrollHeight = target.scrollHeight;
+      const fraction = position - (scrollHeight - viewportHeight);
+      followedAnswer.fraction = Math.abs(fraction) < 1 ? fraction : 0;
     } else if (replyPosition && canTrackTail()) {
       const naturalBottom = scrollHeight - readingTailSpace - viewportHeight;
       // Publishing a mixed turn can remove space above the visible answer.
@@ -796,7 +822,7 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const from = shift ? (growthScroll?.position ?? knownScrollTop + shift) : scrollTop;
+        const from = answerShift !== undefined ? (growthScroll?.position ?? knownScrollTop + shift) : scrollTop;
         const growth = scrollHeight - knownScrollHeight - shift;
         const tolerance = shift ? 1 : 0;
         const growing = viewportWidth === knownViewportWidth && (contracting || growth > tolerance || growthScroll && growth >= -tolerance);
@@ -850,6 +876,7 @@ export function createFlowerScrollTailController(
       paintedEdge = knownScrollHeight - viewportHeight;
       edgeFrame = options.requestAnimationFrame(forgetEdge);
     }
+    lastLayoutLive = live;
     knownScrollHeight = scrollHeight;
     knownNaturalScrollHeight = scrollHeight - readingTailSpace - streamingTailSpace;
     knownViewportHeight = viewportHeight;
@@ -1178,7 +1205,8 @@ export function createFlowerScrollTailController(
     const height = node.scrollHeight;
     const viewportHeight = node.clientHeight;
     const jumped = acceptNativeJump(scrollTop, height, viewportHeight);
-    knownScrollTop = scrollTop;
+    const clamped = !userScroll && canTrackTail() && followedAnswer?.top !== undefined && scrollTop < knownScrollTop;
+    if (!clamped) knownScrollTop = scrollTop;
     measuredViewport = true;
     const remaining = Math.max(0, height - readingTailSpace - viewportHeight) - scrollTop;
     let direction: 'before' | 'after' | undefined;
@@ -1222,7 +1250,7 @@ export function createFlowerScrollTailController(
     if ((jumped || direction && !followingLatest()) && !pendingHistoryWheel && !(publicationPending && anchor?.reading)) {
       captureReadingAnchor();
     }
-    if (readingTailSpace || height !== knownScrollHeight || viewportHeight !== knownViewportHeight) scheduleLayout();
+    if (clamped || readingTailSpace || height !== knownScrollHeight || viewportHeight !== knownViewportHeight) scheduleLayout();
     // Scroll events report geometry; only a verified user scroll may resume.
     updateTailDistance(remaining);
     return direction;
@@ -1507,8 +1535,11 @@ export function createFlowerScrollTailController(
     followingLatest,
     contentPublished,
     viewport: () => node,
-    followAnswer: element => {
-      if (element !== followedAnswer?.element) followedAnswer = { element };
+    followAnswer: (element, current) => {
+      if (element === followedAnswer?.element) return;
+      if (followedAnswer && element.isConnected && node?.contains(followedAnswer.element) && node.contains(element)
+        && element.compareDocumentPosition(followedAnswer.element) & Node.DOCUMENT_POSITION_FOLLOWING) return;
+      followedAnswer = { element, current };
     },
     beginAutomaticFold: (moving, preview) => {
       if (!node || options.preparing?.()) return;

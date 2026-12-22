@@ -568,6 +568,117 @@ describe('Redi scroll tail controller', () => {
     controller.dispose();
   });
 
+  it.each([[false, 20], [true, 20], [true, 44], [true, 64]] as const)('does not count a native clamp as travel (scroll first: %s, growth: %i)', (scrollFirst, growth) => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport();
+    let offset = 420;
+    const answer = { getBoundingClientRect: () => ({ top: offset - metrics.scrollTop(), height: offset === 420 ? 60 : 60 + growth }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer);
+    controller.flushLayout();
+    controller.beginAutomaticFold();
+    offset -= 44;
+    metrics.setScrollHeight(456 + growth);
+    metrics.setScrollTop(scrollFirst ? 356 : 356 + growth);
+    if (scrollFirst) controller.onScroll();
+    controller.flushLayout();
+    expect(answer.getBoundingClientRect().top).toBeLessThanOrEqual(20);
+    raf.flushAll();
+    expect(metrics.scrollTop()).toBe(356 + growth);
+    controller.dispose();
+  });
+
+  it.each([false, true])('retains only lost trailing range through a fold and spends it on new text (reduced: %s)', reduced => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => reduced });
+    const metrics = createViewport();
+    let offset = 420;
+    const answer = { getBoundingClientRect: () => ({ top: offset - metrics.scrollTop(), height: 60 }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer);
+    controller.flushLayout();
+    controller.beginAutomaticFold(() => true);
+    for (let loss = 1; loss <= 12; loss++) {
+      offset -= 2;
+      metrics.setScrollHeight(500 - loss * 3);
+      metrics.setScrollTop(400 - loss * 3);
+      controller.flushLayout();
+      expect(answer.getBoundingClientRect().top).toBe(20);
+      expect(metrics.tailSpace()).toBe(loss);
+    }
+    controller.beginAutomaticFold();
+    offset -= 20;
+    metrics.setScrollHeight(444);
+    metrics.setScrollTop(344);
+    controller.flushLayout();
+    raf.flushAll();
+    expect(answer.getBoundingClientRect().top).toBe(20);
+    expect(metrics.tailSpace()).toBe(12);
+    metrics.setScrollHeight(450);
+    controller.flushLayout();
+    expect(metrics.tailSpace()).toBe(6);
+    metrics.setScrollHeight(480);
+    controller.flushLayout();
+    raf.flushAll();
+    expect(metrics.tailSpace()).toBe(0);
+    expect(metrics.scrollTop()).toBe(380);
+    controller.dispose();
+  });
+
+  it.each([false, true])('does not consume the same start space twice after a short answer overflows (reduced: %s)', reduced => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => reduced });
+    const metrics = createViewport(90);
+    let offset = 60;
+    const answer = { getBoundingClientRect: () => ({ top: offset + metrics.startSpace() - metrics.scrollTop(), height: 20 }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer);
+    controller.flushLayout();
+    controller.beginAutomaticFold();
+    offset -= 44;
+    metrics.setScrollHeight(76);
+    controller.flushLayout();
+    raf.flushAll();
+    for (let pass = 0; pass < 3; pass++) {
+      expect(answer.getBoundingClientRect().top).toBe(40);
+      controller.flushLayout();
+    }
+    expect(metrics.startSpace()).toBe(24);
+    controller.dispose();
+  });
+
+  it('keeps the real trailing extent when a fold crosses below one screen', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(118);
+    let offset = 64, extent = 118;
+    const answer = { getBoundingClientRect: () => ({ top: offset - metrics.scrollTop(), height: 20 }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer, clientTop: 0,
+      firstElementChild: { getBoundingClientRect: () => ({ bottom: extent - metrics.scrollTop() }) } });
+    Object.defineProperty(metrics.viewport, 'scrollHeight', { get: () => Math.max(100, extent + metrics.tailSpace()) });
+    vi.stubGlobal('getComputedStyle', () => ({ paddingBottom: '0px' }));
+    try {
+      controller.bind(metrics.viewport);
+      controller.followAnswer(answer);
+      controller.flushLayout();
+      controller.beginAutomaticFold();
+      offset -= 6;
+      extent -= 34;
+      metrics.setScrollTop(0);
+      controller.flushLayout();
+      raf.flushAll();
+      expect(metrics.tailSpace()).toBe(28);
+      expect(answer.getBoundingClientRect().top).toBe(46);
+    } finally {
+      controller.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps only the missing fold range above the answer and consumes it on fresh overflow', () => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => true });
@@ -594,6 +705,27 @@ describe('Redi scroll tail controller', () => {
     metrics.setScrollHeight(130); controller.flushLayout();
     expect(metrics.startSpace()).toBe(0);
     expect(metrics.scrollTop()).toBe(30);
+    controller.dispose();
+  });
+
+  it('drops the old lead when a warm selection reuses the viewport before the next layout', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(90);
+    let offset = 52;
+    const answer = () => ({ getBoundingClientRect: () => ({ top: offset + metrics.startSpace(), height: 12 }) }) as HTMLElement;
+    Object.assign(metrics.viewport, { contains: () => true });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer());
+    controller.flushLayout();
+    offset = 8;
+    controller.beginAutomaticFold();
+    controller.flushLayout();
+    expect(metrics.startSpace()).toBe(44);
+    controller.startFollowing();
+    controller.followAnswer(answer());
+    controller.flushLayout();
+    expect(metrics.startSpace()).toBe(0);
     controller.dispose();
   });
 
