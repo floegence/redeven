@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { terminalReferenceText } from '../i18n/locales/terminalReferences';
 import { boundedTerminalText, createTerminalReferenceSource } from './terminalReferenceSource';
-import { putTerminalReference, terminalCandidates } from '../../../../../flower_ui/src/composer/terminalReferences';
+import { putTerminalReference, terminalCandidates, terminalDraftReferences } from '../../../../../flower_ui/src/composer/terminalReferences';
 import { manualReference } from '../../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { flowerDraftReferenceContextItem } from '../../../../../flower_ui/src/composer/flowerDraftReferenceModel';
 
@@ -20,24 +20,27 @@ describe('terminal reference ownership', () => {
     expect(terminalCandidates(refs.source, 'screen').map(item => item.target)).toEqual(['screen']);
     expect(terminalCandidates(refs.source, 'terminal')).toHaveLength(3);
     const quote = refs.prepare();
+    const state = { key: refs.source.key, screen: 'screen', selection: 'selection' };
+    const current = () => terminalDraftReferences([], state, refs.source);
+    expect(current().map(item => item.kind === 'snapshot' && item.snapshot.text)).toEqual(['live', '  selected 🪷']);
     selected = '';
-    expect(quote?.selection?.text).toBe('  selected 🪷');
-    expect(quote?.screen?.text).toBe('live');
-    expect(history).not.toHaveBeenCalled();
-    const frozen = refs.prepare();
-    expect(frozen?.screen?.text).toBe('live');
+    expect(current().map(item => item.local_id)).toEqual(['screen']);
+    const next = refs.prepare();
     expect(history).not.toHaveBeenCalled();
     expect(refs.source.read('history')?.text).toBe('old');
-    refs.setRequest(frozen);
+    refs.setRequest(next);
     quote?.consume();
-    expect(refs.source.request).toBe(frozen);
+    expect(refs.source.request).toBe(next);
     const key = refs.source.key;
     connected = false;
+    expect(current()).toEqual([]);
     expect(refs.source.read('screen')).toBeUndefined();
     expect(refs.source.kinds()).toEqual([]);
     refs.reset();
     expect(refs.source.request).toBeUndefined();
     expect(refs.source.key).not.toBe(key);
+    connected = true;
+    expect(current()).toEqual([]);
   });
 
   it('does not sample the screen with capture off or selection-only, but permits explicit quotes', () => {
@@ -49,28 +52,29 @@ describe('terminal reference ownership', () => {
       title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => mode,
     });
     expect(refs.prepare()).toBeUndefined();
-    expect(refs.prepare('  explicit')).toMatchObject({ selection: { text: '  explicit' }, explicit: true });
+    expect(refs.prepare('  explicit')).toMatchObject({ selection: { text: '  explicit' }, mode: 'off' });
     mode = 'selected';
-    expect(refs.prepare()).toBeUndefined();
+    expect(refs.prepare()?.mode).toBe('selected');
     expect(screen).not.toHaveBeenCalled();
     expect(refs.source.read('screen')?.text).toBe('live');
   });
 
   it('keeps the explicit selection first in the character budget and uses the end of the live screen', () => {
     const screen = vi.fn(() => 'discarded line\ntail');
+    let selected = '🪷'.repeat(9994);
     const refs = createTerminalReferenceSource({
       viewport: () => ({ referenceView: () => ({ history: false, screen }), getVisibleScreenText: screen,
-        hasSelection: () => false, getSelectionText: () => '' }),
+        hasSelection: () => true, getSelectionText: () => selected }),
       title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic',
     });
-    const selected = '🪷'.repeat(9994);
-    expect(refs.prepare(selected)).toMatchObject({ explicit: true,
-      selection: { text: selected, chipLabel: 'Selected Text', truncated: false },
-      screen: { text: 'tail', chipLabel: 'Build', truncated: true },
-    });
-    const over = refs.prepare('a'.repeat(10001));
-    expect(over?.selection?.truncated).toBe(true);
-    expect(over?.screen).toBeUndefined();
+    const state = { key: refs.source.key, screen: 'screen', selection: 'selection' };
+    const current = () => terminalDraftReferences([], state, refs.source);
+    expect(current()).toMatchObject([
+      { local_id: 'screen', label: 'Build', snapshot: { text: 'tail', truncated: true } },
+      { local_id: 'selection', label: 'Selected Text', snapshot: { text: selected, truncated: false } },
+    ]);
+    selected = 'a'.repeat(10001);
+    expect(current()).toMatchObject([{ local_id: 'selection', snapshot: { truncated: true } }]);
     expect(screen).toHaveBeenCalledTimes(1);
   });
 

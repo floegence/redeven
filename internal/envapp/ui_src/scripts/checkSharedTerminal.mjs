@@ -318,13 +318,20 @@ async function verifyNewConversation(panel) {
   await expect(chat.locator('[data-terminal-offer]')).toHaveCount(0);
   await expect(editor).toBeFocused();
   await expect(chat.locator('[data-flower-primary-action="send"]')).toBeDisabled();
-  await printSamples();
   await chip.click();
   await expect(preview).toContainText('BEFORE-REFERENCE');
-  const originalText = await preview.textContent();
-  assert(!originalText.includes('sample'));
+  await expect(page.getByRole('button', { name: 'Refresh snapshot', exact: true })).toHaveCount(0);
   await dismiss();
-  report.checks.push('direct first-use snapshot before splitting, no empty automatic send');
+  const originalChip = await chip.elementHandle();
+  await printSamples();
+  await chip.click();
+  await expect(preview).toContainText('sample 1');
+  const previewNode = await preview.elementHandle();
+  await expect(preview).toContainText('sample 20');
+  assert(await previewNode.evaluate(el => el.isConnected));
+  assert(await originalChip.evaluate(el => el.isConnected));
+  await dismiss();
+  report.checks.push('live first-use screen and stable open preview, no empty automatic send');
   const text = 'What is this terminal waiting for?';
   await chat.getByRole('button', { name: text, exact: true }).click({ timeout: 8000 });
   await expect(editor).toHaveValue(text);
@@ -424,8 +431,6 @@ async function verifyNewConversation(panel) {
   await page.screenshot({ path: path.join(output, 'redi-split-right.png'), animations: 'disabled' });
   await chip.click();
   await until(async () => (await readFile(path.join(workspace, 'samples-ready'), 'utf8').catch(() => '')) === 'ok', 'last sample');
-  assert.equal(await preview.textContent(), originalText);
-  await page.getByRole('button', { name: 'Refresh snapshot', exact: true }).click();
   await expect(preview).toContainText('sample 36');
   assert(!(await preview.textContent()).includes('split-ready'));
   await dismiss();
@@ -439,6 +444,7 @@ async function verifyNewConversation(panel) {
   await expect(editor).toHaveValue(text);
   await chip.click();
   await expect(preview).toContainText('sample 36');
+  await page.getByRole('button', { name: 'Refresh snapshot', exact: true }).click();
   const sentText = await preview.textContent();
   assert(!sentText.includes('split-ready'));
   await dismiss();
@@ -608,10 +614,10 @@ async function verifyNewConversation(panel) {
   const grid = await originalCanvas.evaluate(el => ({ x: el.getBoundingClientRect().left, y: el.getBoundingClientRect().top,
     w: Number(el.dataset.terminalCellWidth), h: Number(el.dataset.terminalCellHeight) }));
   const line = grid.y + grid.h * 5.5;
-  const selectLine = async () => {
-    await page.mouse.move(grid.x + 1, line);
+  const selectLine = async (y = line) => {
+    await page.mouse.move(grid.x + 1, y);
     await page.mouse.down();
-    await page.mouse.move(grid.x + grid.w * 15, line, { steps: 6 });
+    await page.mouse.move(grid.x + grid.w * 15, y, { steps: 6 });
     await page.mouse.up();
   };
   await selectLine();
@@ -679,7 +685,6 @@ async function verifyNewConversation(panel) {
     await until(() => modelState.pending, 'snapshot without live access');
     assert(!(await check()));
     assert(!modelState.pending.context.includes('terminal_ref=' + id));
-    assert(!modelState.pending.context.includes('LATER-OUTPUT'));
     const compared = compareTerminalReferences(expected);
     modelState.finished = true;
     modelState.pending.answer();
@@ -704,21 +709,38 @@ async function verifyNewConversation(panel) {
   const excerpt = await preview.textContent();
   assert(screenText.includes(excerpt));
   await dismiss();
-  await page.mouse.click(grid.x + 1, line);
   await editor.fill('Explain the highlighted line in context.');
-  report.pair = await sendSnapshotOnly([screenText, excerpt]);
-  report.checks.push('screen and selected text reach the provider as separate ordered references exactly once');
+  await selectLine(line + grid.h);
+  await expect(chip).toHaveCount(2);
+  await chip.last().click();
+  await expect(preview).toHaveText(/^sample [0-9]+$/);
+  const replacement = await preview.textContent();
+  assert.notEqual(replacement, excerpt);
+  await dismiss();
+  await page.mouse.click(grid.x + 1, line);
+  await expect(chip).toHaveCount(1);
+  await selectLine(line + grid.h);
+  await expect(chip).toHaveCount(2);
+  await expect(editor).toHaveValue('Explain the highlighted line in context.');
+  report.pair = await sendSnapshotOnly([screenText, replacement]);
+  report.checks.push('drag, reselect and clear while editing, only the current screen and selection reach the provider');
+  await page.mouse.click(grid.x + 1, line);
   await newChat();
   await expect(chip).toHaveCount(1);
   await chip.click();
   await expect(preview).toContainText('END-OF-SCREEN');
-  const automaticText = await preview.textContent();
+  assert(!(await preview.textContent()).includes('LATER-OUTPUT'));
   await dismiss();
+  await editor.fill('Explain the current output.');
   await sendTerminalCommand(page, 'echo LATER-OUTPUT; printf ok > later-ready', created.runtime);
   await until(async () => (await readFile(path.join(workspace, 'later-ready'), 'utf8').catch(() => '')) === 'ok', 'later output');
-  await editor.fill('Explain the original output.');
+  await chip.click();
+  await expect(preview).toContainText('LATER-OUTPUT');
+  const automaticText = await preview.textContent();
+  await dismiss();
+  await expect(editor).toHaveValue('Explain the current output.');
   report.automatic = await sendSnapshotOnly([automaticText]);
-  report.checks.push('exact model input for restored selection, visible history and unmodified automatic snapshot with live sharing off');
+  report.checks.push('exact model input for manual excerpts and the latest automatic screen with live sharing off');
 }
 async function showTerminals(page) {
   const toggle = page.locator('.flower-thread-status-toggle:visible').first();

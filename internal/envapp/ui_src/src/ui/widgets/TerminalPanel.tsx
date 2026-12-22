@@ -4616,7 +4616,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setTerminalSidebarMenu(null);
     const chat = chatBySource().get(id);
     if (!chat || splitUnavailable()) return;
-    // Freeze before docking changes the grid, active tab, selection or focus.
+    // Keep the original source and explicit menu action through docking.
     const request = chat.prepare(selection);
     if (!workspace.displayedPaneIds().includes(id) || sessionDrawerOpen()) sessionSelection.commitNow(id);
     if (!props.useProjectChat) {

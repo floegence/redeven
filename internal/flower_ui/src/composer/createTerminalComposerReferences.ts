@@ -1,52 +1,59 @@
-import { createEffect, untrack } from 'solid-js';
+import { createEffect, createMemo, untrack } from 'solid-js';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
-import type { FlowerComposerDraftSession } from './createFlowerComposerDraftCoordinator';
-import { putTerminalReference, type TerminalReferenceKind, type TerminalReferenceSource, type TerminalText } from './terminalReferences';
-
-type Quote = { kind: TerminalReferenceKind; text: TerminalText; automatic: boolean };
+import type { FlowerComposerDraftSession, FlowerComposerDraftValue } from './createFlowerComposerDraftCoordinator';
+import { putTerminalReference, terminalDraftReferences, type TerminalReferenceKind, type TerminalReferenceSource, type TerminalText } from './terminalReferences';
 
 export function createTerminalComposerReferences(options: {
   source: () => TerminalReferenceSource | undefined;
   session: () => FlowerComposerDraftSession;
+  draft: () => FlowerComposerDraftValue;
   active: () => boolean;
   newThread: () => boolean;
   announce: (label: string) => void;
   error: (message: string) => void;
 }) {
-  // Commit the screen and selection together, in the same order as the preview.
-  function insert(source: TerminalReferenceSource, quotes: Quote[], replacement?: string) {
-    const session = options.session();
-    let references = session.snapshot().value.references;
-    for (const { kind, text, automatic } of quotes) {
-      const next = putTerminalReference(references, { key: source.key, kind, automatic }, text, secureRandomUUID());
-      if (!next) { options.error(source.copy.limit); return false; }
-      references = next;
-    }
-    session.mutate(value => ({ ...value, references, terminal_reference_state: value.terminal_reference_state ?? 'captured', text: replacement ?? value.text }));
-    options.announce(quotes.map(quote => quote.text.chipLabel).join(' · '));
+  // Terminal output updates the preview without writing to the draft or disturbing the editor.
+  const stored = createMemo(() => options.draft().references);
+  const state = createMemo(() => options.draft().terminal_reference_state);
+  const active = createMemo(options.active);
+  const references = createMemo(() => terminalDraftReferences(stored(), state(), state() && active() ? options.source() : undefined));
+
+  function pin(source: TerminalReferenceSource, kind: TerminalReferenceKind, text: TerminalText, replacement?: string) {
+    const next = putTerminalReference(references(), { key: source.key, kind, automatic: false }, text, secureRandomUUID());
+    if (!next) { options.error(source.copy.limit); return false; }
+    const current = state() ?? { key: source.key };
+    const binding = kind !== 'history' && current.key === source.key ? { ...current, [kind]: undefined } : current;
+    options.session().mutate(value => ({ ...value, terminal_reference_state: binding, text: replacement ?? value.text,
+      references: next.filter(item => item.local_id !== binding.screen && item.local_id !== binding.selection) }));
+    options.announce(text.chipLabel);
     return true;
   }
+
   createEffect(() => {
     const source = options.source();
     const request = source?.request;
-    if (!source || !request || !options.active()) return;
+    if (!source || !request || !active()) return;
     const newThread = options.newThread();
     untrack(() => {
       request.consume();
-      const draft = options.session().snapshot().value;
+      const draft = options.draft();
       const initial = newThread && !draft.terminal_reference_state && !draft.references.length
         && !draft.text && !draft.attachments.length && !draft.goal_command;
-      const quotes: Quote[] = [];
-      if (initial && request.screen) quotes.push({ kind: 'screen', text: request.screen, automatic: true });
-      if ((initial || request.explicit) && request.selection) {
-        quotes.push({ kind: 'selection', text: request.selection, automatic: !request.explicit });
+      if (initial && request.mode !== 'off') {
+        options.session().mutate(value => ({ ...value, terminal_reference_state: {
+          key: source.key, screen: request.mode === 'automatic' ? secureRandomUUID() : undefined, selection: secureRandomUUID(),
+        } }));
+        const labels = references().map(item => item.label);
+        if (labels.length) options.announce(labels.join(' · '));
+      } else if (request.selection && !(state()?.key === source.key && state()?.selection)) {
+        pin(source, 'selection', request.selection);
       }
-      if (quotes.length) insert(source, quotes);
     });
   });
-  return (source: TerminalReferenceSource, kind: TerminalReferenceKind, automatic: boolean, replacement?: string) => {
+  function insert(source: TerminalReferenceSource, kind: TerminalReferenceKind, replacement?: string) {
     const text = source.read(kind);
     if (!text || source.key !== options.source()?.key) { options.error(source.copy.unavailable); return false; }
-    return insert(source, [{ kind, text, automatic }], replacement);
-  };
+    return pin(source, kind, text, replacement);
+  }
+  return { references, insert };
 }

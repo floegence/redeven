@@ -17,9 +17,9 @@ At a collapsed caret outside IME, `@` after whitespace or at start searches cwd 
 
 ## Terminal snapshots
 
-Ask Redi/New chat freezes the live screen and any selected text as separate removable references before docking. Add both once per pristine draft, screen first. Device preferences can limit automatic capture to selections or disable it. Keep visible history manual, even when scrolled back. Never scan scrollback or auto-recapture on move, reopen, removal or existing threads. Explicit selection can append to existing drafts.
+Ask Redi/New chat binds a pristine draft to the original terminal. Until Send, follow its live screen and current selection as separate removable references, screen first. Update open previews in place. Clearing or replacing the selection removes or replaces its reference. Keep manual removals through output, moves and reopen. Freeze on Send. Device preferences can restrict automatic references to selections or disable them. Never scan scrollback or bind existing threads automatically. Explicit selection can append to existing drafts.
 
-Terminal and linked Project `@` offers selection, screen and visible history beside files/repos even after CJK or without cwd. Click/Enter/Tab resolves against same draft/source. Freeze across output/resize. Only screens refresh from source. Keep preview/removal in narrow panes.
+Terminal and linked Project `@` offers selection, screen and visible history beside files/repos even after CJK or without cwd. Click/Enter/Tab resolves against same draft/source. Pin manual references across output and resize. Offer refresh only for pinned screens. Keep preview/removal in narrow panes.
 
 Deduplicate within source and kind. Replace the previous screen only. Reserve space for selected text first within 10,000 Unicode code points per draft. Prefer whole lines from selection start or viewport end. Mark truncation. Reject manual overflow unchanged. Serialize once per terminal `reference_snapshot`. Keep source ID local and retry text fixed. Validate previews against same live/published message. Removing the source screen omits new [live sharing](flower-terminal-activity.md#shared-shell-controls) for that draft until explicitly re-enabled. Preserve active grants and other drafts. Adding text never grants access.
 

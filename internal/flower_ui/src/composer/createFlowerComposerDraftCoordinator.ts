@@ -1,4 +1,4 @@
-import type { TerminalOrigin } from './terminalReferences';
+import type { TerminalOrigin, TerminalReferenceState } from './terminalReferences';
 import { createSignal } from 'solid-js';
 import type { ReferenceSnapshot, ThreadReferenceSnapshot } from '../contextActionWire';
 import type {
@@ -73,7 +73,7 @@ export type FlowerComposerDraftValue = Readonly<{
   references: readonly FlowerComposerDraftReference[];
   /** Prevent edit-time recapture until an explicit companion opening or New action. */
   page_context_captured?: boolean;
-  terminal_reference_state?: 'captured' | 'detached';
+  terminal_reference_state?: TerminalReferenceState;
   mode: FlowerComposerDraftMode;
   /** Defaults frozen when editing begins; not an explicit preference write. */
   inherited_defaults?: Omit<FlowerConversationPreferences, 'revision'>;

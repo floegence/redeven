@@ -54,19 +54,15 @@ export function createTerminalReferenceSource(options: {
       switch (kind) {
         case 'screen': return describe(kind, view.screen(), limit);
         case 'history': return view.history ? describe(kind, viewport.getVisibleScreenText()) : undefined;
-        case 'selection': return viewport.hasSelection() ? describe(kind, viewport.getSelectionText()) : undefined;
+        case 'selection': return describe(kind, viewport.getSelectionText(), limit);
       }
     },
   };
   function prepare(selected?: string) {
     const mode = options.mode();
-    const explicit = Boolean(selected?.trim());
-    if (!explicit && mode === 'off') return;
-    const selection = selected === undefined ? source.read('selection') : describe('selection', selected);
-    const remaining = terminalReferenceLimit - Array.from(selection?.text ?? '').length;
-    const screen = mode === 'automatic' && remaining > 0 ? source.read('screen', remaining) : undefined;
-    if (!selection && !screen) return;
-    const pending: TerminalRequest = { explicit, selection, screen,
+    const selection = describe('selection', selected);
+    if (!selection && mode === 'off') return;
+    const pending: TerminalRequest = { mode, selection,
       consume: () => setRequest(current => current === pending ? undefined : current) };
     return pending;
   }

@@ -228,6 +228,8 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     offset: 0,
   });
   const [presentationRevision, setPresentationRevision] = createSignal(0);
+  const [selectionRevision, setSelectionRevision] = createSignal(0);
+  const selectionChanged = () => setSelectionRevision(value => value + 1);
   const [geometryRevision, setGeometryRevision] = createSignal(0);
   const [controllerRevision, setControllerRevision] = createSignal(0);
 
@@ -1030,11 +1032,16 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     },
     getVisibleScreenText: () => frameText(currentFrame()),
     referenceView: () => {
-      const frame = latestPresentation?.frame;
-      if (disposed || loading() !== 'idle' || runtimeError() || !attached || !runtimeAttachGeneration || !frame) return;
-      return { history: historyProjected(), screen: () => frameText(frame) };
+      if (disposed || loading() !== 'idle' || runtimeError() || !attached || !runtimeAttachGeneration || !latestPresentation?.frame) return;
+      return { history: historyProjected(), screen: () => frameText(presentationTrace()?.frame ?? null) };
     },
-    getSelectionText: () => renderer?.getSelectionText() ?? '',
+    getSelectionText: () => {
+      // Floeterm also clears or changes the selection on frame and history projection changes.
+      presentationRevision();
+      historyViewport();
+      selectionRevision();
+      return renderer?.getSelectionText() ?? '';
+    },
     hasSelection: () => renderer?.hasSelection() ?? false,
     copySelection: (source) => copySelection(source) as Promise<SemanticTerminalCopyResult>,
     getTouchScrollRuntime: () => ({
@@ -1561,14 +1568,17 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
             focusAndActivate(false);
             event.currentTarget.setPointerCapture(event.pointerId);
             renderer?.beginSelection(event.clientX, event.clientY);
+            selectionChanged();
           }}
           onPointerMove={(event) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               renderer?.updateSelection(event.clientX, event.clientY);
+              selectionChanged();
             }
           }}
           onPointerUp={(event) => {
             renderer?.endSelection(event.clientX, event.clientY);
+            selectionChanged();
             if (event.currentTarget.hasPointerCapture(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
@@ -1577,6 +1587,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
             if (event.detail < 2) return;
             renderer?.beginSelection(event.clientX, event.clientY, event.detail);
             renderer?.endSelection(event.clientX, event.clientY);
+            selectionChanged();
           }}
         />
         <textarea
