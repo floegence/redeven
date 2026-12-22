@@ -621,8 +621,9 @@ export function DocsLibrary(
     )[status()];
   // A restored document starts in the library on narrow screens. Once the
   // user enters the editor, keep it visible across a window resize.
+  // Dialog dismissal restores focus to its trigger, including after a
+  // backlink click. Focus alone must not cancel the resulting navigation.
   const enterDetail = () => {
-    w.cancelOpen();
     if (w.head()) setDetail(true);
   };
   const toggleLibrary = () => {
@@ -1131,7 +1132,11 @@ export function DocsLibrary(
         ref={main}
         inert={covered()}
         data-grid={!!w.head()?.spreadsheet || !!w.head()?.dashboard}
-        onPointerDown={enterDetail}
+        onPointerDown={() => {
+          w.cancelOpen();
+          enterDetail();
+        }}
+        onInput={w.cancelOpen}
         onFocusIn={enterDetail}
         onKeyDown={w.cancelOpen}
       >
@@ -1335,7 +1340,6 @@ export function DocsLibrary(
         inert={!rightOpen()}
         onPointerDown={w.cancelOpen}
         onKeyDown={w.cancelOpen}
-        onFocusIn={w.cancelOpen}
         onInput={w.cancelOpen}
       >
         <Show when={showDiscussion() && !sidebar() && w.head() && !w.head()?.archived}>
