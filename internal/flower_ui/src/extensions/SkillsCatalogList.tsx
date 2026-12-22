@@ -5,12 +5,7 @@ import { SettingsPill, SettingsList, SettingRow, RowMenu } from './primitives';
 import { useFlowerExtensions, type ExtensionI18n as I18nHelpers } from './context';
 import type { SkillCatalogEntry, SkillSourceItem } from './types';
 import { ExtensionIcon } from './ExtensionIcon';
-import { builtinSkills } from './skillsMessages';
-
-export function skillScope(scope: string): string {
-  const value = String(scope ?? '').trim().toLowerCase();
-  return value === 'system' ? 'system_bundle' : value;
-}
+import { skillScope, skillPresentation } from './catalogPresentation';
 
 function skillScopeLabel(scope: string, i18n: I18nHelpers): string {
   const value = skillScope(scope);
@@ -26,17 +21,6 @@ function skillSourceLabel(sourceType: string, i18n: I18nHelpers): string {
   if (value === 'local_manual') return i18n.t('skillsSettings.source.localManual');
   if (value === 'system_bundle') return i18n.t('skillsSettings.source.systemBundle');
   return value || i18n.t('skillsSettings.unknown');
-}
-
-export function skillPresentation(item: SkillCatalogEntry, i18n: I18nHelpers, cliAgentsID?: string) {
-  const scope = skillScope(item.scope);
-  const icon = scope === 'system_bundle' ? builtinSkills.get(item.name) : undefined;
-  if (icon) return { icon, title: i18n.t('skillsSettings.' + icon), summary: i18n.t('skillsSettings.' + icon + 'Summary') };
-  const title = item.plugin_id ? item.name.split('/').at(-1) || item.name : item.name;
-  if (scope === 'agent_plugin' && cliAgentsID && item.plugin_id === cliAgentsID && title === 'cli-agents') {
-    return { title, summary: i18n.t('plugins.cliAgentsSkill'), icon: 'cli' as const };
-  }
-  return { title, summary: item.description || i18n.t('skillsSettings.noDescription') };
 }
 
 export function SkillsCatalogList(props: {

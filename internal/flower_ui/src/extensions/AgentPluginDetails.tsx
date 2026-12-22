@@ -2,6 +2,7 @@ import { For, Show } from 'solid-js';
 import { Button, Switch } from '@floegence/floe-webapp-core/ui';
 import { Refresh, Terminal, Wand, Workflow } from '@floegence/floe-webapp-core/icons';
 import { useFlowerExtensions } from './context';
+import { cliAgentsVersion, pluginDescription } from './catalogPresentation';
 import { PluginExamples } from './PluginExamples';
 import { SettingsPill } from './primitives';
 import { ExtensionIcon } from './ExtensionIcon';
@@ -14,16 +15,6 @@ export function AgentPluginIcon(props: { name: string; identity: string; officia
   return <Show when={props.official && props.name === 'cli-agents'} fallback={<ExtensionIcon identity={props.identity} name={props.name} />}>
     <span class="flower-extension-icon flower-plugin-terminal-icon" aria-hidden="true"><Terminal class="h-5 w-5" /></span>
   </Show>;
-}
-
-export const cliAgentsVersion = '1.1.0';
-
-export function pluginDescription(manifest: AgentPluginPackage['manifest'], official: boolean, t: (key: string) => string) {
-  if (official && manifest.name === 'cli-agents') {
-    if (manifest.version === '1.0.0') return t('plugins.cliAgentsLegacyDescription');
-    if (manifest.version === cliAgentsVersion) return t('plugins.cliAgentsDescription');
-  }
-  return manifest.description;
 }
 
 export function AgentPluginCard(props: { item: AgentPluginInstall; onOpen: () => void }) {

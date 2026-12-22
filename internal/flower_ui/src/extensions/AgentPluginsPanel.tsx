@@ -6,7 +6,8 @@ import { retainEqualValue } from '../presentationIdentity';
 import { SettingsSection } from './primitives';
 import { AgentPluginCatalogView, AgentPluginSourcesDialog } from './AgentPluginCatalog';
 import { AgentPluginOfficialGallery } from './AgentPluginOfficialGallery';
-import { AgentPluginCard, AgentPluginDetails, pluginDescription, pluginComponentKeys, pluginComponentName } from './AgentPluginDetails';
+import { AgentPluginCard, AgentPluginDetails, pluginComponentKeys, pluginComponentName } from './AgentPluginDetails';
+import { pluginDescription } from './catalogPresentation';
 import type { AgentPluginInstall, AgentPluginListing, AgentPluginOperation, AgentPluginSource } from './agentPluginTypes';
 
 type PluginView = 'official' | 'installed' | 'discover';

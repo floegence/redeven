@@ -3,7 +3,8 @@ import { Download, Plus, Refresh, Search, Wand } from '@floegence/floe-webapp-co
 import { Button, Input, Select, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { ConfirmDialog, Dialog } from '@floegence/floe-webapp-core/ui';
 import { SettingsSection, FieldLabel, RowMenu } from './primitives';
-import { SkillsCatalogList, skillScope, skillPresentation } from './SkillsCatalogList';
+import { SkillsCatalogList } from './SkillsCatalogList';
+import { skillScope, skillPresentation } from './catalogPresentation';
 import { useFlowerExtensions } from './context';
 import type { SkillCatalogEntry, SkillsCatalogResponse, SkillSourceItem, SkillGitHubValidateItem } from './types';
 const formatUnknownError = (error: unknown) => error instanceof Error ? error.message : String(error);

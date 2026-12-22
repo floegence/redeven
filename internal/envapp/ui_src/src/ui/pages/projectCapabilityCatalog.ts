@@ -1,6 +1,5 @@
 import { extensionI18n } from '../../../../../flower_ui/src/extensions/context';
-import { skillPresentation } from '../../../../../flower_ui/src/extensions/SkillsCatalogList';
-import { pluginDescription } from '../../../../../flower_ui/src/extensions/AgentPluginDetails';
+import { skillPresentation, pluginDescription } from '../../../../../flower_ui/src/extensions/catalogPresentation';
 import type { SkillsCatalogResponse, MCPCatalog } from '../../../../../flower_ui/src/extensions/types';
 import type { AgentPluginListing } from '../../../../../flower_ui/src/extensions/agentPluginTypes';
 import type { RedevenLocale } from '../i18n/localeMeta';
