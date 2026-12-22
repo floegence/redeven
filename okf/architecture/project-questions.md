@@ -31,6 +31,8 @@ Answer or dismiss by question ID. Validate current identity, permissions, role a
 
 Deliver only through the originating thread's authenticated `SendUserTurn` path. Present the selected labels and written answers as user text. Add trusted `project_answer` context with canonical IDs. Validate this context on idempotent replay. A failed or interrupted acknowledgment remains saved. Explicit recovery uses the original key and Floret lookup before admission. Never create a replacement request, change the target or infer execution from acceptance.
 
+# Boundaries
+
 Ordinary chat uses non-steering admission even if a native request races the send. An idle chat starts immediately. A busy chat may queue. Only the native response or approval command can resolve the matching runtime interaction. Explicit live terminal sharing keeps its separate idle check. See [workspace interaction](project-interaction.md) for placement and [turn admission](../ui/flower-turn-launcher.md) for outbox behavior.
 
 # Evidence
