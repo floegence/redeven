@@ -127,8 +127,45 @@ describe('consecutive tool presentation', () => {
     expect(project([first], live, true).rows).toEqual([first]);
     expect(project([first], [scopedTool('other', 'other-run')]).rows).toEqual([first]);
     const unapplied = tool('goal', { tool_name: 'goal_manage', payload: { goal: { operation: 'set', applied: false } } });
-    expect(project([first], [unapplied, ...live]).rows.map(row => row.key)).toEqual([first.key, { kind: 'item', id: 'goal' }, { kind: 'item', id: 'second' }]);
-    expect(projectFlowerToolSequences([live[0], unapplied, live[1]]).groups.size).toBe(0);
+    expect(project([first], [unapplied, ...live]).rows.map(row => row.key)).toEqual([key]);
+    expect([...projectFlowerToolSequences([live[0], unapplied, live[1]]).groups.values()]).toMatchObject([{ toolCount: 3 }]);
+  });
+  it('uses the ordinary live tool rules throughout an agent goal set', () => {
+    const project = (item: Partial<FlowerActivityItem>) => [...projectFlowerToolSequences([
+      tool('first'), tool('subject', item), tool('last'),
+    ]).groups.values()];
+    for (const status of ['pending', 'running', 'success', 'error', 'canceled', 'unknown', 'declined', 'waiting'] as const) {
+      const expected = project({ status });
+      for (const payload of [{ operation: 'set' }, { goal: { operation: 'set', applied: false } }]) {
+        expect(project({ status, tool_name: 'goal_manage', payload }), status).toEqual(expected);
+      }
+    }
+    const set = { tool_name: 'goal', payload: { goal: { operation: 'set', applied: true } } };
+    expect(project({ ...set, requires_approval: true })).toEqual([]);
+    expect(project({ ...set, chips: [{ kind: 'effect_outcome', value: 'uncertain', label: 'Unknown' }] })).toEqual([]);
+    expect(project({ tool_name: 'goal_manage', payload: { operation: 'review' } })).toEqual([]);
+    expect(project({ tool_name: 'goal_manage', payload: { operation: 'delete' } })).toEqual([]);
+  });
+  it('folds a published goal set like any tool and counts its outcome once across a linked receipt', () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '', turn_id: 'turn', run_id: 'run' };
+    const first: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' }, tool_count: 2 };
+    const last: ReadingNode = { ...first, key: { kind: 'sequence', id: 'last' } };
+    const receipt: ReadingNode = { ...process, key: { kind: 'item', id: 'receipt' }, item: { kind: 'goal', source_tool_item_id: 'goal', canonical_ordinal: 4 } };
+    const set = (status: string, facts = 8): ReadingNode => ({ ...process, key: { kind: 'item', id: 'goal' },
+      tool: { name: 'goal_manage', status, facts, goal: { operation: 'set', version: 1, applied: status === 'success' } } });
+    for (const call of [set('running'), set('success'), set('error', 10), set('canceled', 40)]) {
+      const status = call.tool!.status;
+      expect(foldableTurnActivity(call), status).toBe(true);
+      const rows = [first, call, ...(status === 'success' ? [receipt] : [])];
+      expect(readingActivityGroups([...rows, last])).toMatchObject([{ key: first.key, parts: [first, call, last],
+        tool_count: 5, failure_count: Number(status === 'error'), canceled_count: Number(status === 'canceled') }]);
+      const active = projectReadingProcess({ initialized: () => true, hasMore: () => false, rows: () => rows }, process.key,
+        { process, threadID: 'thread', entries: [] });
+      expect(active.rows[0].sequence_previews?.map(item => item.item_id)).toEqual(status === 'canceled' ? undefined : ['goal']);
+    }
+    for (const boundary of [set('success', 9), set('success', 72), set('success', 136), set('unknown'), set('declined'), { ...set('success'), run_id: 'retry' }]) {
+      expect(readingActivityGroups([first, boundary, last])).toEqual([first, boundary, last]);
+    }
   });
   it('requires a matching process tail and forgets prior ownership on a run or generation change', async () => {
     const execution = { turn_id: 'turn', run_id: 'run' };

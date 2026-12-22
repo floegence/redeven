@@ -17,7 +17,7 @@ Floret owns Goals, tools, reflection and completion. Redeven authorizes and pres
 ## Goal ownership and execution
 Floret journals changes by request ID and expected version. Unfinished Goals survive continuation and restore.
 
-Show applied model settings once with agent and objective in Activity. Match across pages/deferred text by thread, turn, run and source call. Pair deletions with mutations. Separate user edits. Keep unbound changes, conflicts, review evidence and failed/uncertain calls.
+Show each agent set as an [ordinary tool call](../ui/flower-tool-sequences.md) with its objective. Report whether it took effect from the confirmed result. Match changes across pages and deferred text by thread, turn, run and source call. Pair deletions with mutations. Separate user edits. Keep unbound changes, conflicts, review evidence and failed or uncertain calls.
 
 ## Interaction and recovery
 Typed or selected `/goal` inserts a chip matching editor type and line box. Keep composer, footer and transcript stable on single-line edits/exit. Autosize multiline input. Sync conversion immediately for localized empty placeholder.

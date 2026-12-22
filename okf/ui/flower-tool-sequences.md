@@ -7,13 +7,15 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Desktop/Env group public activity across applied Goal sets and successful no-op Goal reviews. Goal/Web Search remain tools. Scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, uncertain Goals/parents and other waits break groups.
+Desktop and Env group agent Goal sets and Web Search like other tools. Successful no-op Goal reviews, scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, unlinked Goal changes, uncertain parent events and other waits break groups.
 
 # Contract
 
 ## Membership and counts
 
 Group ≥2 same-thread/turn/run nodes including a tool. Anchor first in published order. Fold [thinking](flower-live-timeline.md) with tools, excluding it from members, calls and failures. Show complete single calls directly with inspection and prior settlement. Saved searches join local tools. Restore first query, extra count and sources or target/find pattern. Inspect on demand. Show unknown outcomes once.
+
+Use the typed Goal set operation for membership throughout execution. Apply ordinary status, failure, cancellation, preview and turn folding rules. Only a confirmed match merges the [Goal change](../ai/flower-goals.md) with its tool. Count the call once and preserve the objective in details.
 
 Answered inputs, invalid outcomes and unknown text break groups. Confirmed empty prose leaves no gap. Join even late cancellations in place, counting separately from failures and labeling on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
 

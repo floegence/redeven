@@ -204,10 +204,10 @@ it('folds the agent goal and both adjacent sequences into one six-call disclosur
   expect(root.querySelectorAll('.flower-tool-sequence-toggle')).toHaveLength(1);
   expect(toggle.innerText).toContain('6');
   expect(root.querySelector('.flower-goal-history')?.textContent).toContain('A user goal');
-  expect(root.querySelector('.flower-activity-inline-row-goal')).toBeNull();
+  expect(root.querySelector('[data-flower-activity-item-id="goal-item"]')).toBeNull();
   await userEvent.click(toggle);
   await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body .flower-activity-inline-row').length).toBe(6);
-  expect(root.querySelector('.flower-tool-sequence-body .flower-activity-inline-row-goal')?.textContent).toContain('Agent set a goal');
+  expect(root.querySelector('.flower-tool-sequence-body [data-flower-activity-item-id="goal-item"]')?.textContent).toContain('Agent set a goal');
   expect(root.querySelectorAll('.flower-goal-history')).toHaveLength(1);
   await userEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('false');

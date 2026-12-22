@@ -2326,7 +2326,7 @@
               "thinking",
               "ui"
             ],
-            "summary": "Desktop/Env group public activity across applied Goal sets and successful no-op Goal reviews. Goal/Web Search remain tools. Scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, uncertain Goals/parents and other waits break groups.",
+            "summary": "Desktop and Env group agent Goal sets and Web Search like other tools. Successful no-op Goal reviews, scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, unlinked Goal changes, uncertain parent events and other waits break groups.",
             "section_count": 3
           },
           {
@@ -8091,15 +8091,15 @@
         "title": "Redi thread Goals",
         "type": "AI Interaction Contract"
       },
-      "body_length": 1682,
+      "body_length": 1782,
       "summary": "Floret owns Goals, tools, reflection and completion. Redeven authorizes and presents them. Keep Stop, navigation and recovery available. Unresolved requests never imply successful mutation. Stop cancels execution and reflection. Deletion cancels only future checks.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Compaction and continuation\n[Manual compaction](model-context-usage-and-compaction.md#manual-compaction) defaults to explicit `continue_goal`. Retry/restart use canonical preparation and confirmed tools.\n\n## Goal ownership and execution\nFloret journals changes by request ID and expected version. Unfinished Goals survive continuation and restore.\n\nShow applied model settings once with agent and objective in Activity. Match across pages/deferred text by thread, turn, run and source call. Pair deletions with mutations. Separate user edits. Keep unbound changes, conflicts, review evidence and failed/uncertain calls.\n\n## Interaction and recovery\nTyped or selected `/goal` inserts a chip matching editor type and line box. Keep composer, footer and transcript stable on single-line edits/exit. Autosize multiline input. Sync conversion immediately for localized empty placeholder.\n\nUse confirmed reading interest for the popup. Reconfirm before edits via the same coordinator, explicitly on unbounded adapters. Auxiliary reads cannot change membership. Preserve drafts on conflict or binding failure. Review version conflicts. Validate thread and reuse uploads on retry.",
-          "char_count": 1175
+          "body": "## Compaction and continuation\n[Manual compaction](model-context-usage-and-compaction.md#manual-compaction) defaults to explicit `continue_goal`. Retry/restart use canonical preparation and confirmed tools.\n\n## Goal ownership and execution\nFloret journals changes by request ID and expected version. Unfinished Goals survive continuation and restore.\n\nShow each agent set as an [ordinary tool call](../ui/flower-tool-sequences.md) with its objective. Report whether it took effect from the confirmed result. Match changes across pages and deferred text by thread, turn, run and source call. Pair deletions with mutations. Separate user edits. Keep unbound changes, conflicts, review evidence and failed or uncertain calls.\n\n## Interaction and recovery\nTyped or selected `/goal` inserts a chip matching editor type and line box. Keep composer, footer and transcript stable on single-line edits/exit. Autosize multiline input. Sync conversion immediately for localized empty placeholder.\n\nUse confirmed reading interest for the popup. Reconfirm before edits via the same coordinator, explicitly on unbounded adapters. Auxiliary reads cannot change membership. Preserve drafts on conflict or binding failure. Review version conflicts. Validate thread and reuse uploads on retry.",
+          "char_count": 1275
         },
         {
           "id": "boundaries",
@@ -8123,6 +8123,12 @@
           "path": "ai/model-context-usage-and-compaction.md",
           "concept_id": "ai.model-context-usage-and-compaction",
           "title": "Context usage, measurement and compaction"
+        },
+        {
+          "label": "ordinary tool call",
+          "path": "ui/flower-tool-sequences.md",
+          "concept_id": "ui.flower-tool-sequences",
+          "title": "Redi consecutive tool sequences"
         }
       ],
       "backlinks": [
@@ -8148,6 +8154,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Redi consecutive tool sequences",
+          "path": "ui/flower-tool-sequences.md",
+          "concept_id": "ui.flower-tool-sequences",
+          "title": "Redi consecutive tool sequences"
         }
       ]
     },
@@ -27069,15 +27081,15 @@
         "title": "Redi consecutive tool sequences",
         "type": "UI Contract"
       },
-      "body_length": 7079,
-      "summary": "Desktop/Env group public activity across applied Goal sets and successful no-op Goal reviews. Goal/Web Search remain tools. Scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, uncertain Goals/parents and other waits break groups.",
+      "body_length": 7374,
+      "summary": "Desktop and Env group agent Goal sets and Web Search like other tools. Successful no-op Goal reviews, scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, unlinked Goal changes, uncertain parent events and other waits break groups.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Membership and counts\n\nGroup ≥2 same-thread/turn/run nodes including a tool. Anchor first in published order. Fold [thinking](flower-live-timeline.md) with tools, excluding it from members, calls and failures. Show complete single calls directly with inspection and prior settlement. Saved searches join local tools. Restore first query, extra count and sources or target/find pattern. Inspect on demand. Show unknown outcomes once.\n\nAnswered inputs, invalid outcomes and unknown text break groups. Confirmed empty prose leaves no gap. Join even late cancellations in place, counting separately from failures and labeling on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)\n\nRequire exact boundary/item/event coverage for counts, failures and unconfirmed outcomes. Otherwise label neutrally. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline, none while streaming. Scope change, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without resampling tail.\n\n## Disclosure and bodies\n\nProject drafts through publication once in turn order. Split at proven boundaries including draft prose. Retain disclosure identity, heading, counts and members. Open manual inspection preserves layout and blocks automatic ancestor folding through completion until last detail closes/unmounts. Respect explicit choices. Reading alone never pins. [Transcript visibility](flower-live-timeline.md)\n\nPrivate turns share parent timeline. Reconcile live and published members/counts by thread/turn/run/item through admission. Use parent-scoped child adapter for reads/actions.\n\nFold complete activity-only work into one status/totals button above a noninteractive live preview. Preserve mixed prose, gaps and attention in order. Count approvals only on complete process page. Inspect decisions by authorized Floret item/leaf, flag unknowns. Composer owns pending actions and next-turn permission.\n\nDefault to collapsed summary/current preview. Open ordered previews below summary with loading/local retry. Keep one-line icons, descriptions and times past eviction. Between calls show latest settled tool by finish then journal order. Page headings with parent. Deduplicate scoped live/published IDs per group/turn. Hide unresolved totals. Show proven failures. Check gaps through final prose at every width.\n\nPrioritize running calls in active folds. Preserve published preview across no-op compaction. For tools joined by confirmed blank prose show last tool at known same-turn/run tail. Never derive titles from counts or opening members, or substitute Goal receipt/cancellation for latest result.\n\nLocalize draft reads separately from edit-receipt lookups. Fold only live failed canvas reads sharing a recorded validation cause. Never infer repetition from error prose or hidden bodies.\n\nPaging never expands former singletons. Key focus, gestures, selection, inspection, offsets and choices by execution/occurrence despite reused IDs. Share only first projected call ID with argument preview. Expose ordered public members in one accessible controlled region before scroll correction. Omit uninspected inactive interiors/empty wrappers. Hide and disable retained collapsed details. Preserve boundaries, previews, controls, anchors and title motion.\n\n## Progressive completion\n\nMain, private, SubAgent, Tessiven, Automations, Apps Build Studio, Projects and terminal readers share [timeline order](flower-timeline-ordering.md) with separate authority/receipts. Publish frames with journal leaf. Stop coalescing at leaf/reading changes. Page/navigation settlement wakes reads even on failure. Keep one streamed reply until committed body is readable.\n\nJoin and count live/published calls by Floret outer occurrence ID per document generation/turn/run. Direct rows, sequence anchors, previews and open members establish ownership. Retain confirmed live overlaps through folding/preview retirement. Committed calls may update headings without rows. Late observations cannot restart settled tools. Only execution facts settle calls/background work.\n\nOnly explicit open completes boundaries. On first-node change transfer anchor/focus/detail prepaint. Immutable pages preserve newer facts. Mutable members join bounded tail. Fence thread, connection, navigation, document and collapse. Hold slot until transport settles even after abort. Reuse interval events for parent receipts.\n\n## Geometry and input\n\nSpace visible main/private blocks including final by 0.75 rem only at turn/reading level. Interactions need rows only for receipts/detail controls. Keep expanded members compact.\n\nReveal live row/gap over 220 ms. Preserve baseline, height, button and focus through replacement/publication. Use [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) for folds. Time parallel arrivals separately. Chevron follows visible titles. Settle paging/manual reopen immediately. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)\n\nAlign parallel calls and localized statistics on one baseline. Truncate per field, prioritizing failures and preserving full accessible labels. Stop decoration when settled/offscreen.\n\nAlign full-width keyboard button with tool/Goal rows. Use transparent rest, regular secondary settled text and trailing chevron. Emphasize open total and indent once. Measure one viewport across owners. Announce loading over preview without extra height. Closing releases reads immediately, keeping inert rows until preview restoration/body removal. Guide spans summary icon center to last elbow. Clear 1.5 rem target (2.75 rem touch). Reveal button on deep fold. Respect reduced motion immediately.\n\nUse 13 px/18 px labels, 2 rem rows (2.75 rem coarse), unlimited native transcript scrolling and edge chaining for details. Support narrow, touch, focus and forced colors across hosts.",
-          "char_count": 6084
+          "body": "## Membership and counts\n\nGroup ≥2 same-thread/turn/run nodes including a tool. Anchor first in published order. Fold [thinking](flower-live-timeline.md) with tools, excluding it from members, calls and failures. Show complete single calls directly with inspection and prior settlement. Saved searches join local tools. Restore first query, extra count and sources or target/find pattern. Inspect on demand. Show unknown outcomes once.\n\nUse the typed Goal set operation for membership throughout execution. Apply ordinary status, failure, cancellation, preview and turn folding rules. Only a confirmed match merges the [Goal change](../ai/flower-goals.md) with its tool. Count the call once and preserve the objective in details.\n\nAnswered inputs, invalid outcomes and unknown text break groups. Confirmed empty prose leaves no gap. Join even late cancellations in place, counting separately from failures and labeling on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)\n\nRequire exact boundary/item/event coverage for counts, failures and unconfirmed outcomes. Otherwise label neutrally. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline, none while streaming. Scope change, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without resampling tail.\n\n## Disclosure and bodies\n\nProject drafts through publication once in turn order. Split at proven boundaries including draft prose. Retain disclosure identity, heading, counts and members. Open manual inspection preserves layout and blocks automatic ancestor folding through completion until last detail closes/unmounts. Respect explicit choices. Reading alone never pins. [Transcript visibility](flower-live-timeline.md)\n\nPrivate turns share parent timeline. Reconcile live and published members/counts by thread/turn/run/item through admission. Use parent-scoped child adapter for reads/actions.\n\nFold complete activity-only work into one status/totals button above a noninteractive live preview. Preserve mixed prose, gaps and attention in order. Count approvals only on complete process page. Inspect decisions by authorized Floret item/leaf, flag unknowns. Composer owns pending actions and next-turn permission.\n\nDefault to collapsed summary/current preview. Open ordered previews below summary with loading/local retry. Keep one-line icons, descriptions and times past eviction. Between calls show latest settled tool by finish then journal order. Page headings with parent. Deduplicate scoped live/published IDs per group/turn. Hide unresolved totals. Show proven failures. Check gaps through final prose at every width.\n\nPrioritize running calls in active folds. Preserve published preview across no-op compaction. For tools joined by confirmed blank prose show last tool at known same-turn/run tail. Never derive titles from counts or opening members, or substitute Goal receipt/cancellation for latest result.\n\nLocalize draft reads separately from edit-receipt lookups. Fold only live failed canvas reads sharing a recorded validation cause. Never infer repetition from error prose or hidden bodies.\n\nPaging never expands former singletons. Key focus, gestures, selection, inspection, offsets and choices by execution/occurrence despite reused IDs. Share only first projected call ID with argument preview. Expose ordered public members in one accessible controlled region before scroll correction. Omit uninspected inactive interiors/empty wrappers. Hide and disable retained collapsed details. Preserve boundaries, previews, controls, anchors and title motion.\n\n## Progressive completion\n\nMain, private, SubAgent, Tessiven, Automations, Apps Build Studio, Projects and terminal readers share [timeline order](flower-timeline-ordering.md) with separate authority/receipts. Publish frames with journal leaf. Stop coalescing at leaf/reading changes. Page/navigation settlement wakes reads even on failure. Keep one streamed reply until committed body is readable.\n\nJoin and count live/published calls by Floret outer occurrence ID per document generation/turn/run. Direct rows, sequence anchors, previews and open members establish ownership. Retain confirmed live overlaps through folding/preview retirement. Committed calls may update headings without rows. Late observations cannot restart settled tools. Only execution facts settle calls/background work.\n\nOnly explicit open completes boundaries. On first-node change transfer anchor/focus/detail prepaint. Immutable pages preserve newer facts. Mutable members join bounded tail. Fence thread, connection, navigation, document and collapse. Hold slot until transport settles even after abort. Reuse interval events for parent receipts.\n\n## Geometry and input\n\nSpace visible main/private blocks including final by 0.75 rem only at turn/reading level. Interactions need rows only for receipts/detail controls. Keep expanded members compact.\n\nReveal live row/gap over 220 ms. Preserve baseline, height, button and focus through replacement/publication. Use [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) for folds. Time parallel arrivals separately. Chevron follows visible titles. Settle paging/manual reopen immediately. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)\n\nAlign parallel calls and localized statistics on one baseline. Truncate per field, prioritizing failures and preserving full accessible labels. Stop decoration when settled/offscreen.\n\nAlign full-width keyboard button with tool/Goal rows. Use transparent rest, regular secondary settled text and trailing chevron. Emphasize open total and indent once. Measure one viewport across owners. Announce loading over preview without extra height. Closing releases reads immediately, keeping inert rows until preview restoration/body removal. Guide spans summary icon center to last elbow. Clear 1.5 rem target (2.75 rem touch). Reveal button on deep fold. Respect reduced motion immediately.\n\nUse 13 px/18 px labels, 2 rem rows (2.75 rem coarse), unlimited native transcript scrolling and edge chaining for details. Support narrow, touch, focus and forced colors across hosts.",
+          "char_count": 6378
         },
         {
           "id": "boundaries",
@@ -27094,8 +27106,14 @@
           "char_count": 514
         }
       ],
-      "snippet": "Desktop/Env group public activity across applied Goal sets and successful no-op Goal reviews. Goal/Web Search remain tools. Scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals",
+      "snippet": "Desktop and Env group agent Goal sets and Web Search like other tools. Successful no-op Goal reviews, scoped child calls, reports, completion, attention and waits join. Prose, users, interactions, compaction, approvals, non-tool errors, unl",
       "links": [
+        {
+          "label": "Goal change",
+          "path": "ai/flower-goals.md",
+          "concept_id": "ai.flower-goals",
+          "title": "Redi thread Goals"
+        },
         {
           "label": "Read interruptions",
           "path": "ui/flower-activity-interaction.md",
@@ -27134,6 +27152,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Redi thread Goals",
+          "path": "ai/flower-goals.md",
+          "concept_id": "ai.flower-goals",
+          "title": "Redi thread Goals"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -29363,5 +29387,5 @@
       ]
     }
   ],
-  "source_sha256": "d1a7627c314cd556c8cd7739c54ad7560d22af6f387bbad5f86f907e938538d7"
+  "source_sha256": "77020770ef9c5fa76d22700c0125a6a06179140d427518ec32d6b0bf0cacaab8"
 }

@@ -479,6 +479,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
 
       goalSet: t(i18n, k('chat.goalSet')),
       goalSetByAgent: t(i18n, k('chat.goalSetByAgent')),
+      goalSetNotApplied: t(i18n, k('chat.goalSetNotApplied')),
       goalDeleted: t(i18n, k('chat.goalDeleted')),
       commandGoal: t(i18n, k('chat.commandGoal')),
       commandPlugin: t(i18n, k('chat.commandPlugin')),

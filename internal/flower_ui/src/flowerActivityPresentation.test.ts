@@ -2068,8 +2068,15 @@ describe('Goal activity presentation', () => {
     expect(result).toMatchObject({ label: 'Goal check · Details unavailable', meta: '', detailBlocks: [], suppressEmptyDisclosure: true });
   });
   it('does not treat tool success or a conflicted mutation as an applied goal', () => {
-    const result = presentFlowerActivityItem(item({ tool_name: 'goal', payload: { goal: { operation: 'set', text: 'Rejected objective', version: 1 } } }));
-    expect(result.label).toBe('Goal check · Details unavailable');
+    const goal = { operation: 'set', text: 'Proposed objective', version: 1 };
+    const present = (applied?: boolean) => presentFlowerActivityItem(item({ tool_name: 'goal', payload: { goal: { ...goal, applied } } }));
+    expect(present()).toMatchObject({ label: 'Set a goal', meta: 'Outcome unknown' });
+    expect(present(false)).toMatchObject({ label: 'Goal change not applied', meta: goal.text });
+    expect(present(true)).toMatchObject({ label: 'Agent set a goal', meta: goal.text });
+  });
+  it.each(['running', 'error', 'canceled'] as const)('shows the tool action for goal sets with status %s', status => {
+    const result = presentFlowerActivityItem(item({ tool_name: 'goal_manage', status, payload: { operation: 'set' } }));
+    expect(result).toMatchObject({ label: 'Set a goal', meta: status === 'running' ? '' : DEFAULT_FLOWER_SURFACE_COPY.chat.toolStatuses[status] });
   });
   it('keeps failure details in the quiet Goal expansion', () => {
     const result = presentFlowerActivityItem(item({ tool_name: 'goal', status: 'error', payload: { goal: { operation: 'review', text: 'Original objective' }, error: { message: 'Goal version changed.' } } }));

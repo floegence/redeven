@@ -6237,6 +6237,7 @@
       "goalCompleted": "Ziel erreicht",
       "goalSet": "Ziel gesetzt",
       "goalSetByAgent": "Agent hat ein Ziel gesetzt",
+      "goalSetNotApplied": "Zieländerung nicht übernommen",
       "goalDeleted": "Ziel gelöscht",
       "commandGoal": "Ziel setzen und Arbeit starten oder aktualisieren",
       "commandPlugin": "App erstellen",

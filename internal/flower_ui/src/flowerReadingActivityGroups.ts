@@ -2,8 +2,8 @@ import { showCompaction } from './chat/flowerContextPresentation';
 import { readingRoot, type createFlowerReadingDocument, type ReadingExecution, type ReadingKey, type ReadingNode, type ReadingTool } from './flowerReadingDocument';
 import { headingActive, publishedHeading, readingDraftHeadings, type ReadingHeading } from './flowerReadingHeadings';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
-import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation, sequenceGoalOperation } from './flowerToolSequences';
-import { historicalToolName } from './historicalToolName';
+import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation } from './flowerToolSequences';
+import { goalActivityKind } from './goalActivity';
 
 export type ReadingDisplayNode = ReadingNode & { parts?: readonly ReadingNode[]; drafts?: readonly DraftMessage[]; canceled_count?: number; incomplete?: boolean };
 
@@ -11,29 +11,28 @@ export const readingApprovalFact = 64;
 const errorPayloadFact = 2;
 const errorWithoutFailureFact = 4;
 const canceledFact = 32;
-const goalFactMask = 8;
+const unknownActivityFact = 8;
 
-function settledCancellation(node: ReadingNode) {
+function readingActivity(node: ReadingNode, allowApproval = false) {
+  if (node.key.kind === 'sequence') return 'sequence';
   const tool = node.tool;
-  return isSequenceCancellation(tool?.status, tool?.name, Boolean(node.approval_state
-    || (tool?.facts ?? 0) & ~(canceledFact | errorPayloadFact | errorWithoutFailureFact)));
+  if (!tool) return;
+  const goal = goalActivityKind(tool);
+  // Floret publishes Goal calls separately with UnknownActivity. A typed set
+  // supplies the operation. All other facts still apply, including approvals.
+  const facts = (tool.facts ?? 0) & ~(goal === 'set' ? unknownActivityFact : 0);
+  if (isSequenceCancellation(tool.status, tool.name, Boolean(node.approval_state
+    || facts & ~(canceledFact | errorPayloadFact | errorWithoutFailureFact)))) return 'canceled';
+  if (goal === 'completed_review') return facts & ~unknownActivityFact ? undefined : goal;
+  if (goal === 'other' || tool.status !== 'success' && tool.status !== 'running' && tool.status !== 'error') return;
+  if (facts & ~(errorPayloadFact | (allowApproval ? readingApprovalFact : 0))) return;
+  return goal ?? 'tool';
 }
-
-const isGoalTool = (node: ReadingNode) => historicalToolName(node.tool?.name ?? '') === 'goal_manage';
-const goalOperation = (node: ReadingNode) => isGoalTool(node) && ((node.tool?.facts ?? 0) & ~goalFactMask) === 0 && sequenceGoalOperation(node.tool?.status, node.tool?.goal);
 
 export function foldableTurnActivity(node: ReadingDisplayNode) {
   if (node.drafts && node.key.kind === 'item') return node.drafts.every(entry => entry.blocks.every(block => block.type === 'activity' || block.type === 'tool_preview' || block.type === 'content' && block.block_type === 'thinking'));
-  if (node.key.kind === 'sequence' || settledCancellation(node)) return true;
-  if (isGoalTool(node)) return goalOperation(node) === 'review';
-  const tool = node.tool;
-  return Boolean(tool && (tool.status === 'success' || tool.status === 'running' || tool.status === 'error')
-    && ((tool.facts ?? 0) & ~(readingApprovalFact | errorPayloadFact)) === 0);
+  return Boolean(readingActivity(node, true));
 }
-
-const activityBridge = (node: ReadingNode) => Boolean(goalOperation(node)) || settledCancellation(node);
-const sequenceable = (node: ReadingNode) => node.key.kind === 'sequence' || activityBridge(node)
-  || node.tool && !isGoalTool(node) && (node.tool.status === 'success' || node.tool.status === 'running' || node.tool.status === 'error') && ((node.tool.facts ?? 0) & ~errorPayloadFact) === 0;
 
 export function blankAssistant(node: ReadingNode) {
   const item = node.item;
@@ -73,7 +72,8 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
       const key = { kind: 'sequence' as const, id: parts[0]?.key.id ?? drafts[0].message.id };
       const running = parts.flatMap(part => readingToolPreviews(part)?.filter(tool => tool.status === 'running') ?? []);
       const last = parts.at(-1);
-      const recent = atActiveTail && last && !activityBridge(last) ? readingToolPreviews(last) : last?.sequence_previews;
+      const kind = last && readingActivity(last);
+      const recent = atActiveTail && last && kind !== 'canceled' && kind !== 'completed_review' ? readingToolPreviews(last) : last?.sequence_previews;
       const group = parts.length === 1 && first.key.kind === 'sequence' ? first : { ...first, item: undefined, tool: undefined, parts, key,
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         canceled_count: parts.filter(part => part.tool?.status === 'canceled').length,
@@ -88,8 +88,9 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
     turn = row.turn_id; run = row.run_id;
     if (row.item?.kind === 'thinking') continue;
     if (row.item?.source_tool_item_id || blankAssistant(row)) { bridge = true; continue; }
-    if (!turn || !run || !sequenceable(row)) { flush(); result.push(row); continue; }
-    const connects = activityBridge(row);
+    const kind = readingActivity(row);
+    if (!turn || !run || !kind) { flush(); result.push(row); continue; }
+    const connects = kind === 'set' || kind === 'completed_review' || kind === 'canceled';
     if (!bridge && !connects) flush();
     parts.push(row);
     bridge = connects;

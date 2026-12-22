@@ -23,6 +23,7 @@ import { createFlowerPathPickerMenu, type FlowerPathPicker } from './composer/fl
 import { FlowerGlobalRules } from './settings/FlowerGlobalRules';
 import type { FlowerMessageEditDraft, FlowerMessageEditInput, FlowerMessageEditHistory } from './contracts/flowerSurfaceContracts';
 import { historicalToolName } from './historicalToolName';
+import { usesGoalHistoryStyle } from './goalActivity';
 import { computerObservationInterruption } from './computerActivityOutcome';
 import { Sparkles } from 'lucide-solid';
 import { createHistorySequenceCompletion } from './historySequenceCompletion';
@@ -13836,6 +13837,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     item = fieldPresentation.source;
     const subagentOperation = () => item().renderer === 'subagent' || item().renderer === 'subagent_operation';
     const compactReports = () => historicalToolName(item().tool_name ?? '') === 'subagent_read_events';
+    const goalHistoryStyle = createMemo(() => usesGoalHistoryStyle(item()));
     const needsVisibility = createMemo(() => disclosureControl.open() || !committed && Boolean(item().field_summary && (subagentOperation() || compactReports())));
     // Template refs run before adoption into the live document. Chromium can
     // retain observers registered against that inert template document even
@@ -14008,7 +14010,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     ));
     const duration = createMemo(() => {
       const value = item();
-      if (historicalToolName(value.tool_name ?? '') === 'goal_manage') return '';
+      if (goalHistoryStyle()) return '';
       const start = value.started_at_unix_ms;
       if (!start) return '';
       const end = value.ended_at_unix_ms;
@@ -14068,7 +14070,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return (
       <div
         ref={activityNode}
-        class={cn('flower-activity-inline-row', historicalToolName(item().tool_name ?? '') === 'goal_manage' && 'flower-activity-inline-row-goal', `flower-activity-inline-row-${computerObservationInterruption(item()) ? 'interrupted' : displayStatus()}`, historicalToolName(item().tool_name ?? '') === 'subagent_read_events' && 'flower-activity-inline-row-reports', item().renderer === 'web_search' && 'flower-activity-inline-row-web-search', subagentOperation() && 'flower-activity-inline-row-subagents', (inlineSubagent() || inlineSubagentField()) && 'flower-activity-inline-row-single-subagent')}
+        class={cn('flower-activity-inline-row', goalHistoryStyle() && 'flower-activity-inline-row-goal', `flower-activity-inline-row-${computerObservationInterruption(item()) ? 'interrupted' : displayStatus()}`, compactReports() && 'flower-activity-inline-row-reports', item().renderer === 'web_search' && 'flower-activity-inline-row-web-search', subagentOperation() && 'flower-activity-inline-row-subagents', (inlineSubagent() || inlineSubagentField()) && 'flower-activity-inline-row-single-subagent')}
         data-flower-activity-item-id={item().item_id}
         data-flower-file-read={presentation().title.kind === 'file' && historicalToolName(item().tool_name ?? '') === 'file_read' ? 'true' : undefined}
         title={subagentReadHint()}
@@ -14079,7 +14081,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         data-flower-activity-approval-state={item().approval_state}
         data-flower-control-error={controlError() ? 'true' : undefined}
         data-state={disclosure.state()}
-        aria-label={subagentOperation() ? presentation().label : historicalToolName(item().tool_name ?? '') === 'goal_manage' ? presentation().label + (presentation().meta ? ': ' + presentation().meta : '') : compactReports() ? presentation().label + ': ' + copy().chat.toolStatuses[displayStatus()] : privateRow ? [presentation().label, copy().chat.toolStatuses[displayStatus()]].join('. ') : activityItemAriaLabel(item())}
+        aria-label={subagentOperation() ? presentation().label : goalHistoryStyle() ? presentation().label + (presentation().meta ? ': ' + presentation().meta : '') : compactReports() ? presentation().label + ': ' + copy().chat.toolStatuses[displayStatus()] : privateRow ? [presentation().label, copy().chat.toolStatuses[displayStatus()]].join('. ') : activityItemAriaLabel(item())}
       >
         <div class="flower-activity-inline-line" onPointerEnter={() => setTargetHover(true)} onPointerLeave={() => setTargetHover(false)}
           onFocusIn={() => setTargetFocus(true)} onFocusOut={() => setTargetFocus(false)}>
@@ -14289,7 +14291,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? [flowerToolCallPreviewIdentity(preview()!.call)] : [...visibleItemsByKey().keys()]);
     return (
       <Show when={visibleItemKeys().length > 0}>
-        <div class={cn("flower-activity-inline", visibleItems().length > 0 && visibleItems().every(item => historicalToolName(item.tool_name ?? "") === "goal_manage") && "flower-activity-inline-goal")} data-flower-activity-run-id={block()?.run_id ?? preview()?.call.run_id}>
+        <div class={cn("flower-activity-inline", visibleItems().length > 0 && visibleItems().every(usesGoalHistoryStyle) && "flower-activity-inline-goal")} data-flower-activity-run-id={block()?.run_id ?? preview()?.call.run_id}>
           <For each={visibleItemKeys()}>
             {(itemKey) => {
               const visibleItem = createMemo(() => visibleItemsByKey().get(itemKey) ?? null);

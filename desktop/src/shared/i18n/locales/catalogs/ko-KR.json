@@ -1188,6 +1188,7 @@
       "goalCompleted": "목표 달성됨",
       "goalSet": "목표 설정됨",
       "goalSetByAgent": "에이전트가 목표를 설정함",
+      "goalSetNotApplied": "목표 변경 사항이 적용되지 않았습니다",
       "goalDeleted": "목표 삭제됨",
       "commandGoal": "목표를 설정하여 작업 시작 또는 업데이트",
       "commandPlugin": "앱 만들기",

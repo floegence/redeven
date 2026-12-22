@@ -27,6 +27,11 @@ func goalInteractionDone() florettest.Step {
 }
 
 func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) { verifyGoalMutationSource(t, false) })
+	t.Run("thread-sqlite", func(t *testing.T) { verifyGoalMutationSource(t, true) })
+}
+
+func verifyGoalMutationSource(t *testing.T, threadSQLite bool) {
 	const callID = "set:goal:1"
 	gateway := florettest.NewScriptedGateway(flprovider.Identity{Provider: "test", Model: "goal-source", StateCompatibilityKey: "goal-source:v1"}, flprovider.Capabilities{Reasoning: flprovider.ReasoningUnsupported},
 		goalInteractionCall(callID, "goal_manage", `{"operation":"set","expected_version":0,"text":"Verify persistence"}`),
@@ -35,7 +40,11 @@ func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
 	var id identity.ThreadID
 	for _, phase := range []string{"live", "reopened", "fork"} {
 		if !t.Run(phase, func(t *testing.T) {
-			host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: storage.SQLite(db)})
+			backend := storage.SQLite(db)
+			if threadSQLite {
+				backend = storage.ThreadSQLite(db)
+			}
+			host, err := flruntime.Open(t.Context(), flruntime.Options{Storage: backend})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,6 +90,7 @@ func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
 				t.Fatal(err)
 			}
 			sets, calls := 0, 0
+			var callItem, changeItem flruntime.ThreadItem
 			pageItem := func(item flruntime.ThreadItem) flruntime.ThreadItem {
 				t.Helper()
 				page, err := svc.(flruntime.ThreadItemPageReader).ItemPage(t.Context(), threadquery.Scope{Authority: "reader", ThreadIDs: []identity.ThreadID{id}}, flruntime.ThreadItemPageInput{ThreadID: id, AnchorID: item.ID, Direction: flruntime.ThreadWindowAround, Limit: 1, PreviewBytes: 128})
@@ -92,6 +102,7 @@ func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
 			for _, item := range current.Items {
 				if item.Activity != nil && item.Activity.ToolID == callID {
 					calls++
+					callItem = item
 					paged := pageItem(item)
 					summary := publicFlowerActivitySummary(paged.ActivitySummary)
 					var goal struct {
@@ -106,6 +117,7 @@ func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
 					continue
 				}
 				sets++
+				changeItem = item
 				if item.Goal.SourceToolCallID != callID {
 					t.Fatalf("current source=%q", item.Goal.SourceToolCallID)
 				}
@@ -125,6 +137,34 @@ func TestPublishedGoalMutationSourceSurvivesReopen(t *testing.T) {
 			}
 			if sets != 1 || calls != 1 || current.Goal.Version != 1 || len(gateway.Requests()) != 3 {
 				t.Fatalf("sets=%d calls=%d goal=%+v requests=%d", sets, calls, current.Goal, len(gateway.Requests()))
+			}
+			if !threadSQLite {
+				return
+			}
+			// The transcript can load the tool and its receipt on separate pages.
+			reader := svc.(flruntime.ThreadReadingPageReader)
+			scope := threadquery.Scope{Authority: "reader", ThreadIDs: []identity.ThreadID{id}}
+			root, err := reader.ReadPage(t.Context(), scope, flruntime.ThreadReadingPageInput{ThreadID: id, Direction: flruntime.ThreadWindowBefore, Limit: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			read := func(item flruntime.ThreadItem) flowerNode {
+				t.Helper()
+				page, err := reader.ReadPage(t.Context(), scope, flruntime.ThreadReadingPageInput{
+					ThreadID: id, Generation: root.Generation, Direction: flruntime.ThreadWindowAfter, Limit: 1,
+					Parent:  flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingProcess, ID: item.TurnID.String()},
+					StartAt: &flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: item.ID},
+				})
+				if err != nil || len(page.Nodes) != 1 || page.Nodes[0].Key.ID != item.ID {
+					t.Fatalf("reading item %s: %+v, %v", item.ID, page.Nodes, err)
+				}
+				return projectFlowerNodePage(page).Nodes[0]
+			}
+			if receipt := read(changeItem).Item; receipt == nil || receipt.SourceToolItemID != callItem.ID {
+				t.Fatalf("missing Goal tool link: %+v", receipt)
+			}
+			if tool := read(callItem).Tool; tool == nil || tool.Name != "goal_manage" || tool.Status != "success" || tool.Goal == nil || tool.Goal.Operation != "set" || !tool.Goal.Applied {
+				t.Fatalf("missing Goal tool result: %+v", tool)
 			}
 		}) {
 			return

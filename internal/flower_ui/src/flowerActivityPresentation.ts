@@ -1,4 +1,5 @@
 import { historicalToolName } from './historicalToolName';
+import { goalActivityKind } from './goalActivity';
 import { computerObservationInterruption } from './computerActivityOutcome';
 import { toolActivityEnUS, type FlowerToolActivityCopy } from './toolActivityCopy';
 import type {
@@ -294,7 +295,7 @@ type FlowerActivityPresentationCopy = Readonly<{
   statuses?: Readonly<Record<FlowerActivityItem['status'], string>>;
   subagents?: FlowerSubagentsCopy;
   subagentSummaries?: readonly FlowerSubagentSummary[];
-  goal?: Pick<typeof DEFAULT_FLOWER_SURFACE_COPY.chat, 'goalReviewing' | 'goalReviewIncomplete' | 'goalReviewBlocked' | 'goalReviewChecked' | 'goalReviewFailed' | 'goalReviewUnavailable' | 'goalReviewCanceled' | 'goalSetByAgent' | 'goalDeleted'>;
+  goal?: Pick<typeof DEFAULT_FLOWER_SURFACE_COPY.chat, 'goalReviewing' | 'goalReviewIncomplete' | 'goalReviewBlocked' | 'goalReviewChecked' | 'goalReviewFailed' | 'goalReviewUnavailable' | 'goalReviewCanceled' | 'goalEmpty' | 'goalSetByAgent' | 'goalSetNotApplied' | 'goalDeleted'>;
   terminal?: Readonly<{
     runCommand: string;
     readCommandOutput: string;
@@ -1755,26 +1756,33 @@ const FLOWER_ACTIVITY_RENDERERS: Readonly<Record<FlowerActivityRenderer, FlowerA
 
 function presentationForGoal(item: FlowerActivityItem, copy?: FlowerActivityPresentationCopy): FlowerActivityPresentation {
   const words = copy?.goal ?? DEFAULT_FLOWER_SURFACE_COPY.chat;
-  const raw = item.payload?.goal;
+  const raw = item.payload?.goal ?? item.field_summary?.values?.['/payload/goal'];
   const goal = raw && typeof raw === 'object' ? raw as Record<string, unknown> : undefined;
   const text = typeof goal?.text === 'string' ? goal.text : '';
   const evidence = typeof goal?.evidence === 'string' ? goal.evidence : '';
   const error = errorDetailBlockForItem(item, item.payload);
   const active = item.status === 'pending' || item.status === 'running' || item.status === 'waiting';
+  const reason = error?.kind === 'error' ? error.error.message : evidence;
+  const detailBlocks: FlowerActivityDetailBlock[] = text || reason ? [{ kind: 'goal', text, evidence: reason }] : [];
+  const present = (label: string, meta: string): FlowerActivityPresentation => ({
+    label, title: { kind: 'plain', text: label }, meta, detailLines: [], detailBlocks, suppressEmptyDisclosure: true,
+  });
+  if (goalActivityKind(item) === 'set') {
+    if (active) return present(words.goalEmpty, '');
+    const statuses = copy?.statuses ?? DEFAULT_FLOWER_SURFACE_COPY.chat.toolStatuses;
+    if (item.status !== 'success') return present(words.goalEmpty, reason || statuses[item.status]);
+    if (typeof goal?.applied !== 'boolean') return present(words.goalEmpty, reason || statuses.unknown);
+    return present(goal.applied ? words.goalSetByAgent : words.goalSetNotApplied, reason || text);
+  }
   const label = item.status === 'error' || item.status === 'declined' ? words.goalReviewFailed
     : item.status === 'canceled' ? words.goalReviewCanceled
-    : active && (goal?.operation === 'set' || item.payload?.operation === 'set') ? words.goalSetByAgent
     : active ? words.goalReviewing
     : goal?.operation === 'review' && goal.outcome === 'continue' ? words.goalReviewIncomplete
     : goal?.operation === 'review' && goal.outcome === 'blocked' ? words.goalReviewBlocked
     : goal?.operation === 'review' && goal.outcome === 'completed' ? words.goalReviewChecked
-    : goal?.operation === 'set' && goal.applied === true && item.status === 'success' ? words.goalSetByAgent
     : goal?.operation === 'delete' && goal.applied === true && item.status === 'success' ? words.goalDeleted
     : words.goalReviewUnavailable;
-  const reason = error?.kind === 'error' ? error.error.message : evidence;
-  const meta = active ? '' : reason || (goal?.operation === 'set' ? text : '');
-  const detailBlocks: FlowerActivityDetailBlock[] = text || reason ? [{ kind: 'goal', text, evidence: reason }] : [];
-  return { label, title: { kind: 'plain', text: label }, meta, detailLines: [], detailBlocks, suppressEmptyDisclosure: true };
+  return present(label, active ? '' : reason);
 }
 
 export function presentFlowerActivityItem(item: FlowerActivityItem, copy?: FlowerActivityPresentationCopy): FlowerActivityPresentation {

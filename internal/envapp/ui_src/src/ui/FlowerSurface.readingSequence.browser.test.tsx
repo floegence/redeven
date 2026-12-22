@@ -2268,6 +2268,38 @@ it('retains the disclosure and its ordered calls after a late cancellation and o
   await checkCalls();
 });
 
+it('keeps a running goal set in the same tool group through settlement and publication', async () => {
+  const before = sequence('first', 2);
+  const intro = text('intro', 'Checking files.', 1);
+  const children = new Map([['turn', [intro, before]], ['first', [tool('first'), tool('second')]]]);
+  const goal = { operation: 'set', applied: false, version: 0 } as const;
+  const active = running('Set goal');
+  const draft = { ...active, activity: { ...active.activity!, tool_name: 'goal_manage', presentation: { renderer: 'structured' as const, payload: { goal } } } };
+  const { root, buttons, publish } = await openTurn(children, () => ({ ...process, tool_count: 3 }));
+  const header = buttons()[0];
+  await publish([draft]);
+  const checkGroup = async (preview: 'active' | 'recent') => {
+    await expect.poll(() => header.querySelector(`[data-preview="${preview}"] [data-flower-sequence-preview="call"]`)).toBeTruthy();
+    expect(buttons()).toEqual([header]);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('[data-flower-activity-item-id="call"]')).toBeNull();
+    expect(root.querySelector('.flower-goal-history')).toBeNull();
+  };
+  await checkGroup('active');
+  const call: ReadingNode = { ...tool('call'), tool: { name: 'goal_manage', status: 'running', renderer: 'structured', facts: 8, goal } };
+  children.set('turn', [intro, before, call]);
+  await publish([], 'running');
+  await checkGroup('active');
+  children.set('turn', [intro, before, { ...call, revision: 2, tool: { ...call.tool!, status: 'success', goal: { ...goal, applied: true } } },
+    { ...process, key: { kind: 'item', id: 'receipt' }, item: { kind: 'goal', source_tool_item_id: 'call', canonical_ordinal: 5 } }]);
+  await publish([], 'settled');
+  await checkGroup('recent');
+  await userEvent.click(header);
+  await expect.poll(() => header.innerText).toContain('3 tool calls');
+  await expect.poll(() => [...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-body [data-flower-activity-item-id]')]
+    .map(row => row.dataset.flowerActivityItemId)).toEqual(['first', 'second', 'call']);
+});
+
 it('keeps a confirmed no-op goal review inside adjacent published tool groups', async () => {
   const before = sequence('before-review', 3), after = sequence('after-review', 4), goal = tool('review-goal');
   const review: ReadingNode = { ...goal, tool: { ...goal.tool!, name: 'goal_manage', facts: 8,
@@ -2277,7 +2309,7 @@ it('keeps a confirmed no-op goal review inside adjacent published tool groups', 
   const children = new Map([['turn', [before, review, after]], ['before-review', beforeTools], ['after-review', afterTools]]);
   const { root, buttons, turnButton } = await openTurn(children, () => ({ ...process, tool_count: 8 }), false);
   const header = turnButton();
-  expect(header.innerText).toContain('8 tool calls');
+  await expect.poll(() => header.innerText).toContain('8 tool calls');
   await userEvent.click(header);
   await expect.poll(() => buttons()).toHaveLength(0);
   await expect.poll(() => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')]
@@ -2344,7 +2376,7 @@ it.each([false, true])('keeps the same disclosure through a goal receipt, draft 
   const gate = hold();
   try {
     await publish([...prefix, thought]);
-    expect([...header.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')].map(row => row.dataset.flowerSequencePreview)).toEqual(withTool ? ['call'] : []);
+    expect([...header.querySelectorAll<HTMLElement>('[data-flower-sequence-preview]')].map(row => row.dataset.flowerSequencePreview)).toEqual(withTool ? ['call'] : ['set-goal']);
     await publish([...(withTool ? [running('Check updated output')] : []), { ...thought, text: 'First second' }]);
     if (withTool) expect(header.innerText).toContain('Check updated output');
     children.set('turn', [...before, sequence('next', withTool ? 2 : 1)]);

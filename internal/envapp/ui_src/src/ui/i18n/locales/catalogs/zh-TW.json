@@ -6237,6 +6237,7 @@
       "goalCompleted": "已完成目標",
       "goalSet": "已設定目標",
       "goalSetByAgent": "主動設定目標",
+      "goalSetNotApplied": "目標變更未生效",
       "goalDeleted": "已刪除目標",
       "commandGoal": "設定目標，開始或更新任務",
       "commandPlugin": "建立應用程式",

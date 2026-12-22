@@ -6237,6 +6237,7 @@
       "goalCompleted": "Objetivo completado",
       "goalSet": "Objetivo establecido",
       "goalSetByAgent": "El agente estableció un objetivo",
+      "goalSetNotApplied": "No se aplicó el cambio de objetivo",
       "goalDeleted": "Objetivo eliminado",
       "commandGoal": "Establecer un objetivo e iniciar o actualizar el trabajo",
       "commandPlugin": "Crear una aplicación",

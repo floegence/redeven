@@ -1,5 +1,6 @@
 import { showCompaction } from './chat/flowerContextPresentation';
 import { historicalToolName } from './historicalToolName';
+import { goalActivityKind } from './goalActivity';
 import { isPresentedToolFailure } from './computerActivityOutcome';
 import { createComputed, createMemo, createSignal, mapArray, onCleanup, untrack, type Accessor } from 'solid-js';
 import { readPresentationValue } from './presentationIdentity';
@@ -33,12 +34,6 @@ const sequenceableParentEventKinds = new Set(['report', 'completed', 'failed', '
 
 function isSequenceTool(toolName: string | undefined): boolean {
   return !sequenceBoundaryToolNames.has(historicalToolName(toolName ?? ''));
-}
-
-export function sequenceGoalOperation(status: string | undefined, goal: unknown) {
-  if (status !== 'success' || !goal || typeof goal !== 'object' || !('operation' in goal) || !('applied' in goal)) return;
-  if (goal.operation === 'set' && goal.applied === true) return 'set';
-  if (goal.operation === 'review' && goal.applied === false && 'outcome' in goal && goal.outcome === 'completed') return 'review';
 }
 
 export function isSequenceCancellation(status: string | undefined, name: string | undefined, hasBoundary: boolean) {
@@ -158,7 +153,7 @@ function messageSequenceTokens(entry: MessageEntry,
         const foldable = sameScope(activity.thread_id, activity.turn_id, activity.run_id)
           && (item.kind === 'tool' || item.kind === 'hosted_tool')
           && isSequenceTool(item.tool_name)
-          && (historicalToolName(item.tool_name ?? '') !== 'goal_manage' || canceled || sequenceGoalOperation(item.status, item.field_summary?.values?.['/payload/goal'] ?? item.payload?.goal))
+          && (canceled || goalActivityKind(item) !== 'other')
           && statusAllowed
           && attentionAllowed
           && !item.requires_approval && !item.approval_state
