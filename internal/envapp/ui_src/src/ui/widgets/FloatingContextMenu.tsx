@@ -21,6 +21,7 @@ const FLOATING_CONTEXT_MENU_MAX_HEIGHT_PX = 512;
 type FloatingContextMenuActionItem = Readonly<{
   id: string;
   contextActionId?: string;
+  shortcut?: string;
   kind: 'action';
   label: string;
   icon: Component<{ class?: string }>;
@@ -55,6 +56,8 @@ export interface FloatingContextMenuProps {
   boundarySize?: Readonly<{ width: number; height: number }>;
   width?: number;
   focusDisabledItems?: boolean;
+  /** Pointer menus can take focus without preselecting a command. */
+  focusContainer?: boolean;
   restoreFocusOnEscape?: boolean;
   restoreFocusOnTab?: boolean;
   zIndex?: number;
@@ -129,7 +132,10 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
       const selector = props.focusDisabledItems
         ? '[role="menuitem"]:not([disabled])'
         : '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])';
-      if (!menuEl?.contains(document.activeElement)) menuEl?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+      if (menuEl && !menuEl.contains(document.activeElement)) {
+        const initial = props.focusContainer ? menuEl : menuEl.querySelector<HTMLElement>(selector);
+        initial?.focus({ preventScroll: true });
+      }
       focusDismissalArmed = true;
       viewportDismissalArmed = true;
     });
@@ -221,6 +227,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
             * FLOATING_CONTEXT_MENU_SEPARATOR_HEIGHT_PX,
       }}
       role="menu"
+      tabIndex={props.focusContainer ? -1 : undefined}
       aria-label={props.ariaLabel}
       data-context-menu-kind={props.contextMenuKind}
       style={{
@@ -303,6 +310,7 @@ export const FloatingContextMenu: Component<FloatingContextMenuProps> = (props) 
             >
               <Icon class="w-3.5 h-3.5 shrink-0 text-[var(--floe-ink-quiet)]" />
               <span class={props.width ? 'min-w-0 flex-1 truncate text-left' : 'flex-1 text-left'}>{actionItem().label}</span>
+              {actionItem().shortcut && <kbd aria-hidden="true" class="shrink-0 font-sans text-[var(--floe-ink-soft)]">{actionItem().shortcut}</kbd>}
               {actionItem().disabledReason ? (
                 <span id={disabledDescriptionID()} class="sr-only">{actionItem().disabledReason}</span>
               ) : null}

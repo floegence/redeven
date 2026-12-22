@@ -1,5 +1,10 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { AtSign, Check, MessageSquare, RotateCcw, Send, X } from 'lucide-solid';
+import { ArrowUp } from '@floegence/floe-webapp-core/icons';
+import { AtSign, Check, MessageSquare, MessagesSquare, Reply, RotateCcw, TextQuote, X } from 'lucide-solid';
+import {
+  FlowerComposerTextarea,
+  composerQueueShortcut,
+} from '../../../../../flower_ui/src/composer/FlowerComposerTextarea';
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
 import { createClientId } from '../utils/clientId';
@@ -198,6 +203,12 @@ export function createDiscussions(
       return;
     }
     if (!(await w.flush()) || key !== docKey() || !canPost() || w.draft() !== original) return;
+    // An unfinished note still belongs to its original passage.
+    if (drafts()[''] && anchor() && (anchor()?.offset !== range.start || anchor()?.quote !== quote)) {
+      tab(false);
+      show();
+      return;
+    }
     attempts.delete('');
     setAnchor({ offset: range.start, quote, revision: w.head()!.revision });
     setSelected('');
@@ -216,7 +227,9 @@ export function createDiscussions(
       message = messageBody(),
       key = docKey(),
       dest = selected();
-    if (!canPost() || busy() || !key || (!item && !root) || (!item && root?.revision !== w.head()?.revision)) return;
+    if (!canPost() || busy() || !key) return;
+    // A disappearing reply target must never turn a reply into a new comment.
+    if (dest ? !item || item.resolved !== resolved() : !root || root.revision !== w.head()?.revision) return;
     if (done === undefined && (!message || bytes(message) > 4096)) return;
     setBusy(true);
     setFailed();
@@ -240,9 +253,9 @@ export function createDiscussions(
         setDrafts((prev) => ({ ...prev, [dest]: '' }));
         if (!item) {
           setAnchor();
-          setSelected(cid);
+          if (selected() === dest) setSelected(cid);
         }
-      } else setSelected('');
+      } else if (selected() === dest) setSelected('');
       refresh();
     } catch (e) {
       if (key === docKey()) {
@@ -389,10 +402,18 @@ function Compose(props: Props & { newThread?: boolean }) {
     if (input?.isConnected && props.newThread) input.focus();
   });
   return (
-    <div class="docs-comment-input">
-      <textarea
-        rows={2}
-        ref={input}
+    <div class="docs-comment-input" data-floe-input-surface="" data-floe-surface="inset">
+      <Show when={props.newThread}>
+        <div class="docs-anchor">
+          <TextQuote size={15} />
+          <span dir="auto">{c.anchor()?.quote}</span>
+        </div>
+      </Show>
+      <FlowerComposerTextarea
+        rows={1}
+        bindEditor={(node) => {
+          input = node;
+        }}
         placeholder={label()}
         aria-label={label()}
         maxLength={4096}
@@ -406,7 +427,7 @@ function Compose(props: Props & { newThread?: boolean }) {
           if (!e.isComposing && e.data === '@' && w.entry()?.shared && (pos === 0 || /\s/.test(node.value[pos - 1])))
             setPick(pos);
         }}
-        onKeyDown={(e) => {
+        onEditorKeyDown={(e) => {
           if (pick() === undefined && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
             e.preventDefault();
             void c.send();
@@ -431,27 +452,28 @@ function Compose(props: Props & { newThread?: boolean }) {
           >
             <AtSign />
           </button>
-          <span class="docs-space" />
         </Show>
+        <span class="docs-space" />
         <Show when={props.newThread}>
           <Button variant="ghost" size="sm" disabled={c.busy()} onClick={c.discard}>
             {i18n.t('common.actions.cancel')}
           </Button>
         </Show>
         <Button
-          size="sm"
+          size="icon"
+          icon={ArrowUp}
+          class="docs-send rounded-full"
+          aria-label={label()}
+          title={label() + ' · ' + composerQueueShortcut()}
           loading={c.busy()}
           disabled={pick() !== undefined || !c.text().trim() || stale() || tooLong() || c.busy()}
           onClick={() => void c.send()}
-        >
-          <Send size={14} />
-          {label()}
-        </Button>
+        />
       </div>
     </div>
   );
 }
-export function Discussions(props: Props) {
+export function Discussions(props: Props & { dismiss: () => void }) {
   const { state: c, t, w } = props;
   const i18n = useI18n();
   const ids = createMemo(() =>
@@ -467,7 +489,7 @@ export function Discussions(props: Props) {
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.isComposing) {
           e.stopPropagation();
-          c.close();
+          props.dismiss();
         }
       }}
     >
@@ -475,30 +497,42 @@ export function Discussions(props: Props) {
         <MessageSquare size={16} />
         <strong>{t('comments')}</strong>
         <span class="docs-space" />
-        <button type="button" class="docs-icon" aria-label={i18n.t('common.actions.close')} onClick={c.close}>
+        <button type="button" class="docs-icon" aria-label={i18n.t('common.actions.close')} onClick={props.dismiss}>
           <X />
         </button>
       </header>
-      <div class="docs-thread-tabs">
+      <div class="docs-thread-tabs" data-resolved={c.resolved()}>
         <For each={[false, true]}>
-          {(done) => (
-            <button type="button" aria-pressed={c.resolved() === done} disabled={c.busy()} onClick={() => c.tab(done)}>
-              {t(done ? 'doneThreads' : 'openThreads')} ·{' '}
-              {done ? c.threads().length - c.active().length : c.active().length}
-            </button>
-          )}
+          {(done) => {
+            const count = () => (done ? c.threads().length - c.active().length : c.active().length);
+            const title = () => t(done ? 'doneThreads' : 'openThreads');
+            return (
+              <button
+                type="button"
+                aria-pressed={c.resolved() === done}
+                aria-label={title() + ' · ' + count()}
+                disabled={c.busy()}
+                onClick={() => c.tab(done)}
+              >
+                {title()}
+                <Show when={count() > 0}>
+                  <span>{count()}</span>
+                </Show>
+              </button>
+            );
+          }}
         </For>
       </div>
       <div class="docs-thread-list">
         <Show when={c.failed()}>{(error) => <p role="alert">{t(error())}</p>}</Show>
         <Show when={c.anchor() && c.canPost() && !c.resolved() && !c.selected()}>
-          <article class="docs-thread" data-active="true">
-            <div class="docs-anchor">{c.anchor()?.quote}</div>
+          <article class="docs-note">
             <Compose w={w} t={t} state={c} newThread />
           </article>
         </Show>
-        <Show when={!ids().length && !c.anchor()}>
+        <Show when={!ids().length && (c.resolved() || !c.anchor() || !c.canPost()) && !c.failed()}>
           <p class="docs-empty-discussions">
+            <MessagesSquare size={31} strokeWidth={1.5} />
             {t(
               c.resolved()
                 ? 'noResolved'
@@ -514,17 +548,39 @@ export function Discussions(props: Props) {
           {(id) => {
             const thread = () => c.threads().find((v) => v.id === id)!;
             const active = () => c.selected() === id;
+            function expandReplies() {
+              c.select(thread(), false);
+              queueMicrotask(() => {
+                const field = document.getElementById('discussion-' + id)?.querySelector('textarea');
+                if (active() && c.open()) field?.focus();
+              });
+            }
             return (
               <article class="docs-thread" id={'discussion-' + id} data-active={active()}>
-                <button
-                  type="button"
-                  class="docs-anchor"
-                  aria-expanded={active()}
-                  disabled={c.busy()}
-                  onClick={() => c.select(thread())}
-                >
-                  {thread().quote}
-                </button>
+                <div class="docs-thread-head">
+                  <button
+                    type="button"
+                    class="docs-anchor"
+                    aria-expanded={active()}
+                    disabled={c.busy()}
+                    onClick={() => (active() ? c.tab(c.resolved()) : c.select(thread()))}
+                  >
+                    <TextQuote size={15} />
+                    <span dir="auto">{thread().quote}</span>
+                  </button>
+                  <Show when={active() && c.canPost() && thread().can_resolve}>
+                    <button
+                      class="docs-icon"
+                      type="button"
+                      aria-label={t(c.resolved() ? 'reopen' : 'resolve')}
+                      title={t(c.resolved() ? 'reopen' : 'resolve')}
+                      disabled={c.busy()}
+                      onClick={() => void c.send(!c.resolved())}
+                    >
+                      {c.resolved() ? <RotateCcw /> : <Check />}
+                    </button>
+                  </Show>
+                </div>
                 <Show when={thread().offset < 0}>
                   <small>{t('detached')}</small>
                 </Show>
@@ -532,27 +588,17 @@ export function Discussions(props: Props) {
                 <Show
                   when={active()}
                   fallback={
-                    <button
-                      type="button"
-                      class="docs-more-replies"
-                      disabled={c.busy()}
-                      onClick={() => c.select(thread(), false)}
-                    >
-                      {thread().total > 1
-                        ? t('replies') + ' · ' + (thread().total - 1)
-                        : t(c.canPost() && !c.resolved() ? 'reply' : 'viewer')}
-                    </button>
+                    <Show when={thread().total > 1 || (c.canPost() && !c.resolved())}>
+                      <button type="button" class="docs-more-replies" disabled={c.busy()} onClick={expandReplies}>
+                        <Reply size={14} />
+                        {thread().total > 1 ? t('replies') + ' · ' + (thread().total - 1) : t('reply')}
+                      </button>
+                    </Show>
                   }
                 >
                   <Replies w={w} state={c} t={t} thread={thread()} />
                   <Show when={c.canPost() && !c.resolved()}>
                     <Compose w={w} state={c} t={t} />
-                  </Show>
-                  <Show when={c.canPost() && thread().can_resolve}>
-                    <Button variant="ghost" size="sm" disabled={c.busy()} onClick={() => void c.send(!c.resolved())}>
-                      {c.resolved() ? <RotateCcw size={14} /> : <Check size={14} />}
-                      {t(c.resolved() ? 'reopen' : 'resolve')}
-                    </Button>
                   </Show>
                 </Show>
               </article>

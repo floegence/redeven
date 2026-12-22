@@ -391,6 +391,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				Request   string                          `json:"request"`
 				Selection *string                         `json:"selection"`
 				Ask       bool                            `json:"ask"`
+				Auto      bool                            `json:"auto"`
 				History   []ai.DocumentExchange           `json:"history,omitempty"`
 			}
 			var spec documents.DashboardRequest
@@ -488,7 +489,10 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if len(source) > 64<<10 {
 					return fail(413)
 				}
-				turn.Request, turn.Ask, turn.History = in.Request, in.Ask, in.History
+				if in.Auto && (in.Thread == nil || doc.Spreadsheet || in.Ask) {
+					return fail(400)
+				}
+				turn.Request, turn.Ask, turn.Auto, turn.History = in.Request, in.Ask, in.Auto, in.History
 				if turn.Cells == nil {
 					turn.Passage = source
 				}
@@ -532,6 +536,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return fail(503)
 				}
 				return fail(502)
+			}
+			if turn.Auto {
+				suggestion, in.Ask, e = ai.ParseWritingReply(suggestion)
+				if e != nil {
+					return fail(502)
+				}
 			}
 			if action == "dashboard" {
 				plan, e := analysis.Source.Propose(suggestion)

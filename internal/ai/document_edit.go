@@ -24,11 +24,15 @@ type DocumentTurn struct {
 	Request   string                     `json:"request"`
 	Passage   string                     `json:"passage"`
 	Ask       bool                       `json:"ask"`
+	Auto      bool                       `json:"auto,omitempty"`
 	History   []DocumentExchange         `json:"history,omitempty"`
 }
 
 func (turn DocumentTurn) Valid() bool {
 	if strings.TrimSpace(turn.Request) == "" || len(turn.Request) > 4096 || len(turn.Passage) > 64<<10 || len(turn.History) > 6 {
+		return false
+	}
+	if turn.Auto && (turn.Ask || turn.Cells != nil || turn.Dashboard != nil || len(turn.Sources) != 0) {
 		return false
 	}
 	if turn.Dashboard != nil {
@@ -131,6 +135,8 @@ func (s *Service) SuggestDocument(ctx context.Context, meta *session.Meta, input
 		} else {
 			instruction += "Return ONLY a JSON array of pairs [position, complete replacement Markdown string], one pair for every source with edit=true, using its integer position. For example [[0,\"first revised text\"],[2,\"other revised text\"]]. Never include read-only sources. Keep unchanged text, language, facts, links and formatting unless asked to change them. No fences or commentary."
 		}
+	} else if input.Auto {
+		instruction += `Choose the response from the latest request. Ignore the top-level ask flag in automatic mode. Return exactly one JSON pair of strings without a fence. Use ["answer","Markdown answer"] for questions, explanations, feedback, summaries or ambiguous requests. Answer in the user's language and ask for clarification if needed. Use ["edit","complete replacement Markdown"] only when asked to draft, translate or change the passage. Refine a previous proposal for follow-ups. Preserve unaffected facts, language, formatting and content. An empty passage means draft new content. The user reviews edits before applying them.`
 	} else if input.Ask {
 		instruction += "Answer the question concisely in the user's language using the given passage and conversation. Do not return a replacement draft."
 	} else {
@@ -158,6 +164,16 @@ func (s *Service) SuggestDocument(ctx context.Context, meta *session.Meta, input
 		return "", errors.New("incomplete document suggestion")
 	}
 	return response.Text, nil
+}
+
+// Keep the reply type outside the Markdown. A malformed reply must never
+// become an applicable edit or enter the private conversation history.
+func ParseWritingReply(raw string) (text string, ask bool, err error) {
+	var pair []string
+	if json.Unmarshal([]byte(raw), &pair) != nil || len(pair) != 2 || (pair[0] != "answer" && pair[0] != "edit") || strings.TrimSpace(pair[1]) == "" || len(pair[1]) > 64<<10 || strings.ContainsRune(pair[1], 0) {
+		return "", false, errors.New("invalid writing response")
+	}
+	return pair[1], pair[0] == "answer", nil
 }
 
 // Positions refer to the explicit ordered input, never a title or a model-chosen ID.

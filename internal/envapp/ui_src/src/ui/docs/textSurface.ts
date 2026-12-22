@@ -45,6 +45,7 @@ export function sourceAnchor(input: HTMLTextAreaElement, offset?: number) {
 
 export type TextSurface = {
   node: HTMLElement;
+  view?: EditorView;
   selected: () => Span | undefined;
   rect: (at: number) => { left: number; top: number; bottom: number } | undefined;
   range: (span: Span) => Range | undefined;
@@ -159,6 +160,7 @@ export function richSurface(
   }
   return {
     node: view.dom,
+    view,
     patch,
     selected() {
       // Read-only ProseMirror does not track the native selection in its state.

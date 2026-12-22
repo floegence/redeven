@@ -42,7 +42,7 @@ export function createWriting(
   removed: () => void,
   hasDraft: () => boolean,
 ) {
-  const { base } = session;
+  let base = session.base;
   const target = 'target' in session ? session.target : undefined;
   const path = '/' + base.id + '/writing';
   const lifetime = new AbortController();
@@ -66,6 +66,7 @@ export function createWriting(
   const [syncing, setSyncing] = createSignal(false);
   let serial = 0;
   let resume = session.resume;
+  let followLatest = session.resume;
   let sending = false;
   const current = (token: number) => token === serial && !lifetime.signal.aborted;
   function capture(page: Page) {
@@ -101,7 +102,7 @@ export function createWriting(
       setItems(rows);
       setFailure();
       const v = thread();
-      if (resume || (session.resume && v.total === 0 && !hasDraft())) {
+      if (resume || (followLatest && v.total === 0 && !hasDraft())) {
         const latest = rows.find(
           (item) => item.revision === base.revision && (item.kind === 'body' || item.kind === session.editor),
         );
@@ -174,6 +175,49 @@ export function createWriting(
       if (thread().id === item.id) removed();
     });
   }
+  // A new whole-document draft can follow saves. Existing exchanges and
+  // selections always keep their exact revision until the user detaches them.
+  function resetContext(selection?: EditTarget) {
+    const next = w.head();
+    if (
+      !('capture' in session) ||
+      !next ||
+      next.id !== base.id ||
+      next.grant !== base.grant ||
+      w.remote() ||
+      w.dirty() ||
+      !w.editable() ||
+      sending ||
+      syncing() ||
+      lifetime.signal.aborted
+    )
+      return false;
+    const nextTarget = selection ?? session.capture(true);
+    if (!nextTarget || (selection && (!selection.range || !selection.selection))) return false;
+    serial++;
+    resume = false;
+    followLatest = false;
+    base = next;
+    batch(() => {
+      setThread({
+        id: createClientId(),
+        kind: nextTarget.range ? session.editor : 'body',
+        revision: next.revision,
+        start: nextTarget.range?.start ?? 0,
+        end: nextTarget.range?.end ?? 0,
+        selection: nextTarget.selection,
+        total: 0,
+      });
+      setAttached(nextTarget);
+      setPassage(nextTarget.selection ?? next.markdown);
+      setTurns([]);
+      setFirst(1);
+      setParts([]);
+      setLoading(false);
+      setFailure();
+    });
+    return true;
+  }
   async function send(
     message: string,
     ask: boolean,
@@ -206,7 +250,7 @@ export function createWriting(
               {
                 revision: v.revision,
                 request: message,
-                ask,
+                ...('capture' in session ? { auto: true } : { ask }),
                 thread: v,
                 ...(cells ? { ...cells, grant: base.grant } : {}),
               },
@@ -217,7 +261,7 @@ export function createWriting(
       const reply = 'answer' in data ? data.answer : 'edits' in data ? data.edits : data.markdown;
       batch(() => {
         setThread({ ...v, total: v.total + 1 });
-        setTurns([...turns(), { request: message, ask, reply }]);
+        setTurns([...turns(), { request: message, ask: 'answer' in data, reply }]);
         if ('markdown' in data) setParts(data.parts ?? []);
       });
     } finally {
@@ -234,6 +278,7 @@ export function createWriting(
     passage,
     attached,
     send,
+    resetContext,
     earlier,
     remove,
     loading,

@@ -19,7 +19,7 @@
 .docs-online:enabled:hover,
 .docs-thread-tabs button:hover,
 .docs-comment-pin:hover,
-.docs-anchor:hover {
+button.docs-anchor:hover {
   background: var(--floe-state-hover);
 }
 .docs-avatar {
@@ -204,83 +204,225 @@
   font-weight: 600;
   background: var(--floe-state-selected);
 }
+.docs-discussions .docs-thread-tabs {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 14px 16px 2px;
+  padding: 3px;
+  gap: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+}
+.docs-discussions .docs-thread-tabs::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  background: var(--background);
+  border-radius: 8px;
+  box-shadow:
+    0 1px 4px color-mix(in srgb, var(--foreground) 10%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+.docs-discussions .docs-thread-tabs[data-resolved='true']::before {
+  translate: 100% 0;
+}
+.docs-discussions .docs-thread-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 31px;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.docs-discussions .docs-thread-tabs button:hover {
+  color: var(--foreground);
+}
+.docs-discussions .docs-thread-tabs span {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--docs-quiet);
+}
+.docs-discussions .docs-thread-tabs button[aria-pressed='true'] span {
+  color: var(--floe-accent-ink);
+}
 .docs-thread-list {
-  padding: 8px 12px 32px;
+  padding: 14px 16px 32px;
+  flex: 1;
   overflow: auto;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   overflow-wrap: anywhere;
   min-height: 0;
 }
-.docs-thread {
+.docs-thread,
+.docs-note {
   flex: none;
+}
+.docs-thread {
   padding: 12px;
-  border: 1px solid var(--floe-line);
-  border-radius: var(--floe-radius-lg, 12px);
+  border-radius: 14px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   align-items: start;
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
 }
 .docs-thread[data-active='true'] {
-  border-color: color-mix(in srgb, var(--redeven-selection-source) 42%, var(--floe-line));
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--foreground) 5%, transparent);
+  background: color-mix(in srgb, var(--muted) 56%, transparent);
+}
+.docs-thread-head,
+.docs-anchor {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.docs-thread-head .docs-icon {
+  margin: -4px -4px -4px 0;
+}
+.docs-thread-head .docs-icon:enabled:hover {
+  color: var(--floe-accent-ink);
 }
 .docs-anchor {
+  flex: 1;
   text-align: start;
-  color: var(--floe-ink-soft);
-  background: var(--muted);
-  padding: 7px 10px;
-  font-size: 0.79rem;
-  max-height: 5.2em;
+  color: var(--docs-quiet);
+  padding: 4px;
+  border-radius: 6px;
+  font-size: 0.81rem;
+}
+.docs-anchor svg {
+  flex: none;
+  color: var(--floe-accent-ink);
+}
+.docs-anchor span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.docs-thread-head .docs-anchor[aria-expanded='true'] span,
+.docs-note .docs-anchor span {
+  max-height: 4.65em;
   overflow: auto;
-  border-radius: var(--floe-radius-md);
   white-space: pre-wrap;
+  scrollbar-width: thin;
 }
 .docs-comment strong {
   flex: 1;
-  font-size: 0.82rem;
+  font-size: 0.83rem;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .docs-comment p {
-  margin: 5px 0 0 34px;
+  margin: 3px 0 0 34px;
   white-space: pre-wrap;
+  line-height: 1.62;
 }
 .docs-more-replies {
-  color: var(--floe-accent-ink);
-  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--docs-quiet);
+  font-size: 0.8rem;
   justify-self: start;
-  margin-inline-start: 34px;
+  margin-inline-start: 30px;
+  padding: 3px 5px;
+  border-radius: 6px;
+}
+.docs-more-replies:hover {
+  color: var(--floe-accent-ink);
+  background: var(--floe-state-hover);
 }
 .docs-comment-input {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--floe-line);
+  padding: 9px;
+  border-radius: 13px;
+  background: var(--background);
+}
+.docs-comment-input .docs-anchor {
+  background: color-mix(in srgb, var(--muted) 62%, transparent);
+  padding: 7px 9px;
+  border-radius: 8px;
 }
 .docs-comment-input textarea {
+  display: block;
   width: 100%;
-  min-height: 66px;
-  resize: vertical;
-  max-height: 26dvh;
-  padding: 8px 10px;
-  border: 1px solid var(--floe-line);
-  border-radius: var(--floe-radius-md);
-  background: var(--background);
+  min-height: 1lh;
+  resize: none;
+  max-height: 22dvh;
+  padding: 3px 4px;
+  border: none;
+  background: transparent;
+  font-size: 0.875rem;
   color: var(--foreground);
+  line-height: 1.55;
+}
+.docs-note .docs-comment-input textarea {
+  min-height: 3.3em;
+}
+.docs-comment-input .docs-controls {
+  gap: 6px;
+}
+.docs-comment-input .docs-controls .docs-send {
+  height: 30px;
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+.docs-comment-input .docs-send:disabled {
+  background: var(--muted);
+  color: var(--docs-quiet);
 }
 .docs-thread-list [role='alert'] {
   color: var(--error);
   font-size: 0.8rem;
 }
 .docs-empty-discussions {
-  color: var(--floe-ink-soft);
-  padding: 30px 12px;
+  color: var(--docs-quiet);
+  margin: auto;
+  max-width: 28ch;
+  padding-bottom: 10%;
   text-align: center;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+.docs-empty-discussions svg {
+  margin: 0 auto 14px;
+  color: var(--floe-ink-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-discussions .docs-thread-tabs::before {
+    transition: translate 200ms var(--desk-ease);
+  }
+  .docs-thread,
+  .docs-comment-pin,
+  .docs-thread-tabs button,
+  .docs-more-replies,
+  .docs-thread-head button {
+    transition:
+      color 130ms ease,
+      background-color 150ms ease;
+  }
+  .docs-note,
+  .docs-thread,
+  .docs-comment-input,
+  .docs-empty-discussions {
+    animation: docs-appear 170ms var(--desk-ease);
+  }
 }
 @container docs (max-width:800px) {
   .docs-comment-input textarea {

@@ -5,6 +5,34 @@ import (
 	"testing"
 )
 
+func TestDocumentWritingReply(t *testing.T) {
+	for _, tc := range []struct {
+		raw, text string
+		ask       bool
+	}{
+		{`["answer","Here is a summary."]`, "Here is a summary.", true},
+		{`["edit","# Revised\n\nBody"]`, "# Revised\n\nBody", false},
+	} {
+		text, ask, err := ParseWritingReply(tc.raw)
+		if err != nil || text != tc.text || ask != tc.ask {
+			t.Fatalf("%s -> %q %t %v", tc.raw, text, ask, err)
+		}
+	}
+	for _, raw := range []string{`plain text`, `["replace","yes"]`, `["answer"," "]`, `["edit","x","y"]`, `["edit",false]`, `["edit","\u0000"]`, `["answer","yes"][]`} {
+		if _, _, err := ParseWritingReply(raw); err == nil {
+			t.Fatalf("accepted %q", raw)
+		}
+	}
+	turn := DocumentTurn{Auto: true, Request: "Explain"}
+	if !turn.Valid() {
+		t.Fatal("automatic text reply rejected")
+	}
+	turn.Ask = true
+	if turn.Valid() {
+		t.Fatal("conflicting intent accepted")
+	}
+}
+
 func TestDocumentTurnBounds(t *testing.T) {
 	turn := DocumentTurn{Request: "Revise", Passage: "Original", History: []DocumentExchange{{Request: "Question", Reply: "Answer", Ask: true}}}
 	if !turn.Valid() {

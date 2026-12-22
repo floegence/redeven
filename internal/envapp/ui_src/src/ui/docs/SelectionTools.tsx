@@ -108,6 +108,7 @@ export function SelectionTools(props: {
     main.addEventListener('select', schedule, true);
     main.addEventListener('pointerdown', down);
     main.addEventListener('focusout', schedule);
+    main.addEventListener('focusin', schedule);
     main.addEventListener('keydown', key);
     main.addEventListener('scroll', schedule, true);
     const resize = new ResizeObserver(schedule);
@@ -122,6 +123,7 @@ export function SelectionTools(props: {
       main.removeEventListener('select', schedule, true);
       main.removeEventListener('pointerdown', down);
       main.removeEventListener('focusout', schedule);
+      main.removeEventListener('focusin', schedule);
       main.removeEventListener('keydown', key);
       main.removeEventListener('scroll', schedule, true);
     });
@@ -130,6 +132,7 @@ export function SelectionTools(props: {
     <div
       ref={bar}
       class="docs-selection"
+      data-visible={!!position()}
       role="group"
       aria-keyshortcuts="Alt+F10"
       aria-label={t('selection')}

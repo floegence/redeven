@@ -56,6 +56,7 @@ import { createDiscussions, Discussions } from './Discussions';
 import { sourceSurface, type TextSurface } from './textSurface';
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
 import { RediSidebar, type WritingAction, type WritingSession } from './RediSidebar';
+import { EditorMenu } from './EditorMenu';
 import { SelectionTools } from './SelectionTools';
 import { LinkDialog, mentionKey, mentionBoundary, referenceMarkdown, type InsertLink } from './References';
 import { literalPattern } from './search';
@@ -239,8 +240,10 @@ export function DocsLibrary(
   const [panel, setPanel] = createSignal<Panel>();
   const [reviewID, setReviewID] = createSignal<string>();
   const [writing, setWriting] = createSignal<WritingSession & { action?: WritingAction }>();
+  const [writingDraft, setWritingDraft] = createSignal('');
   const [expanded, setExpanded] = createSignal(false);
   let askButton: HTMLButtonElement | undefined;
+  let commentsButton: HTMLButtonElement | undefined;
   let opening = 0;
   const discussion = createDiscussions(
     w,
@@ -254,6 +257,18 @@ export function DocsLibrary(
     },
   );
   const sidebar = () => !!writing() && expanded();
+  // The attachment can change or be removed while Redi stays open. Only
+  // a different selection made after closing should start another chat.
+  let lastSelection: (Span & { revision?: number }) | undefined;
+  createEffect(
+    on(expanded, (open, wasOpen) => {
+      if (open || !wasOpen || !writing()) return;
+      const selection = surface()?.view?.state.selection;
+      const start = source() ? text?.selectionStart : selection?.from;
+      const end = source() ? text?.selectionEnd : selection?.to;
+      lastSelection = start != null && end != null ? { start, end, revision: w.head()?.revision } : undefined;
+    }),
+  );
   const hideSidebar = () => {
     opening++;
     setExpanded(false);
@@ -263,6 +278,7 @@ export function DocsLibrary(
     opening++;
     setExpanded(false);
     setWriting(undefined);
+    setWritingDraft('');
   }
   const [bound, setBound] = createSignal(false);
   const canAsk = () =>
@@ -421,7 +437,7 @@ export function DocsLibrary(
       }
       close();
       const doc = w.head();
-      if (!doc || writing()?.base.id !== doc.id) resetWriting();
+      if (!doc || writing()?.base.id !== doc.id || writing()?.base.grant !== doc.grant) resetWriting();
       if (!doc) {
         setDetail(false);
         setCollapsed(false);
@@ -496,9 +512,10 @@ export function DocsLibrary(
       kind === 'header' &&
       writing() &&
       (!target.selection ||
-        (writing()!.base === w.head() &&
-          writing()!.target.range?.start === target.range?.start &&
-          writing()!.target.range?.end === target.range?.end))
+        (lastSelection &&
+          lastSelection.revision === w.head()?.revision &&
+          lastSelection.start === target.range?.start &&
+          lastSelection.end === target.range?.end))
     ) {
       setExpanded(true);
       return;
@@ -516,6 +533,7 @@ export function DocsLibrary(
       !props.visible
     )
       return;
+    if (kind !== 'selection' || action || !sidebar()) setWritingDraft('');
     setWriting({
       base: w.head()!,
       target,
@@ -791,6 +809,7 @@ export function DocsLibrary(
           </Show>
           <Show when={!doc().dashboard}>
             <button
+              ref={commentsButton}
               class="docs-icon docs-open-comments docs-badge-button"
               type="button"
               disabled={w.suggesting()}
@@ -1191,6 +1210,21 @@ export function DocsLibrary(
                   </Show>
                 }
               >
+                <Show
+                  when={props.visible && props.ready && !panel() && !w.remote() && !w.composing() && surface()}
+                  keyed
+                >
+                  {(s) => (
+                    <EditorMenu
+                      surface={s}
+                      t={t}
+                      editable={w.editable()}
+                      markdown={w.draft().markdown}
+                      redi={canAsk() ? (whole) => void startWriting(whole ? 'new' : 'selection') : undefined}
+                      comment={discussion.canPost() ? () => void discussion.start() : undefined}
+                    />
+                  )}
+                </Show>
                 <SelectionTools
                   t={t}
                   enabled={
@@ -1293,15 +1327,26 @@ export function DocsLibrary(
       </main>
       <div ref={rail} class="docs-rail" inert={!rightOpen()}>
         <Show when={showDiscussion() && !sidebar() && w.head() && !w.head()?.archived}>
-          <Discussions w={w} t={t} state={discussion} />
+          <Discussions
+            w={w}
+            t={t}
+            state={discussion}
+            dismiss={() => {
+              discussion.close();
+              queueMicrotask(() => commentsButton?.focus({ preventScroll: true }));
+            }}
+          />
         </Show>
         <Show when={writing()} keyed>
           {(session) => (
             <RediSidebar
               session={session}
+              surface={surface()}
+              draft={writingDraft()}
+              setDraft={setWritingDraft}
               w={w}
               t={t}
-              open={expanded()}
+              open={props.visible && expanded()}
               suspended={showDiscussion() && !sidebar()}
               close={hideSidebar}
               restart={() => void startWriting('new')}

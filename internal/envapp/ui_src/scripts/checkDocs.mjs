@@ -447,6 +447,162 @@ async function writingTouch() {
   await page.context().close();
   result.checks.push('Touch paragraph menu and Redi handoff at 390px');
 }
+async function writingContext() {
+  const page = await signIn();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await createResource(page, 'New document');
+  const body = editor(page),
+    side = page.locator('.docs-writing-chat'),
+    comments = page.locator('.docs-discussions');
+  const input = side.locator('textarea');
+  await body.click();
+  await page.keyboard.type('# Launch plan');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Review the beta on Friday.');
+  await saved(page);
+  const shot = (name) =>
+    page.screenshot({ path: path.join(reports, 'writing-' + name + '.png'), animations: 'disabled' });
+  const paragraph = body.locator('p');
+  const pick = async () => {
+    await body.focus();
+    await paragraph.evaluate((p) => globalThis.getSelection().setBaseAndExtent(p.firstChild, 7, p.firstChild, 15));
+    await expect(page.locator('.docs-selection')).toBeVisible();
+    await paragraph.click({ button: 'right', position: { x: 92, y: 10 } });
+  };
+  await pick();
+  const menu = page.locator('[data-context-menu-kind="docs-editor"]');
+  await expect(menu).toHaveAttribute('data-floating-presence', 'open');
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Redo' })).toHaveCount(0);
+  await shot('menu');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(body).toBeFocused();
+  await pick();
+  await menu.getByRole('menuitem', { name: 'Bold', exact: true }).click();
+  await expect(paragraph.locator('strong')).toHaveText('the beta');
+  await button(page.locator('.docs-format'), 'Undo').click();
+  await expect(paragraph.locator('strong')).toHaveCount(0);
+  await pick();
+  await expect(menu).toBeFocused();
+  await expect(page.locator('.floe-context-actions:visible,.docs-selection:visible')).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Redo' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Add comment' }).click();
+  await expect(comments.locator('.docs-anchor')).toHaveText('the beta');
+  const field = comments.getByRole('textbox');
+  await expect(field).toBeFocused();
+  await expect(button(comments, 'Add comment').locator('svg')).toBeVisible();
+  await shot('comment');
+  await field.fill('Should we include the pilot group?');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect(button(comments, 'Add comment')).toBeInViewport();
+  await shot('comment-mobile');
+  await button(comments, 'Resolved · 0').click();
+  await expect(comments.locator('.docs-empty-discussions')).toBeVisible();
+  await button(comments, 'Open · 0').click();
+  await expect(field).toHaveValue('Should we include the pilot group?');
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await field.press('Control+Enter');
+  await expect(comments.locator('.docs-comment')).toContainText('Should we include');
+  await shot('thread');
+  await button(comments, 'Close').click();
+  await expect(comments).toHaveCount(0);
+  await expect(page.locator('.docs-open-comments')).toBeFocused();
+  await page.locator('.docs-open-comments').click();
+  await button(comments, 'Resolved · 0').click();
+  await button(comments, 'Open · 1').click();
+  await comments.locator('.docs-more-replies').click();
+  await expect(field).toBeFocused();
+  await field.fill('Let me check.');
+  await comments.locator('.docs-thread-head .docs-anchor').click();
+  await expect(field).toHaveCount(0);
+  await comments.locator('.docs-more-replies').click();
+  await expect(field).toHaveValue('Let me check.');
+  await field.press('Escape');
+  await expect(page.locator('.docs-open-comments')).toBeFocused();
+  await expect(comments).toHaveCount(0);
+  await pick();
+  await menu.getByRole('menuitem', { name: /Redi/ }).click();
+  await expect(side.locator('.docs-compose .docs-passage')).toHaveText('the beta');
+  await expect(side.locator('.docs-compose button[aria-pressed]')).toHaveCount(0);
+  await input.fill('When is the beta review?');
+  await shot('attachment');
+  await button(side, 'Remove selection').click();
+  await expect(side.locator('.docs-passage')).toHaveCount(0);
+  await expect(input).toHaveValue('When is the beta review?');
+  await paragraph.dblclick({ position: { x: 25, y: 10 } });
+  await expect(side.locator('.docs-attached .docs-passage')).toHaveText(/Review/);
+  await expect(body).toBeFocused();
+  await input.press('Escape');
+  await expect(side).not.toBeVisible();
+  await page.locator('.docs-ask').click();
+  await expect(side.locator('.docs-attached .docs-passage')).toHaveText(/Review/);
+  await expect(input).toHaveValue('When is the beta review?');
+  await button(side, 'Remove selection').click();
+  await input.press('Escape');
+  await expect(side).not.toBeVisible();
+  await page.locator('.docs-ask').click();
+  await expect(input).toHaveValue('When is the beta review?');
+  await expect(side.locator('.docs-passage')).toHaveCount(0);
+  await paragraph.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' Invite the team.');
+  await saved(page);
+  await expect(input).toHaveValue('When is the beta review?');
+  await input.press('Enter');
+  await expect(side.locator('.docs-answer strong')).toHaveText('Friday');
+  assert.ok(JSON.stringify(requests.at(-1)).includes('Invite the team.'));
+  await button(side, 'Close').click();
+  await expect(side).not.toBeVisible();
+  await paragraph.click();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: 'Copy', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(body).toBeFocused();
+  await documentAction(page, 'Markdown');
+  const source = page.locator('.docs-source');
+  await source.focus();
+  await source.evaluate((n) => n.setSelectionRange(n.value.indexOf('Friday'), n.value.indexOf('Friday') + 6));
+  await source.press('Shift+F10');
+  await expect(menu.getByRole('menuitem', { name: 'Bold' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: /Redi/ }).click();
+  await expect(side.locator('.docs-passage')).toHaveText('Friday');
+  await button(side, 'Close').click();
+  await saved(page);
+  await page.evaluate(() => globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await page.reload();
+  await navigate(page, '文档');
+  await expect(paragraph).toBeVisible();
+  await pick();
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('data-floating-presence', 'open');
+  await shot('menu-zh');
+  await menu.getByRole('menuitem', { name: /Redi/ }).click();
+  await expect(input).toBeFocused();
+  await input.fill('翻译成英文');
+  await shot('attachment-zh');
+  await page.keyboard.press('Escape');
+  await expect(side).not.toBeVisible();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await pick();
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('data-floating-presence', 'open');
+  await shot('menu-dark');
+  await menu.getByRole('menuitem', { name: '添加评论' }).click();
+  await expect(field).toBeFocused();
+  await field.fill('发布前再确认一次。');
+  await shot('comment-zh');
+  await page.context().close();
+  result.checks.push(
+    'Context-aware pointer and keyboard actions, quoted discussion and removable writing context follow the saved draft',
+  );
+}
 async function writingDesk() {
   const page = await signIn();
   const main = page.locator('.docs-page > main');
@@ -579,7 +735,6 @@ async function writingDesk() {
   assert.equal((await motion(library)).intermediate, false);
   assert.equal((await motion(open)).intermediate, false);
   await expect(input).toBeFocused();
-  await button(side, 'Ask').click();
   await input.fill('When is the beta review?');
   await input.press('Enter');
   await expect(side.locator('.docs-answer strong')).toHaveText('Friday');
@@ -606,6 +761,19 @@ async function writingDesk() {
   await handle.click();
   await button(menu, '与 Redi 协作').click();
   await expect(side.locator('.docs-passage')).toHaveText('Goals');
+  const long = body.locator('p').filter({ hasText: 'Define our launch' });
+  await long.hover();
+  await handle.click();
+  await button(menu, '与 Redi 协作').click();
+  const attached = side.locator('.docs-attachment-preview');
+  await expect(attached).toBeEnabled();
+  await attached.click();
+  await expect(attached).toHaveAttribute('aria-expanded', 'true');
+  await expect(side.locator('.docs-passage')).toHaveText(
+    'Define our launch audience and agree on the success metrics.',
+  );
+  await expect(side.locator('.docs-send')).toBeInViewport();
+  await shot('long');
   result.checks.push(
     'Block formatting, undo, keyboard return, insertion, duplication, deletion, exact Redi selection, reduced motion and compact handoff',
   );
@@ -2900,6 +3068,10 @@ const provider = createServer(async (req, res) => {
       reply = 'The review is on **Friday**.\n\n- Send the invitation\n- Collect feedback';
     else if (messages.includes('Which word is selected?')) reply = 'The selected word is original.';
     else if (messages.includes('Pause this response')) return;
+    if (messages.includes('"auto":true')) {
+      const question = messages.match(/"request":"([^"]*)"/)?.[1]?.endsWith('?');
+      reply = JSON.stringify([question ? 'answer' : 'edit', reply]);
+    }
   }
   if (payload.tools?.length && (messages.includes(chatPrompt) || messages.includes(sheetPrompt))) {
     const names = payload.tools
@@ -3040,6 +3212,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await writingContext();
   await writingTouch();
   await writingDesk();
   await libraryTree();
@@ -3085,7 +3258,6 @@ try {
   await expect(input).toHaveValue(/Polish/);
   await expect(side.locator('.docs-passage')).toHaveText('original');
   await expect(side.locator('.docs-passage')).toBeVisible();
-  await button(side, 'Ask').click();
   await input.fill('Which word is selected?');
   await input.press('Enter');
   await expect(side.locator('.docs-answer')).toHaveText('The selected word is original.');
@@ -3094,9 +3266,8 @@ try {
   await expect(side).not.toBeVisible();
   await a.locator('.docs-ask').click();
   await expect(side.locator('.docs-answer')).toContainText('original');
-  await button(side, 'Edit').click();
   await input.fill('Improve the adjective');
-  await button(side, 'Generate suggestion').click();
+  await button(side, 'Send to Redi').click();
   await expect(side.locator('ins')).toHaveText('careful');
   await input.fill('Prefer refined');
   await input.dispatchEvent('compositionstart');
@@ -3125,7 +3296,6 @@ try {
   const mirror = twin.locator('.docs-redi');
   await expect(mirror.locator('.docs-passage')).toHaveText('original');
   await expect(mirror.locator('ins')).toHaveText('refined');
-  await button(mirror, 'Ask').click();
   await mirror.locator('textarea').fill('Can I keep that version?');
   await mirror.locator('textarea').press('Enter');
   await expect(mirror.locator('.docs-answer:visible').last()).toContainText('refined');
@@ -3242,6 +3412,14 @@ try {
   await expect(b.locator('.docs-status')).toHaveText('View');
   await selectPassage(b, 0, 5);
   await expect(button(b.locator('.docs-selection'), 'Add comment')).toHaveCount(0);
+  await editor(b)
+    .locator('p')
+    .first()
+    .click({ button: 'right', position: { x: 22, y: 10 } });
+  const viewerMenu = b.locator('[data-context-menu-kind="docs-editor"]');
+  await expect(viewerMenu).toBeVisible();
+  await expect(viewerMenu.getByRole('menuitem', { name: /Add comment|Redi|Cut|Paste|Undo|Bold/ })).toHaveCount(0);
+  await b.keyboard.press('Escape');
   await role.selectOption('editor');
   await expect(editor(b)).toHaveAttribute('contenteditable', 'true');
   await a.keyboard.press('Escape');
@@ -3347,7 +3525,7 @@ try {
   await button(side, 'Stop generating').click();
   await expect(input).toHaveValue('Pause this response');
   await button(side, 'New conversation').click();
-  await expect(side.locator('summary')).toContainText('Entire document');
+  await expect(side.locator('.docs-compose')).toContainText('Entire document');
   await input.fill('Rewrite both paragraphs');
   await input.press('Enter');
   await expect(side.locator('.docs-change')).toHaveCount(2);
@@ -3399,7 +3577,7 @@ try {
   await b.locator('.docs-title').fill('Edited during review');
   await saved(b);
   await expect(button(side, 'Apply suggestion')).toBeDisabled();
-  await expect(side.locator('footer')).toContainText('Unsent next request');
+  await expect(input).toHaveValue('Unsent next request');
   await expect(side.locator('footer')).toContainText('The document changed');
   await button(side, 'Close').click();
   result.checks.push('Exact duplicate occurrence, IME, iterative editing and concurrent sidebar invalidation');
@@ -3621,7 +3799,6 @@ try {
   await organized.locator('.docs-ask').click();
   await expect(organized.locator('.docs-ideas')).toBeVisible();
   await a.locator('.docs-ask').click();
-  await button(side, 'Ask').click();
   await input.fill('What is the plan?');
   await input.press('Enter');
   await expect(side.locator('.docs-answer')).toHaveText('refined');

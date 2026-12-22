@@ -78,7 +78,8 @@ export function CollaborationLayer(props: {
       revision = w.head()?.revision,
       peers = w.roster()?.peers ?? [],
       comments = state.anchored() ? state.active() : [],
-      selected = state.selected();
+      selected = state.open() ? state.selected() : '',
+      draft = state.open() && !state.resolved() && !selected && state.canPost() ? state.anchor() : undefined;
     if (!surface || !revision || !props.visible || w.dirty() || w.composing() || w.remote()) {
       setCarets([]);
       setMarkers([]);
@@ -120,6 +121,10 @@ export function CollaborationLayer(props: {
           return [{ peer, ...pos }];
         }),
       );
+      if (draft && !draft.cell && draft.revision === revision) {
+        const quote = surface.range({ start: draft.offset, end: draft.offset + draft.quote.length });
+        if (quote) focus.push(quote);
+      }
       let bottom = -24;
       const items: { item: Discussion; y: number }[] = [];
       for (const item of comments) {
