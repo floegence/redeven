@@ -189,7 +189,7 @@ func (r *run) buildRunToolSurface(ctx context.Context, cfg runToolSurfaceConfig,
 		}
 	}
 	if slices.Contains(permissionSnapshot.FloretToolNames, toolnames.CommandRun) && slices.Contains(permissionSnapshot.FloretToolNames, toolnames.SharedTerminalObserveScreen) {
-		prompt += "\nUse command_run for ordinary commands. Use shared_terminal tools for a specific shared terminal. A snapshot provides context only. Live access requires an active share. Never substitute another terminal or process for the specified session."
+		prompt += "\nUse command_run for ordinary commands. Use shared_terminal tools for a specific shared terminal. A snapshot provides context only. Live access requires an active share. Never substitute another terminal or process for the specified session. Use process_id for a command you started. For the user's existing terminal, first call shared_terminal_observe_screen with the supplied terminal_ref, even when the requested action is a shell command."
 	}
 	return runToolSurface{
 		snapshot:           snapshot,

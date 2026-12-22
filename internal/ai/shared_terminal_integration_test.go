@@ -74,8 +74,10 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 					t.Errorf("stale guidance: %s", old)
 				}
 			}
-			if !strings.Contains(string(raw), "A snapshot provides context only") {
-				t.Error("missing sharing boundary")
+			for _, fact := range []string{"A snapshot provides context only", "Use process_id for a command you started", "first call shared_terminal_observe_screen with the supplied terminal_ref"} {
+				if !strings.Contains(string(raw), fact) {
+					t.Errorf("missing command or shared terminal guidance: %s", fact)
+				}
 			}
 			send("shared_terminal_create", map[string]any{"title": "Shared fixture"})
 			return
