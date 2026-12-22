@@ -8,7 +8,7 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
+Pin Floe Boot/Core/Protocol v0.110.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
 
 # Contract
 

@@ -934,7 +934,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+            "summary": "Pin Floe Boot/Core/Protocol v0.110.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
             "section_count": 3
           },
           {
@@ -12403,7 +12403,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 3330,
-      "summary": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+      "summary": "Pin Floe Boot/Core/Protocol v0.110.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
       "sections": [
         {
           "id": "contract",
@@ -12439,7 +12439,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed ac",
+      "snippet": "Pin Floe Boot/Core/Protocol v0.110.3, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed ac",
       "links": [
         {
           "label": "citations",
@@ -22931,15 +22931,15 @@
         "title": "Activity navigation restoration",
         "type": "UI Contract"
       },
-      "body_length": 3922,
+      "body_length": 4179,
       "summary": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and cache authority follow [Env App resource snapshots](env-resource-cache.md).",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Local record and migration\nVerified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.\n\n`activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.\n\n[Dashboards](../architecture/documents.md#dashboards) belong to Docs. Map legacy Activity targets and recency to Docs. Remove only the retired `dashboard` ID from local Activity pins, order and visibility, cached preferences and synchronized reads and writes. Preserve other entries, hidden Docs, Workbench and plugin pins. Reads never write linked profiles or advance revisions. Keep the console return action separate.\n\n## Dynamic Activity pages\nPersist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.\n\n## User-owned Activity and Workbench placement\n\nKeep personal visibility and mixed order per surface. Seed both lists once from native pins under independent `plugin_pins` revision. Persist empty lists. Initially hide Codespaces, Tessiven and Containers in Activity. Dock starts full. Reorder visible slots only, retaining unavailable IDs. More lists unpinned built-ins. Keep utility/mode/composition controls separate.\n\nReserve rail width before identity/preferences load. Show confirmed users’ cached order with unverified pins disabled. Initialize inventory before resolving Dock pins, without awaiting discovery. Open exact instances or installed details. Hide only confirmed absences, retaining membership and order.\n\nFloe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.\n\nFloe owns sort thresholds and reversible motion. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.\n\nClick, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.\n\nHonor navigation/creation leave and focus rules. Workbench More transfers drag to Dock. Invalid drops/Escape restore row focus. Blur/hide cancels without reopening. Inert retiring rows focus a neighbor or last pin’s new bar entry.",
-          "char_count": 2623
+          "body": "## Local record and migration\nVerified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.\n\n`activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.\n\n[Dashboards](../architecture/documents.md#dashboards) belong to Docs. Map legacy Activity targets and recency to Docs. Remove only the retired `dashboard` ID from local Activity pins, order and visibility, cached preferences and synchronized reads and writes. Preserve other entries, hidden Docs, Workbench and plugin pins. Reads never write linked profiles or advance revisions. Keep the console return action separate.\n\n## Dynamic Activity pages\nPersist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.\n\n## User-owned Activity and Workbench placement\n\nKeep personal visibility and mixed order per surface. Seed both lists once from native pins under independent `plugin_pins` revision. Persist empty lists. Initially hide Codespaces, Tessiven and Containers in Activity. Dock starts full. Reorder visible slots only, retaining unavailable IDs. More lists unpinned built-ins. Keep utility/mode/composition controls separate.\n\nReserve rail width before identity/preferences load. Show confirmed users’ cached order with unverified pins disabled. Initialize inventory before resolving Dock pins, without awaiting discovery. Open exact instances or installed details. Hide only confirmed absences, retaining membership and order.\n\nFloe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.\n\nFloe owns sort thresholds and reversible motion. Activity clicks tolerate horizontal drift and vertical movement under 8 CSS pixels when released on the same button. Label and badge refreshes preserve the press. Once dragging starts, returning to the original slot cannot activate the page. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.\n\nClick, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.\n\nHonor navigation/creation leave and focus rules. Workbench More transfers drag to Dock. Invalid drops/Escape restore row focus. Blur/hide cancels without reopening. Inert retiring rows focus a neighbor or last pin’s new bar entry.",
+          "char_count": 2865
         },
         {
           "id": "boundaries",
@@ -22952,15 +22952,15 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts`\n- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Chromium frames, focus, access isolation, Desktop pins and cold/reload baselines.\n- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Migration and ordering.\n- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Launcher, focus, remount and leave review.\n- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Selection and themes.\n- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Wrapping, focus, reduced motion, final pin.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Dock order and retention.",
-          "char_count": 817
+          "body": "- `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts`\n- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Chromium frames, pointer drift, focus, access isolation, Desktop pins and cold/reload baselines.\n- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Migration and ordering.\n- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Launcher, focus, remount and leave review.\n- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Selection and themes.\n- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Wrapping, focus, reduced motion, final pin.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Dock order and retention.",
+          "char_count": 832
         }
       ],
       "evidence": [
         {
-          "id": "redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs:0:chromium frames, focus, access isolation, desktop pins and cold/reload baselines.",
+          "id": "redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs:0:chromium frames, pointer drift, focus, access isolation, desktop pins and cold/reload baselines.",
           "source": "redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs",
-          "description": "Chromium frames, focus, access isolation, Desktop pins and cold/reload baselines."
+          "description": "Chromium frames, pointer drift, focus, access isolation, Desktop pins and cold/reload baselines."
         },
         {
           "id": "redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts:0:migration and ordering.",
@@ -29511,5 +29511,5 @@
       ]
     }
   ],
-  "source_sha256": "b489d00fcf27f8a675504ea6178526ddc8dc19d01ef32f46b6541cabac6245a9"
+  "source_sha256": "293c4afeaaffaf6e2402f435062cd7cb4e32426ea828f77beaeb636a142df3c4"
 }

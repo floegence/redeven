@@ -131,6 +131,21 @@ try {
           if (scenario === 'ready') await page.waitForFunction(() => globalThis.envAppReady === 'runtime_connected');
           assert.equal(await item(pinID).isEnabled(), scenario !== 'locked' && scenario !== 'offline');
           assert.ok(await item(pinID).evaluate((element, original) => element === original, trigger));
+          if (scenario === 'ready' && cycle === 'cold') {
+            // Start from Monitor and alternate real destinations. A swallowed click
+            // must fail even if the rail itself never changes order or geometry.
+            for (const [id, dx, dy] of [['files', 3, 4], ['monitor', -12, 1], ['files', 0, -7]]) {
+              const button = item(id);
+              const box = await button.boundingBox();
+              const x = box.x + box.width / 2, y = box.y + box.height / 2;
+              await page.mouse.move(x, y);
+              await page.mouse.down();
+              await page.mouse.move(x + dx, y + dy);
+              await page.mouse.up();
+              assert.equal(await button.getAttribute('aria-pressed'), 'true', `${id} must accept a click with drift (${dx}, ${dy})`);
+              await page.locator(`[data-floe-keep-alive-view="${id}"]:visible`).waitFor();
+            }
+          }
           const trace = await page.evaluate(() => globalThis.railTrace);
           if (scenario === 'mixed') {
             const missing = page.locator('nav [data-floe-bar-key*="missing-"]');

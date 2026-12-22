@@ -29,7 +29,7 @@ Reserve rail width before identity/preferences load. Show confirmed users’ cac
 
 Floe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.
 
-Floe owns sort thresholds and reversible motion. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.
+Floe owns sort thresholds and reversible motion. Activity clicks tolerate horizontal drift and vertical movement under 8 CSS pixels when released on the same button. Label and badge refreshes preserve the press. Once dragging starts, returning to the original slot cannot activate the page. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.
 
 Click, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.
 
@@ -42,7 +42,7 @@ Explicit navigation wins. Retain targets on directory failure for startup/retry.
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts`
-- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Chromium frames, focus, access isolation, Desktop pins and cold/reload baselines.
+- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Chromium frames, pointer drift, focus, access isolation, Desktop pins and cold/reload baselines.
 - `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Migration and ordering.
 - `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Launcher, focus, remount and leave review.
 - `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Selection and themes.
