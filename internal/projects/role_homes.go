@@ -74,3 +74,52 @@ func (store *Store) RoleHomes(ctx context.Context, owner session.PersonalDataOwn
 	}
 	return homes, rows.Err()
 }
+
+func (store *Store) RetireUnusedRoleDrafts(ctx context.Context, retire func(session.PersonalDataOwner, string) (bool, error)) error {
+	rows, err := store.db.QueryContext(ctx, `SELECT p.namespace,p.environment,p.actor,t.thread_id FROM project_threads t
+ JOIN projects p ON p.id=t.project_id
+ JOIN project_thread_intents i ON i.thread_id=t.thread_id AND i.project_id=t.project_id AND i.role_id=t.role_id AND i.role_version=t.role_version
+ WHERE p.archived=0 AND i.namespace=p.namespace AND i.environment=p.environment AND i.actor=p.actor
+ AND NOT EXISTS (SELECT 1 FROM project_role_homes WHERE thread_id=t.thread_id)
+ AND NOT EXISTS (SELECT 1 FROM project_questions WHERE thread_id=t.thread_id)
+ AND NOT EXISTS (SELECT 1 FROM project_work_threads WHERE thread_id=t.thread_id)
+ AND NOT EXISTS (SELECT 1 FROM project_conversation_work WHERE conversation_id=t.thread_id)
+ AND NOT EXISTS (SELECT 1 FROM project_work_intents WHERE namespace=i.namespace AND environment=i.environment AND actor=i.actor AND request=i.request)
+ AND t.thread_id NOT IN (
+ SELECT thread_id FROM project_worker_runs UNION ALL SELECT ack_thread FROM project_worker_runs
+ UNION ALL SELECT accepted_thread FROM project_work_items WHERE accepted_thread IS NOT NULL
+ UNION ALL SELECT thread_id FROM project_decisions UNION ALL SELECT origin FROM project_deliveries
+ UNION ALL SELECT source_thread FROM project_delivery_scopes UNION ALL SELECT source_thread FROM project_assignments
+ UNION ALL SELECT target_thread FROM project_assignments)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type candidate struct {
+		owner  session.PersonalDataOwner
+		thread string
+	}
+	var drafts []candidate
+	for rows.Next() {
+		var draft candidate
+		if err := rows.Scan(&draft.owner.Namespace, &draft.owner.Environment, &draft.owner.User, &draft.thread); err != nil {
+			return err
+		}
+		drafts = append(drafts, draft)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, draft := range drafts {
+		deleted, err := retire(draft.owner, draft.thread)
+		if err != nil {
+			return err
+		}
+		if deleted {
+			if _, err := store.db.ExecContext(ctx, "DELETE FROM project_threads WHERE thread_id=?", draft.thread); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

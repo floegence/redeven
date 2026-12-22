@@ -114,6 +114,9 @@ func (s *Service) Activate(ctx context.Context) error {
 	if err := s.ResumePluginConversationCleanup(ctx); err != nil {
 		return err
 	}
+	if err := s.retireUnusedRoleDrafts(ctx); err != nil && s.log != nil {
+		s.log.Warn("ai: unused project draft cleanup pending", "error", err)
+	}
 	if err := s.activateFloret(ctx); err != nil {
 		return err
 	}

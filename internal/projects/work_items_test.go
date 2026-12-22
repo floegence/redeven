@@ -60,11 +60,17 @@ func TestProjectConversationMigrationV24(t *testing.T) {
 	if _, err := upgraded.FollowWork(ctx, owner, project, role, "restricted", original); err == nil {
 		t.Fatal("delivery acquired unrelated work")
 	}
-	if _, err := upgraded.OpenWorkItem(ctx, owner, project, role, "ordinary", "", "Independent request", "Respond"); err != nil {
+	second, err := upgraded.OpenWorkItem(ctx, owner, project, role, "ordinary", "", "Independent request", "Respond")
+	if err != nil {
 		t.Fatal(err)
 	}
-	bindTestThread(t, WithConversationFork(ctx, "ordinary"), upgraded, owner, project, role, 1, "fork")
-	for _, conversation := range []string{"ordinary", "fork"} {
+	bindTestThread(t, ctx, upgraded, owner, project, role, 1, "home")
+	for _, item := range []string{original, second} {
+		if _, err := upgraded.FollowWork(ctx, owner, project, role, "home", item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, conversation := range []string{"ordinary", "home"} {
 		items, err := upgraded.ConversationWork(ctx, owner, project, role, conversation)
 		if err != nil || len(items) != 2 {
 			t.Fatal(conversation, items, err)

@@ -15,7 +15,7 @@ Projects owns the identity and opening of each role conversation. Managers and s
 
 Use a local opening for drafts and loaded empty conversations. Never write it into history, create a thread, call a model or start a Worker on arrival. Align the portrait, name and short greeting with the reading column. Do not repeat a visible chat header. Read-only chats show their restriction instead of inviting requests. Keep provider setup inline, without directory controls or generic suggestions. A loading or failed read never counts as an empty conversation. Restricted execution does not offer a fresh role chat.
 
-The primary manager can surface work across the Project; specialists see only their own. Offer at most two unfinished items, prioritizing decisions and review over activity. Independent discussions start clean. Explicit continuation references only the requested item. Open details without changing the draft, assigning the work or adopting a checkout. A work link is not a turn-specific Worker handoff.
+The primary manager can surface work across the Project; specialists see only their own. Offer at most two unfinished items, prioritizing decisions and review over activity. Repeated role selection returns to the same home, never a separate discussion. Open details without changing the draft, assigning the work or adopting a checkout. A work link is not a turn-specific Worker handoff.
 
 ## Profile editing
 

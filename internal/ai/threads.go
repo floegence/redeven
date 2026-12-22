@@ -709,45 +709,6 @@ func (s *Service) ListThreads(ctx context.Context, meta *session.Meta, limit int
 	return s.sidebarPage(ctx, meta, limit, cursor)
 }
 
-func (s *Service) ListProjectThreads(ctx context.Context, meta *session.Meta, projectID string, limit int, cursor string) (*ListThreadsResponse, error) {
-	if s == nil {
-		return nil, errors.New("nil service")
-	}
-	if err := requireRead(meta); err != nil {
-		return nil, err
-	}
-	if s.projectThreads == nil {
-		return nil, errors.New("project Redi ownership is unavailable")
-	}
-	scope, scoped := projectThreadScope(ctx)
-	owner := meta.PersonalOwner()
-	if !scoped || scope.ProjectID != projectID || scope.Owner != owner {
-		return nil, ErrProjectThreadScope
-	}
-	s.mu.Lock()
-	db := s.threadsDB
-	s.mu.Unlock()
-	if db == nil {
-		return nil, errors.New("threads store not ready")
-	}
-	page, err := s.projectThreads.ThreadPage(ctx, owner, projectID, limit, cursor)
-	if err != nil {
-		return nil, err
-	}
-	threadIDs := make([]string, 0, len(page.Threads))
-	for _, binding := range page.Threads {
-		if binding.ProjectID != projectID || binding.Namespace != owner.Namespace || binding.Environment != owner.Environment || binding.Actor != owner.User {
-			return nil, ErrProjectThreadScope
-		}
-		threadIDs = append(threadIDs, binding.ThreadID)
-	}
-	settings, err := db.ProjectRootSettings(ctx, meta.EndpointID, meta.NamespacePublicID, threadIDs)
-	if err != nil {
-		return nil, err
-	}
-	return s.threadListFromSettings(ctx, settings, page.NextCursor, meta)
-}
-
 // A settings-only placeholder never invents canonical facts. The explicit
 // discriminator permits a local unavailable row in both baseline and live lists.
 func (s *Service) unavailableThreadSummary(ctx context.Context, settings *threadstore.ThreadSettings, cause error) (ThreadView, error) {
@@ -1491,8 +1452,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		}
 		defer releaseFiles()
 	}
-	project, err := s.prepareProjectFork(ctx, meta, db, source, req)
-	if err != nil {
+	if err := s.checkProjectFork(ctx, db, source.ThreadID); err != nil {
 		return nil, err
 	}
 	input := flruntime.ForkThreadInput{
@@ -1654,11 +1614,6 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	}
 	if err := s.admitPluginFork(ctxOrBackground(ctx), meta, req, forked.ThreadID); err != nil {
 		return nil, err
-	}
-	if project != nil {
-		if err := s.projectThreads.BindThread(projects.WithConversationFork(ctx, sourceThreadID), meta.PersonalOwner(), project.ProjectID, project.RoleID, project.RoleVersion, clientRequestID, forked.ThreadID); err != nil {
-			return nil, err
-		}
 	}
 	if err := db.AdoptCanonicalFork(ctxOrBackground(ctx), forked, sourceThreadID, uploads); err != nil {
 		return nil, err

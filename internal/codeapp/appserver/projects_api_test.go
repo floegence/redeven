@@ -413,7 +413,7 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 	if err := store.PrepareThread(ctx, owner, project, role.ID, role.Version, request, digest[:]); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.BindThread(ctx, owner, project, role.ID, role.Version, request, "source-thread"); err != nil {
+	if err := store.BindThread(projects.WithRoleHome(ctx), owner, project, role.ID, role.Version, request, "source-thread"); err != nil {
 		t.Fatal(err)
 	}
 	item, err := store.OpenWorkItem(ctx, owner, project, role.ID, "source-thread", repo.ID, "Release", "Pass tests")
@@ -452,18 +452,35 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 	if provider.acquires != 0 {
 		t.Fatal("inspecting history started Redi")
 	}
-	for _, tc := range []struct {
-		role, item, repo string
-		want             int
-	}{{role.ID, item, uuid.NewString(), 404}, {ws.Roles[1].ID, item, "", 404}, {role.ID, uuid.NewString(), "", 404}, {role.ID, item, "", 503}} {
-		body, _ := json.Marshal(map[string]any{"role_id": tc.role, "role_version": 1, "work_item_id": tc.item, "repository_id": tc.repo, "client_request_id": uuid.NewString()})
-		resp := performFSAPIRequest(server, "POST", url+"/flower/threads", origin, string(body))
-		if resp.Code != tc.want {
-			t.Fatalf("continuation %d want %d: %s", resp.Code, tc.want, resp.Body)
+	resp = performFSAPIRequest(server, "GET", url+"/flower/threads?primary=true", origin, "")
+	var index struct {
+		Homes map[string]string `json:"role_homes"`
+	}
+	if resp.Code != http.StatusOK || json.Unmarshal(decodeFSAPIEnvelope(t, resp).Data, &index) != nil || len(index.Homes) != 1 || index.Homes[role.ID] != "source-thread" {
+		t.Fatalf("role homes: %d %s", resp.Code, resp.Body)
+	}
+	for _, query := range []string{"?limit=50", "?cursor=obsolete", "?primary=false", "?primary=true&primary=false"} {
+		if response := performFSAPIRequest(server, "GET", url+"/flower/threads"+query, origin, ""); response.Code != http.StatusBadRequest {
+			t.Fatalf("unexpected directory for %s: %d", query, response.Code)
 		}
 	}
-	if provider.acquires != 1 {
-		t.Fatalf("unvalidated continuation reached Redi: %d acquisitions", provider.acquires)
+	for _, tc := range []struct {
+		primary bool
+		item    string
+	}{{false, ""}, {false, item}, {true, item}} {
+		body, _ := json.Marshal(map[string]any{"role_id": role.ID, "role_version": 1, "primary": tc.primary, "work_item_id": tc.item, "client_request_id": uuid.NewString()})
+		resp := performFSAPIRequest(server, "POST", url+"/flower/threads", origin, string(body))
+		if resp.Code != http.StatusBadRequest {
+			t.Fatalf("non-home creation %d: %s", resp.Code, resp.Body)
+		}
+	}
+	fork := httptest.NewRequest(http.MethodPost, "/_redeven_proxy/api/ai/threads/source-thread/fork", nil)
+	fork.Header.Set(projectScopeHeader, project)
+	fork.Header.Set("Origin", origin)
+	recorder := httptest.NewRecorder()
+	server.serveHTTP(recorder, fork)
+	if recorder.Code != http.StatusForbidden || provider.acquires != 0 {
+		t.Fatalf("legacy navigation reached Redi: %d acquisitions, fork status %d", provider.acquires, recorder.Code)
 	}
 	for _, test := range []struct {
 		requestID, repository string
@@ -474,13 +491,13 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 		{"client_" + uuid.NewString(), "", http.StatusServiceUnavailable},
 		{"client_" + uuid.NewString(), repo.ID, http.StatusServiceUnavailable},
 	} {
-		body, _ := json.Marshal(map[string]any{"role_id": role.ID, "role_version": role.Version, "repository_id": test.repository, "client_request_id": test.requestID})
+		body, _ := json.Marshal(map[string]any{"role_id": role.ID, "role_version": role.Version, "primary": true, "repository_id": test.repository, "client_request_id": test.requestID})
 		response := performFSAPIRequest(server, "POST", url+"/flower/threads", origin, string(body))
 		if response.Code != test.status {
 			t.Fatalf("first message %q: got %d want %d: %s", test.requestID, response.Code, test.status, response.Body)
 		}
 	}
-	if provider.acquires != 3 {
+	if provider.acquires != 2 {
 		t.Fatalf("expected only valid requests to reach Redi, got %d acquisitions", provider.acquires)
 	}
 }

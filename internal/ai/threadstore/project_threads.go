@@ -61,3 +61,21 @@ func (s *Store) ProjectRootSettings(ctx context.Context, endpointID, namespace s
 	}
 	return out, nil
 }
+
+func (s *Store) UnusedProjectRoot(ctx context.Context, endpoint, namespace, thread string) (bool, error) {
+	roots, err := s.ProjectRootSettings(ctx, endpoint, namespace, []string{thread})
+	if err != nil || len(roots) != 1 {
+		return false, err
+	}
+	root := roots[0]
+	if root.InteractionAtUnixMs != 0 || root.PinnedAtUnixMs != 0 || root.WorkingDirBound || root.WorkingDir != "" || root.SettingsCreatedAtUnixMs != root.SettingsUpdatedAtUnixMs {
+		return false, nil
+	}
+	var referenced bool
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (
+ SELECT 1 FROM ai_thread_settings WHERE parent_thread_id=? OR side_of_thread_id=?
+ UNION ALL SELECT 1 FROM ai_flower_execution_authority WHERE thread_id=?
+ UNION ALL SELECT 1 FROM ai_upload_staging_scopes WHERE target_id=?
+ UNION ALL SELECT 1 FROM ai_upload_refs WHERE target_id=? OR ref_id=?)`, thread, thread, thread, thread, thread, thread).Scan(&referenced)
+	return !referenced, err
+}

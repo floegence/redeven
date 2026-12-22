@@ -11,7 +11,6 @@ const widthKey = 'redeven.projects.sidebar-width.v1';
 const minWidth = 240;
 const maxWidth = 480;
 const minContent = 480;
-type Selection = 'role' | 'thread';
 
 export function createProjectSidebar(focusContent: () => void) {
   const i18n = useI18n();
@@ -38,19 +37,19 @@ export function createProjectSidebar(focusContent: () => void) {
   const width = () => Math.min(limit(), preferred() ?? Math.round(Math.max(280, Math.min(320, paneWidth() * .23))));
   const [open, setOpen] = createSignal(false);
   const [present, setPresent] = createSignal(false);
-  const [selected, setSelected] = createSignal<{button: HTMLButtonElement; kind: Selection}>();
-  const [visibleRow, setVisibleRow] = createSignal<Selection>();
-  const treeHead = createMemo(() => compact() ? undefined : selected()?.button.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
+  const [selected, setSelected] = createSignal<HTMLButtonElement>();
+  const [visibleRow, setVisibleRow] = createSignal(false);
+  const treeHead = createMemo(() => compact() ? undefined : selected()?.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
   const headSize = useResizeObserver(treeHead);
-  function row(kind: Selection, matches: () => boolean) {
+  function row(matches: () => boolean) {
     const active = createMemo(matches);
     return {
       get 'aria-current'() { return active() ? 'true' as const : undefined; },
       ref(button: HTMLButtonElement) {
         createEffect(() => {
           if (!active()) return;
-          setSelected({button, kind});
-          onCleanup(() => setSelected(value => value?.button === button ? undefined : value));
+          setSelected(button);
+          onCleanup(() => setSelected(value => value === button ? undefined : value));
         });
       },
     };
@@ -60,18 +59,18 @@ export function createProjectSidebar(focusContent: () => void) {
     const head = treeHead();
     const scroll = head?.closest('.pr-nav-scroll');
     if (!current || !head || !scroll) {
-      setVisibleRow(undefined);
+      setVisibleRow(false);
       return;
     }
     const inset = headSize()?.height || head.offsetHeight;
     const bounds = scroll.getBoundingClientRect();
-    const box = current.button.getBoundingClientRect();
-    setVisibleRow(box.height && box.top >= head.getBoundingClientRect().bottom && box.bottom <= bounds.bottom ? current.kind : undefined);
+    const box = current.getBoundingClientRect();
+    setVisibleRow(box.height > 0 && box.top >= head.getBoundingClientRect().bottom && box.bottom <= bounds.bottom);
     const observer = new IntersectionObserver(entries => {
       const last = entries.at(-1);
-      if (last && selected() === current) setVisibleRow(last.boundingClientRect.height && last.intersectionRatio >= .99 ? current.kind : undefined);
+      if (last && selected() === current) setVisibleRow(last.boundingClientRect.height > 0 && last.intersectionRatio >= .99);
     }, {root:scroll, rootMargin:'-' + inset + 'px 0px 0px', threshold:.99});
-    observer.observe(current.button);
+    observer.observe(current);
     onCleanup(() => observer.disconnect());
   });
   let reveal: HTMLButtonElement | undefined;

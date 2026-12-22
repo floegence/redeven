@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -323,7 +324,110 @@ func TestProjectFlowerMembershipIsolatedFromEnvironmentThreads(t *testing.T) {
 	}
 }
 
-func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
+func TestProjectRetireUnusedRoleDraftsOnRestart(t *testing.T) {
+	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "answer", "Retain this reply.")
+	}))
+	defer provider.Close()
+	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	opts.ProjectThreads = store
+	open := func() *Service {
+		service, err := NewService(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service
+	}
+	service := open()
+	defer func() { service.Close() }()
+	meta := testSendTurnMeta()
+	owner := meta.PersonalOwner()
+	project, err := store.Apply(t.Context(), owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Atlas"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithProjectScope(t.Context(), project, owner)
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[0]
+	create := func(scope context.Context, title string) string {
+		key := uuid.NewString()
+		digest := sha256.Sum256([]byte(key))
+		input := CreateThreadRequest{ClientRequestID: key, Title: title, ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess}
+		if _, scoped := ProjectScope(scope); scoped {
+			scope = WithProjectThreadCreation(scope, project, role.ID, role.Version, key, digest[:])
+		}
+		view, err := service.CreateThreadWithOptions(scope, meta, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view.ThreadID
+	}
+	ordinary := create(t.Context(), "")
+	empty := create(ctx, "")
+	home := create(projects.WithRoleHome(ctx), "")
+	named := create(ctx, "User title")
+	linked := create(ctx, "")
+	if _, err := store.OpenWorkItem(ctx, owner, project, role.ID, linked, "", "Review", "Keep evidence"); err != nil {
+		t.Fatal(err)
+	}
+	withFiles := create(ctx, "")
+	scratch, err := service.threadWorkspacePath(withFiles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(scratch, "keep.txt")
+	if err := os.WriteFile(file, []byte("user content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	history := create(ctx, "")
+	if _, err := runTypedTurnForTest(t, ctx, service, meta, uuid.NewString(), RunStartRequest{ThreadID: history, Input: RunInput{Text: "Keep this question."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}}); err != nil {
+		t.Fatal(err)
+	}
+	emptyFiles, err := taskFiles(opts.StateDir, empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := service.Close(); err != nil {
+			t.Fatal(err)
+		}
+		service = open()
+		if _, err := service.readCanonicalThreadState(ctx, empty); !errors.Is(err, flruntime.ErrThreadDeleted) {
+			t.Errorf("legacy empty root has no deletion receipt: %v", err)
+		}
+		if settings, err := service.threadsDB.GetThreadSettings(ctx, meta.EndpointID, empty); err != nil || settings != nil {
+			t.Errorf("legacy empty root still in catalog: %v %v", settings, err)
+		}
+		if _, err := os.Stat(emptyFiles.Root); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("unused workspace was not removed: %v", err)
+		}
+		if _, found, err := store.Thread(ctx, owner, empty); err != nil || found {
+			t.Errorf("legacy empty root still in project: %t %v", found, err)
+		}
+		for _, keep := range []string{home, ordinary, named, linked, withFiles, history} {
+			if _, err := service.readCanonicalThreadState(ctx, keep); err != nil {
+				t.Fatalf("lost %s: %v", keep, err)
+			}
+		}
+		if data, err := os.ReadFile(file); err != nil || string(data) != "user content" {
+			t.Fatal("lost scratch contents", err)
+		}
+		if homes, err := store.RoleHomes(ctx, owner, project); err != nil || homes[role.ID] != home {
+			t.Fatal("lost home", err)
+		}
+	}
+}
+
+func TestProjectAnswerRejectsForkAndPreservesHistory(t *testing.T) {
 	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -364,28 +468,14 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 		t.Fatalf("source turn: %v, %v", view.Turns, err)
 	}
 	input := ForkThreadRequest{ClientRequestID: uuid.NewString(), SourceItemID: view.Turns[0].FinalItemIDs[0], Title: "Plan · Fork"}
-	fork, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, input)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, input); !errors.Is(err, ErrProjectThreadScope) {
+		t.Fatalf("role answer created a second conversation: %v", err)
 	}
-	if detail, err := svc.GetFlowerThreadHistory(ctx, meta, fork.ThreadID, FlowerHistoryRequest{}); err != nil || detail == nil || detail.Thread.LastMessagePreview != "Project answer." {
-		t.Fatalf("open project fork %s: %v", fork.ThreadID, err)
+	if rows, err := store.Threads(ctx, owner, project); err != nil || len(rows) != 1 || rows[0].ThreadID != source.ThreadID {
+		t.Fatalf("project conversations: %+v %v", rows, err)
 	}
-	list, err := svc.ListProjectThreads(ctx, meta, project, 50, "")
-	if err != nil || len(list.Threads) != 2 || list.Threads[0].ThreadID != fork.ThreadID || list.Threads[0].ProjectRoleID != role.ID || list.Threads[0].ProjectRoleVersion != role.Version {
-		t.Errorf("project list missing fork or its role: %+v %v", list, err)
-	}
-	if detail, err := svc.GetFlowerThreadHistory(t.Context(), meta, fork.ThreadID, FlowerHistoryRequest{}); err == nil || detail != nil {
-		t.Error("project fork appeared outside its project")
-	}
-	replay, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, input)
-	if err != nil || replay.ThreadID != fork.ThreadID {
-		t.Fatalf("replay: %+v %v", replay, err)
-	}
-	changed := input
-	changed.Title = "Different intent"
-	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, changed); !errors.Is(err, projects.ErrConflict) {
-		t.Fatalf("reused project fork key with different intent: %v", err)
+	if detail, err := svc.GetFlowerThreadHistory(t.Context(), meta, source.ThreadID, FlowerHistoryRequest{}); err == nil || detail != nil {
+		t.Error("project history appeared outside its project")
 	}
 	other := owner
 	other.User = "other-user"
@@ -401,16 +491,11 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 	if _, err := store.Apply(ctx, owner, project, "roles", role.ID, projects.Change{RequestID: uuid.NewString(), Revision: ws.Project.Revision, Name: "Lead", Soul: "New instructions."}); err != nil {
 		t.Fatal(err)
 	}
-	workFork, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString(), Title: "Review branch"})
-	if err != nil {
+	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString(), Title: "Review branch"}); !errors.Is(err, ErrProjectThreadScope) {
+		t.Fatalf("work fork: %v", err)
+	}
+	if _, err := store.ConversationItem(ctx, owner, project, role.ID, source.ThreadID, item); err != nil {
 		t.Fatal(err)
-	}
-	binding, found, err := store.Thread(ctx, owner, workFork.ThreadID)
-	if _, linkErr := store.ConversationItem(ctx, owner, project, role.ID, workFork.ThreadID, item); linkErr != nil {
-		t.Fatal(linkErr)
-	}
-	if err != nil || !found || binding.WorkItemID != "" || binding.RoleID != role.ID || binding.RoleVersion != role.Version {
-		t.Fatalf("fork lost the work item or changed role version: %+v %v", binding, err)
 	}
 	if _, err := store.Apply(ctx, owner, project, "archive", "", projects.Change{RequestID: uuid.NewString(), Revision: ws.Project.Revision + 1}); err != nil {
 		t.Fatal(err)
@@ -418,8 +503,8 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString()}); err == nil {
 		t.Error("created a fork after archival")
 	}
-	if _, err := svc.GetFlowerThreadHistory(ctx, meta, fork.ThreadID, FlowerHistoryRequest{}); err != nil {
-		t.Fatalf("archival hid fork history: %v", err)
+	if _, err := svc.GetFlowerThreadHistory(ctx, meta, source.ThreadID, FlowerHistoryRequest{}); err != nil {
+		t.Fatalf("archival hid role history: %v", err)
 	}
 }
 

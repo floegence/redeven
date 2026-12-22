@@ -55,7 +55,7 @@ function example(chinese: boolean) {
   return {project,roles,works,task,summaries,branches,attempts,records,question,followup,conversation,launches,preparations,deliveries,attention:[] as object[],modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
     editor: undefined as {chat: string; worker: string; skills: string[]; saved?:string} | undefined,
     channelDevelopment: undefined as DevelopmentGrant | undefined,
-    homes: undefined as Record<string,string> | undefined,
+    homes: {'role-0':'thread-0','role-1':'thread-2','role-2':'thread-3'} as Record<string,string>,
   };
 }
 
@@ -312,7 +312,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
         if (init?.method === 'POST') {
           fixture.preparations.push(JSON.parse(String(init.body)));
           data = {thread:managerThread(fixture.preparations.length - 1)};
-        } else data = {threads:fixture.preparations.map((request,index) => ({...managerThread(index),project_role_id:manager.id,run_status:'idle',project_dir:directories.find(entry => entry.id === request.repository_id)?.path}))};
+        } else data = {role_homes:fixture.preparations.length ? {[manager.id]:managerThread(0).thread_id} : {},threads:fixture.preparations.map((request,index) => ({...managerThread(index),project_role_id:manager.id,run_status:'idle',project_dir:directories.find(entry => entry.id === request.repository_id)?.path}))};
         break;
       }
       case `${api}/atlas`: data = state; break;
@@ -367,7 +367,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
       }
       case `${api}/north`: data = {...state,project:north,roles:[],repositories:[]}; break;
       case `${api}/north/work-items`: case `${api}/north/workers`: data = []; break;
-      case `${api}/north/flower/threads`: data = {threads:[]}; break;
+      case `${api}/north/flower/threads`: data = {role_homes:{},threads:[]}; break;
       case `${api}/atlas/work-seen/work-0`:
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
         expect(init?.method).toBe('POST');
@@ -697,6 +697,7 @@ it.each([[1440,'light'],[1120,'dark'],[360,'drawer']] as const)('expands paralle
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   fixture.roles = [];
+  fixture.homes = {manager:'thread-0'};
   const titles = ['最近 24 小时的 AI 新闻简报','管理 floegence 目录 · 分支','管理 floegence 目录'];
   const goals = ['用 Pi 检索并核实过去二十四小时发布的人工智能新闻与技术动态','核实来源与发布时间'];
   const request = '用 Pi 整理一份最近 24 小时的 AI 新闻简报，附上原始来源。';
@@ -710,7 +711,7 @@ it.each([[1440,'light'],[1120,'dark'],[360,'drawer']] as const)('expands paralle
   await expect.element(page.getByText(request)).toBeVisible();
   const transcript = host.querySelector('.flower-chat-transcript');
   if (width < 720) await page.getByRole('button',{name:'角色与工作'}).click();
-  const group = page.getByRole('group',{name:titles[0],exact:true});
+  const group = page.elementLocator(host.querySelector<HTMLElement>('.pr-role[data-manager=true]')!);
   await expect.element(group).toBeVisible();
   const shell = getComputedStyle(host.querySelector('.pr-page')!);
   const lightness = (color: string) => {
@@ -722,7 +723,7 @@ it.each([[1440,'light'],[1120,'dark'],[360,'drawer']] as const)('expands paralle
   };
   const contrast = lightness(shell.color) - lightness(shell.backgroundColor);
   expect(appearance === 'dark' ? contrast : -contrast).toBeGreaterThan(100);
-  const toggle = page.elementLocator(group.element().querySelector<HTMLElement>('.pr-worker-toggle')!);
+  const toggle = page.elementLocator(group.element().querySelector<HTMLElement>('.pr-role-disclosure')!);
   const inspect = group.getByRole('button',{name:/^Pi ·/});
   await toggle.click();
   await expect.element(toggle).toHaveAttribute('aria-expanded','false');
@@ -775,7 +776,7 @@ it('keeps each Worker in place when parallel runs finish, fail or are interrupte
   const marks = Array.from(host.querySelectorAll('.pr-running'));
   expect(marks.every(mark => !mark.getAnimations({subtree:true}).length)).toBe(true);
   const rows = Array.from(host.querySelectorAll<HTMLElement>('.pr-worker-row'));
-  const list = rows[0].closest('.pr-thread')!;
+  const list = rows[0].closest('.pr-role')!;
   const geometry = () => rows.map(row => [row.offsetTop,row.offsetHeight,row.querySelector('.pr-worker-task')!.getBoundingClientRect().left]);
   const before = geometry();
   fixture.works.forEach((work,index) => { work.status = outcomes[index]; });
@@ -972,11 +973,11 @@ it('keeps a long delegation in run details when its goal matches the chat title'
   const task = brief + '针对系统侧滑与屏幕按钮逐项验证导航历史，分别记录复现条件、页面状态和预期行为。'.repeat(10);
   fixture.attempts = [{work_id:'run-nav',work_item_id:'work-2',worker_agent_id:'codex',task,thread_id:'thread-2',role_id:'role-1',started_at_ms:Date.now(),status:'running',progress:{phase:'worker',pid:49111}}];
   const host = mount();
-  const chat = page.getByRole('group',{name:fixture.works[2].goal, exact:true});
-  await chat.getByRole('button',{name:fixture.works[2].goal, exact:true}).click();
-  const worker = chat.element().querySelector<HTMLButtonElement>('.pr-inspect')!;
+  const chat = page.getByRole('button',{name:fixture.roles[1].name,exact:true});
+  await chat.click();
+  const worker = chat.element().closest('.pr-role')!.querySelector<HTMLButtonElement>('.pr-inspect')!;
   expect(worker.offsetHeight).toBeLessThanOrEqual(48);
-  expect(worker.textContent).toBe(brief);
+  expect(worker.textContent).toBe(fixture.works[2].goal);
   worker.click();
   const panel = page.getByRole('tabpanel');
   await expect.element(panel.getByText('运行详情')).toBeVisible();
@@ -1018,7 +1019,7 @@ it('opens another conversation’s live decision without switching the current d
   await expect.element(page.getByText('History for thread-0')).toBeVisible();
 });
 
-it('returns to the first conversation without hiding warm content or rebuilding the layout', async () => {
+it('returns to the first role without hiding warm content or rebuilding the layout', async () => {
   await page.viewport(1280,800);
   fixture = example(false);
   const at = '2026-12-01T12:00:00Z';
@@ -1038,15 +1039,15 @@ it('returns to the first conversation without hiding warm content or rebuilding 
   const host = mount();
   const message = (index: number) => 'Message: ' + fixture.summaries[index].title;
   await expect.element(page.getByText(message(0))).toBeVisible();
-  const first = host.querySelector<HTMLButtonElement>('.pr-thread > .pr-work')!;
-  const second = host.querySelectorAll<HTMLButtonElement>('.pr-thread > .pr-work')[1];
+  const first = host.querySelector<HTMLButtonElement>('.pr-role-button')!;
+  const second = host.querySelectorAll<HTMLButtonElement>('.pr-role-button')[1];
   const transcript = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
   const composer = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
-  host.querySelector<HTMLButtonElement>('.pr-new-thread')!.click();
-  await expect.element(page.getByText(message(0))).not.toBeInTheDocument();
+  first.click();
+  await expect.element(page.getByText(message(0))).toBeVisible();
   second.click();
-  await expect.element(page.getByText(message(1))).toBeVisible();
-  expect.soft(pages.get('thread-1')!.loadHistory).toHaveBeenCalledTimes(1);
+  await expect.element(page.getByText(message(2))).toBeVisible();
+  expect.soft(pages.get('thread-2')!.loadHistory).toHaveBeenCalledTimes(1);
   await settleMotion(host);
   const height = () => host.querySelector('.pr-conversation__head')!.getBoundingClientRect().height;
   await page.getByRole('button',{name:'Worker status',exact:true}).click();
@@ -1054,7 +1055,7 @@ it('returns to the first conversation without hiding warm content or rebuilding 
   await settleMotion(host);
   const baseline = height();
   const tree = host.querySelector<HTMLElement>('.pr-tree')!;
-  const group = first.closest('.pr-branches')!;
+  const group = first.closest('.pr-role')!;
   const positions = () => [tree,first,second,composer,transcript].flatMap(element => {
     const rect = element.getBoundingClientRect();
     return [rect.left,rect.top,rect.width,rect.height];
@@ -1078,7 +1079,7 @@ it('returns to the first conversation without hiding warm content or rebuilding 
       expect(host.querySelector('.flower-composer textarea')).toBe(composer);
       expect.soft(height(), 'header frame ' + frame).toBe(baseline);
       expect.soft(transcript.getAttribute('aria-busy'), 'loading frame ' + frame).toBeNull();
-      const answer = page.getByText(message(target === first ? 0 : 1)).element();
+      const answer = page.getByText(message(target === first ? 0 : 2)).element();
       const rect = answer.getBoundingClientRect();
       expect(rect.height).toBeGreaterThan(0);
       expect(rect.top).toBeGreaterThanOrEqual(transcript.getBoundingClientRect().top);
@@ -1088,19 +1089,19 @@ it('returns to the first conversation without hiding warm content or rebuilding 
   }
 });
 
-it('keeps the whole conversation title stable on selection and hover', async () => {
+it('keeps the Worker title stable on selection and hover', async () => {
   await page.viewport(1200,800);
   fixture = example(true);
   const title = '管理 floegence 目录 · 分支 / ' + 'LongPathSegment'.repeat(3);
-  fixture.summaries[0] = thread({...fixture.summaries[0],title});
+  fixture.works[2].goal = title;
   const host = mount();
   await expect.element(page.getByText(fixture.question)).toBeVisible();
-  const label = host.querySelector<HTMLElement>('.pr-thread .pr-work-title')!;
+  const label = host.querySelector<HTMLElement>('.pr-worker-task')!;
   const style = () => [getComputedStyle(label).font, getComputedStyle(label).fontWeight, label.offsetWidth, label.offsetHeight];
   const selected = style();
   await userEvent.hover(label);
   expect.soft(style()).toEqual(selected);
-  host.querySelectorAll<HTMLButtonElement>('.pr-thread > .pr-work')[1].click();
+  host.querySelectorAll<HTMLButtonElement>('.pr-role-button')[1].click();
   expect.soft(style()).toEqual(selected);
   expect.soft(label.textContent).toBe(title);
   expect.soft(label.scrollWidth).toBeGreaterThan(label.clientWidth);
@@ -1109,12 +1110,11 @@ it('keeps the whole conversation title stable on selection and hover', async () 
   expect(getComputedStyle(label).textOverflow).not.toBe('ellipsis');
 });
 
-it('opens a fork from an answer in the same Project role and work item', async () => {
+it('keeps answer actions inside the role home even when the adapter supports forks', async () => {
   await page.viewport(1280,800);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   fixture = example(false);
   const source = fixture.summaries[0];
-  const branch = thread({...source, thread_id:'branch',title:'Plan branch'});
   const at = '2026-12-01T12:00:00Z';
   const base = {turn_id:'review',run_id:'media-run',created_at:at,revision:1};
   const history = (seed: typeof source) => publishedTranscript(seed, [
@@ -1122,20 +1122,12 @@ it('opens a fork from an answer in the same Project role and work item', async (
     {...base,key:{kind:'item',id:'reply'},item:{kind:'assistant',final:true,canonical_ordinal:2,text:seed.messages[1].content}},
   ],0,{turns:{review:{run_id:base.run_id,started_at:at,ended_at:at,outcome:'completed',elapsed_ms:0,waiting_ms:0,work_duration_ms:0,final_boundary_complete:true}}});
   const original = history(source);
-  const forked = history(branch);
-  const forkThread = vi.fn<NonNullable<FlowerSurfaceAdapter['forkThread']>>(async () => {
-    Object.assign(fixture.works[0],{conversation_ids:[source.thread_id,branch.thread_id]});
-    fixture.branches.push({thread_id:branch.thread_id,title:branch.title,project_role_id:'role-0',run_status:'idle'});
-    return branch;
-  });
-  fixture.conversation = {forkThread,reading:original.reading,
-    loadHistory:(id,...args) => (id === branch.thread_id ? forked : original).loadHistory(id,...args)};
+  const forkThread = vi.fn<NonNullable<FlowerSurfaceAdapter['forkThread']>>();
+  fixture.conversation = {forkThread,reading:original.reading,loadHistory:original.loadHistory};
   const host = mount();
-  await page.getByRole('button',{name:'Fork from this answer'}).click();
-  await expect.element(page.getByRole('button',{name:'Plan branch'})).toHaveAttribute('aria-current','true');
-  await expect.poll(() => forked.loadHistory.mock.calls.length).toBeGreaterThan(0);
   await expect.element(page.getByText(fixture.question)).toBeVisible();
-  expect(forkThread).toHaveBeenCalledExactlyOnceWith(source.thread_id,expect.objectContaining({source_item_id:'reply'}));
+  await expect.element(page.getByRole('button',{name:'Fork from this answer'})).not.toBeInTheDocument();
+  expect(forkThread).not.toHaveBeenCalled();
   expect(host.querySelector('.flower-error-card')).toBeNull();
   expect(fixture.launches).toHaveLength(0);
 });
@@ -1169,6 +1161,7 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
   fixture = example(true);
+  fixture.homes = {'role-0':'thread-0'};
   Object.assign(fixture.roles[0], {manager:true, avatar:'', name:'Project Manager'});
   const seed = fixture.summaries[0];
   const answer = '只使用核心库';
@@ -1226,7 +1219,7 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   };
   const host = mount();
   if (width === 390) await page.getByRole('button', {name:'角色与工作'}).click();
-  await page.getByRole('button', {name:fixture.works[0].goal}).click();
+  await page.getByRole('button',{name:'管理员Redi',exact:true}).click();
   const working = '.flower-model-status-indicator';
   const manager = () => host.querySelector<SVGSVGElement>((width === 390 ? '.pr-title-line' : '.pr-role-button') + ' [data-redi-variant="manager"]')?.dataset.rediScene;
   await expect.poll(() => host.querySelector(working)).not.toBeNull();
@@ -1317,14 +1310,13 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await expect.poll(() => host.querySelector('[data-flower-input-response]')?.closest('[data-flower-message-status]')?.getAttribute('data-flower-message-status')).toBe('complete');
   expect(host.querySelectorAll('[data-flower-input-response]')).toHaveLength(1);
   expect(submitInput).toHaveBeenCalledTimes(1);
+  const releasedRevision = readingRevision! + 1;
   releaseHistory.mockClear();
   if (width === 390) await page.getByRole('button', {name:'角色与工作'}).click();
-  const create = page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-role[data-active=true] .pr-new-thread')!);
-  await expect.element(create).toBeVisible();
-  await create.click();
+  await page.getByRole('button',{name:fixture.roles[1].name,exact:true}).click();
   await expect.poll(() => host.querySelector('[data-flower-input-response]')).toBeNull();
   expect(connections).toBe(1);
-  expect(releaseHistory).toHaveBeenCalledExactlyOnceWith(seed.thread_id, { observer_id: 'project-observer', reading_revision: readingRevision! + 1, subagent: false });
+  expect(releaseHistory).toHaveBeenCalledExactlyOnceWith(seed.thread_id, { observer_id: 'project-observer', reading_revision: releasedRevision, subagent: false });
   await publish(4);
   await expect.element(page.getByText(result)).not.toBeInTheDocument();
 });
@@ -1367,10 +1359,9 @@ it('keeps the role opening local and scopes work links across drafts, inspection
   await expect.poll(() => start()?.textContent).toContain(fixture.roles[2].name);
   expect(start().textContent).not.toContain(fixture.works[1].goal);
   expect(host.querySelector('.pr-run-title')?.textContent).toBe(fixture.works[1].goal);
-  await page.getByRole('button',{name:'在新对话中继续'}).click();
-  await expect.poll(() => rows().map(button => button.title)).toEqual([fixture.works[1].goal]);
-  await page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-role[data-active=true] .pr-new-thread')!).click();
-  await expect.poll(() => rows().length).toBe(0);
+  await expect.element(page.getByRole('button',{name:'在新对话中继续'})).not.toBeInTheDocument();
+  await choose(2);
+  expect(start().textContent).not.toContain(fixture.works[1].goal);
   await choose(0);
   await expect.poll(() => composer().value).toBe('保留此草稿');
   for (const index of [1,2,0,2,0]) {
@@ -1681,7 +1672,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   await expect.poll(() => fixture.launches.length).toBe(1);
   expect(fixture.launches[0].prompt).toBe(prompt);
   expect(fixture.launches[0].permission_type).not.toBe('full_access');
-  await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
+  await expect.element(page.getByRole('heading',{name:'管理员Redi',exact:true})).toBeVisible();
   expect(fixture.preparations).toHaveLength(1);
   expect(fixture.preparations[0]).toMatchObject({role_id:'manager',role_version:1,client_request_id:fixture.launches[0].client_request_id});
   expect(fixture.preparations[0].repository_id).toBe(width === 1280 ? 'books' : undefined);
@@ -1694,19 +1685,11 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
     expect(fixture.launches[0].context_action).toMatchObject({context:[{kind:'file_path',is_directory:true,path:'/workspace/books'}]});
     await expect.element(page.getByRole('button',{name:'安排开发工作'})).not.toBeInTheDocument();
     await capture(host);
-    await page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-role[data-active=true] .pr-new-thread')!).click();
-    await expect.poll(() => !!host.querySelector('.pr-role-start')).toBe(true);
-    expect(host.querySelector('.pr-kickoff, .pr-role-start button')).toBeNull();
-    await expect.element(page.getByText(prompt,{exact:true})).not.toBeInTheDocument();
-    expect(host.querySelector('.pr-repository')).toBeNull();
-    await page.elementLocator(composer).fill('如何收集读者反馈？');
-    await userEvent.keyboard('{Enter}');
-    await expect.poll(() => fixture.launches.length).toBe(2);
-    expect(fixture.launches[1].thread_id).toBeFalsy();
-    expect(fixture.launches[1].context_action).toBeFalsy();
-    expect(fixture.preparations[1].repository_id).toBeUndefined();
-    await expect.element(page.getByRole('heading',{name:'读者反馈'})).toBeVisible();
-    await expect.element(page.getByText(prompt,{exact:true})).not.toBeInTheDocument();
+    await page.getByRole('button',{name:'管理员Redi',exact:true}).click();
+    expect(host.querySelector('.pr-kickoff,.pr-role-start,.pr-new-thread')).toBeNull();
+    await expect.element(page.getByText(prompt,{exact:true})).toBeVisible();
+    expect(fixture.preparations).toHaveLength(1);
+    expect(fixture.preparations[0].primary).toBe(true);
   }
 });
 
@@ -1732,7 +1715,7 @@ it('keeps a new result unread until its exact prerequisite is opened', async () 
   await expect.poll(()=>host.querySelectorAll('.pr-running').length).toBe(1);
   await page.getByRole('button',{name:'取消: 优化构建缓存'}).click();
   await expect.poll(()=>host.querySelector('.pr-waiting')).toBeNull();
-  await page.getByRole('button',{name:/地图页导航与手势/}).first().click();
+  await page.getByRole('button',{name:fixture.roles[1].name,exact:true}).click();
   await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
   await page.getByRole('tabpanel').getByText('地图页导航与手势',{exact:true}).click();
   await page.getByRole('button',{name:'验收标准'}).click();
@@ -1807,7 +1790,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   expect(fixture.deliveries[0]).toMatchObject({native_permissions:true,source_thread:'manager-thread-0',client_request_id:'proposal',worker_agents:['codex'],worker_model:'fixture-b',repository_id:'core',baseline:'cb2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0'});
   expect(fixture.deliveries[0]).not.toHaveProperty('reason');
   await expect.element(composer).toHaveValue('保留我的下一条问题');
-  await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
+  await expect.element(page.getByRole('heading',{name:'管理员Redi',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
   await page.getByRole('tabpanel').getByText((fixture.deliveries[0] as {goal:string}).goal,{exact:true}).click();
   fixture.staleEvidence=true;
@@ -1861,7 +1844,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   await userEvent.keyboard('{Escape}');
   await expect.element(evidence).not.toBeInTheDocument();
   await page.getByRole('button',{name:'来源对话'}).click();
-  await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
+  await expect.element(page.getByRole('heading',{name:'管理员Redi',exact:true})).toBeVisible();
   await expect.element(composer).toHaveValue('保留我的下一条问题');
   expect(fixture.launches).toHaveLength(1);
   expect(fixture.deliveries).toHaveLength(2);
@@ -2159,7 +2142,7 @@ it('opens the localized manager composer and restores its draft after visiting a
   const chip = '.flower-composer-reference-chip[title="/workspace/atlas-mobile"]';
   await expect.poll(() => host.querySelector(chip)?.textContent).toContain('atlas-mobile');
   await capture(host);
-  await page.getByRole('button',{name:fixture.works[2].goal}).click();
+  await page.getByRole('button',{name:fixture.roles[1].name,exact:true}).click();
   await expect.element(page.getByText(fixture.followup)).toBeVisible();
   expect(host.querySelector(chip)).toBeNull();
   const workComposer = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
@@ -2198,24 +2181,24 @@ function expectRailAlignment(host: HTMLElement) {
   const rail = host.querySelector('.pr-rail')!;
   const endAction = rail.closest('[role=dialog]') ? '.pr-project-identity > .pr-icon' : '.pr-create';
   expectAligned(rail, '.pr-picker-mark, .pr-role-head .pr-role-mark', 'center');
-  expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-thread .pr-work-title', 'text');
+  expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate', 'text');
   const branch = rail.querySelector('.pr-worker-row')!;
-  expect(branch.getBoundingClientRect().left).toBeGreaterThan(branch.closest('.pr-thread')!.getBoundingClientRect().left);
+  expect(branch.getBoundingClientRect().left).toBeGreaterThan(branch.closest('.pr-role')!.getBoundingClientRect().left);
   expect(getComputedStyle(branch,'::before').borderBottomLeftRadius).not.toBe('0px');
-  expectAligned(rail, '.pr-automation > svg, .pr-thread .pr-work-title', 'left');
+  expectAligned(rail, '.pr-automation > svg, .pr-worker-icon', 'left');
   expectAligned(rail, '.pr-tree-head > .pr-icon, .pr-role-disclosure, .pr-stop, ' + endAction, 'center');
   expectAligned(rail, '.pr-live-filter, .pr-worker-count', 'center');
-  expect(rail.querySelector('.pr-thread .pr-work .pr-status:not([data-state=queued])')).toBeNull();
+  expect(rail.querySelector('.pr-thread,.pr-new-thread,.pr-thread-options')).toBeNull();
 }
 
-it('preserves role, history and action columns at both sidebar resize limits', async () => {
+it('preserves role, Worker and action columns at both sidebar resize limits', async () => {
   await page.viewport(1280, 900);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   fixture = example(false);
   fixture.works[1].status = 'verified';
   const host = mount();
   await expect.element(page.getByText('Release review')).toBeVisible();
-  await expect.element(page.getByRole('button',{name:'Codex · ' + fixture.task})).toBeVisible();
+  await expect.element(page.getByRole('button',{name:'Codex · ' + fixture.works[2].goal})).toBeVisible();
   const handle = host.querySelector<HTMLElement>('.pr-rail .pr-resize')!;
   handle.focus();
   for (const [key, width] of [['Home',240],['End',480]] as const) {
@@ -2286,7 +2269,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     const height = reading.clientHeight;
     const offset = reading.scrollTop;
     await navigation.click();
-    await expect.element(page.getByRole('button',{name:/Repository boundaries/})).toBeVisible();
+    await expect.element(page.getByRole('button',{name:fixture.roles[0].name,exact:true})).toBeVisible();
     await expect.poll(() => composer.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.clientHeight);
     await capture(host);
     expectRailAlignment(host);
@@ -2298,13 +2281,14 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(host.querySelector('.flower-chat-transcript')).toBe(reading);
     expect(reading.scrollTop).toBe(offset);
     await navigation.click();
-    await page.getByRole('button',{name:/Offline migration/}).click();
-    await expect.element(page.getByRole('heading',{name:'Offline migration'})).toBeVisible();
-    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-split')!)).toHaveFocus();
+    await page.getByRole('button',{name:fixture.roles[1].name,exact:true}).click();
+    await expect.element(page.getByRole('heading',{name:fixture.roles[1].name})).toBeVisible();
+    await expect.element(page.getByText(fixture.followup)).toBeVisible();
+    await expect.poll(() => document.activeElement).toBe(host.querySelector('.pr-split'));
     await navigation.click();
   } else {
-    await page.getByRole('button',{name:fixture.works[2].goal}).click();
-    await expect.element(page.getByRole('heading',{name:fixture.works[2].goal})).toBeVisible();
+    await page.getByRole('button',{name:fixture.roles[1].name,exact:true}).click();
+    await expect.element(page.getByRole('heading',{name:fixture.roles[1].name})).toBeVisible();
     await expect.element(page.getByText(fixture.followup)).toBeVisible(); await capture(host);
     const repositories = chinese ? '仓库与目录' : 'Repositories and directories';
     const open = rail.getByRole('button',{name:repositories,exact:true});
@@ -2330,13 +2314,13 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(actionIcons).toHaveLength(4);
     for (const icon of actionIcons) expect(icon.getBoundingClientRect().width).toBeGreaterThanOrEqual(14);
     expect(header.querySelector('.pr-meta,.pr-criteria-toggle')).toBeNull();
-    const selectedWorker = host.querySelector<HTMLElement>('.pr-thread > .pr-work[aria-current]')!;
+    const selectedWorker = host.querySelector<HTMLElement>('.pr-role[data-active=true] .pr-worker-row .pr-inspect')!;
     expect(selectedWorker.parentElement!.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     expect(selectedWorker.textContent).toBe(fixture.works[2].goal);
     expect(selectedWorker.getBoundingClientRect().height).toBeLessThanOrEqual(34);
     const size = (selector: string) => parseFloat(getComputedStyle(host.querySelector(selector)!).fontSize);
-    expect(size('.pr-work-title')).toBeLessThanOrEqual(12);
-    for (const title of host.querySelectorAll<HTMLElement>('.pr-work-title')) {
+    expect(size('.pr-worker-task')).toBeLessThanOrEqual(12);
+    for (const title of host.querySelectorAll<HTMLElement>('.pr-worker-task')) {
       expect(title.clientWidth).toBeGreaterThan(64);
       expect(getComputedStyle(title).whiteSpace).toBe('nowrap');
       expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);

@@ -41,12 +41,6 @@ type ThreadBinding struct {
 	Actor       string             `json:"-"`
 }
 
-type conversationForkKey struct{}
-
-func WithConversationFork(ctx context.Context, source string) context.Context {
-	return context.WithValue(ctx, conversationForkKey{}, source)
-}
-
 type ThreadPage struct {
 	Threads    []ThreadBinding `json:"threads"`
 	NextCursor string          `json:"next_cursor,omitempty"`
@@ -219,13 +213,8 @@ func (store *Store) BindThread(ctx context.Context, owner session.PersonalDataOw
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if source, ok := ctx.Value(conversationForkKey{}).(string); ok && !intentThreadID.Valid && itemID == "" {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO project_conversation_work(conversation_id,item_id) SELECT ?,c.item_id FROM project_conversation_work c JOIN project_threads src ON src.thread_id=c.conversation_id WHERE src.project_id=? AND src.role_id=? AND src.role_version=? AND src.thread_id=? AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=?)`, threadID, projectID, roleID, roleVersion, source, threadID); err != nil {
-			return err
-		}
-	}
 	if ctx.Value(roleHomeKey{}) == true {
-		if itemID != "" || ctx.Value(conversationForkKey{}) != nil || ctx.Value(deliveryKey{}) != nil || ctx.Value(assignmentKey{}) != nil {
+		if itemID != "" || ctx.Value(deliveryKey{}) != nil || ctx.Value(assignmentKey{}) != nil {
 			return ErrConflict
 		}
 		if err := workerChanged(tx.ExecContext(ctx, "INSERT INTO project_role_homes SELECT ?,?,?,? WHERE ?=(SELECT MAX(version) FROM project_role_versions WHERE project_id=? AND id=?) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=?) ON CONFLICT(project_id,role_id,role_version) DO UPDATE SET thread_id=excluded.thread_id WHERE thread_id=excluded.thread_id", projectID, roleID, roleVersion, threadID, roleVersion, projectID, roleID, threadID)); err != nil {

@@ -6,7 +6,6 @@ import { useI18n } from '../i18n';
 import { questionText } from '../i18n/locales/projectQuestions';
 import { LocalApiError } from '../services/localApi';
 import { fetchSessionJSON } from '../services/sessionHTTP';
-import type { ProjectThread } from './projectConversations';
 
 type Field = { id:string; label:string; kind:'select'|'write'|'select_or_write'; options?: {id:string; label:string}[] };
 type Answer = { id:string; text?:string; option_id?:string };
@@ -16,7 +15,10 @@ type Question = {
   work_item_id?:string; related_work_id?:string; title:string; questions:Field[];
   state:'pending'|'saved'|'delivered'|'dismissed'|'expired'; reply?:Reply;
 };
-export type ProjectAttention = ProjectThread & { active_run_id?:string; work_id?:string; delivery_preview?:boolean };
+export type ProjectAttention = {
+  thread_id:string; project_role_id:string; title:string; work_item_id?:string; run_status:string;
+  active_run_id?:string; work_id?:string; delivery_preview?:boolean;
+};
 type Snapshot = { questions:Question[]; attention:ProjectAttention[] | null };
 type Draft = { page:number; answers:Answer[] };
 export type ProjectQuestions = ReturnType<typeof createProjectQuestions>;

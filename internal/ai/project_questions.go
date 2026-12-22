@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -139,7 +140,7 @@ func (s *Service) ProjectAttention(ctx context.Context, meta *session.Meta, proj
 	result := []ProjectAttention{}
 	cursor := ""
 	for {
-		page, err := s.ListProjectThreads(ctx, meta, project, 200, cursor)
+		page, err := s.projectAttentionPage(ctx, meta, project, 200, cursor)
 		if err != nil {
 			return nil, err
 		}
@@ -176,4 +177,43 @@ func (s *Service) ProjectAttention(ctx context.Context, meta *session.Meta, proj
 		}
 		cursor = page.NextCursor
 	}
+}
+
+func (s *Service) projectAttentionPage(ctx context.Context, meta *session.Meta, projectID string, limit int, cursor string) (*ListThreadsResponse, error) {
+	if s == nil {
+		return nil, errors.New("nil service")
+	}
+	if err := requireRead(meta); err != nil {
+		return nil, err
+	}
+	if s.projectThreads == nil {
+		return nil, errors.New("project Redi ownership is unavailable")
+	}
+	scope, scoped := projectThreadScope(ctx)
+	owner := meta.PersonalOwner()
+	if !scoped || scope.ProjectID != projectID || scope.Owner != owner {
+		return nil, ErrProjectThreadScope
+	}
+	s.mu.Lock()
+	db := s.threadsDB
+	s.mu.Unlock()
+	if db == nil {
+		return nil, errors.New("threads store not ready")
+	}
+	page, err := s.projectThreads.ThreadPage(ctx, owner, projectID, limit, cursor)
+	if err != nil {
+		return nil, err
+	}
+	threadIDs := make([]string, 0, len(page.Threads))
+	for _, binding := range page.Threads {
+		if binding.ProjectID != projectID || binding.Namespace != owner.Namespace || binding.Environment != owner.Environment || binding.Actor != owner.User {
+			return nil, ErrProjectThreadScope
+		}
+		threadIDs = append(threadIDs, binding.ThreadID)
+	}
+	settings, err := db.ProjectRootSettings(ctx, meta.EndpointID, meta.NamespacePublicID, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	return s.threadListFromSettings(ctx, settings, page.NextCursor, meta)
 }

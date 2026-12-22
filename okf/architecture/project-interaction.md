@@ -7,7 +7,7 @@ reviewed_at: "2026-12-22"
 ---
 # Summary
 
-Open the [manager](project-management.md) chat directly. Choose role conversations on the left; inspect work and resources on the right. Preserve drafts, focus and live sessions across layouts. [Project scope](project-workspaces.md) determines membership and authority. Review deliveries before applying patches. Distinguish the role’s chat model from its Worker and explain local CLI permissions.
+Open the [manager](project-management.md) chat directly. Choose a role on the left; inspect work and resources on the right. Preserve drafts, focus and live sessions across layouts. [Project scope](project-workspaces.md) determines membership and authority. Review deliveries before applying patches. Distinguish the role’s chat model from its Worker and explain local CLI permissions.
 
 # Contract
 
@@ -19,7 +19,7 @@ Align chat and sidebar headers. Keep creation and Roles/Features by the switcher
 
 Keep an accessible heading. Repeat identity only when scrolling, folding, filters or drawer mode hide the selected row. Preserve drafts, alerts and actions.
 
-Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
+Use full-row selection, role creation beside search and disclosure only for parents. Load work before prompts.
 
 Use the [role opening](project-role-profiles.md) for all empty chats. In a writable primary manager draft without work, greet by Project name. Offer clarification or planning from the description. Fill and focus only blank drafts. Anchor the composer through first turn and review.
 
@@ -27,7 +27,7 @@ Expand one collection inline with counts, names and direct add dialogs. Its head
 
 Align progress with the composer. In Projects keep the ordinary editor mounted through questions, approvals and submission. Place native controls and delivery review inside the scrolling transcript. Render a [role question](project-questions.md) beside its originating turn and in the corresponding Worker detail. Share the page, answers and submission lock. Keep the [answer before the final reply](../ui/flower-timeline-ordering.md). Shell attention spans chats.
 
-No repository selector or dispatch form. List roots first in [references](../ui/flower-composer-references.md). A single explicit @ reference may set the initial directory. Never infer a checkout from item selection, order or history. Restore drafts by role or continuation ID without sending or stealing focus.
+No repository selector or dispatch form. List roots first in [references](../ui/flower-composer-references.md). A single explicit @ reference may set the initial directory. Never infer a checkout from item selection, order or history. Restore each role’s draft without sending or stealing focus.
 
 ## Companion panels
 
@@ -47,21 +47,21 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-The role row opens the primary chat. The pencil starts an independent discussion. Disclose secondary chats and history without repeating the primary. Separate unsent drafts and explicit follow-ups. Opening a role creates no work. Allow renaming, pinning and locally archiving secondary chats. Preserve workspace, panel and focus.
+The role row is its only conversation entry. Show settings and a disclosure for Workers or workflows, never a new-chat action, a thread list, a fork or a local archive. Restore only the selected role and feature. Remove obsolete pin, archive and thread selection data for the current Environment’s catalog, including archived Projects. Keep drafts, focus, panels and Project archive controls intact. Do not attach a previous version’s history while resolving the current home.
 
-Under each role show actionable, queued, running and unread Workers once per item across discussions. Keep accepted work in Work. Clip sidebar titles to one line without ellipses. Preserve row geometry, type and action space. Prioritize title and stop over elapsed time. Match panel motion and icons, respecting reduced motion. Inspection keeps the chat.
+Under each role show queued, running and finished Workers once per item. Preserve their positions on completion. Clip sidebar titles to one line without ellipses. Preserve row geometry, type and action space. Prioritize title and stop over elapsed time. Match panel motion and icons, respecting reduced motion. Inspection keeps the chat.
 
 Show direct Worker handoffs beside the dispatching turn, outside folded tools. Match the authorized conversation, turn and run to queued or recorded Worker attempts, never to prose, proposals or follow-up reads. Group parallel attempts in dispatch order; clip long titles and disclose large groups. Update each entry in place. Opening it preserves the draft and selects that exact attempt in Execution, never a later retry. An unavailable attempt cannot expose another attempt’s output or controls. Worker completion is not acceptance.
 
-Count activity and unread results without implying an overall verdict. Use Redi’s top-right status icon beside channels to toggle a project-wide list. Prioritize decisions, unread results and running work. Keep pending requests without a unique work target separate. Show a Worker icon and task title once per item. Pair a trailing icon with a localized status and keep unread independent. Retain role and Worker names for search and accessible descriptions. Open [pending decisions](project-questions.md) and work details in place, with history within the item. The status button returns from details to the list before collapsing it. On compact screens keep the chat editor accessible below the Worker pane. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open a restricted execution on explicit inspection, including a pending decision for that item. Ordinary continuation starts a linked draft.
+Count activity and unread results without implying an overall verdict. Use Redi’s top-right status icon beside channels to toggle a project-wide list. Prioritize decisions, unread results and running work. Keep pending requests without a unique work target separate. Show a Worker icon and task title once per item. Pair a trailing icon with a localized status and keep unread independent. Retain role and Worker names for search and accessible descriptions. Open [pending decisions](project-questions.md) and work details in place, with history within the item. The status button returns from details to the list before collapsing it. On compact screens keep the chat editor accessible below the Worker pane. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open a restricted execution on explicit inspection, including a pending decision for that item. Follow up in the role’s home. Link to the original role only for a matching current home.
 
 Group Worker, status, duration, receipt and stop above output. Disclose start, model, PID, tools and task. Distinguish item status from numbered runs. Default to latest. List Worker, start and result per run. Switching cancels stale reads. Inspect without sending. Mark only opened updates seen. Stop only the selected live run. On refresh failure keep selection, hide live state and stop.
 
-Show full tasks in history, 200 characters in sidebar and model summaries. Render tasks and reports as Markdown with explicit web links and no auto-loaded media. Keep exact raw reports. Flag partial capture. Decode only matching legacy command/JSON pairs.
+Show the work goal in the sidebar and the full task in execution history. Render tasks and reports as Markdown with explicit web links and no auto-loaded media. Keep exact raw reports. Flag partial capture. Decode only matching legacy command/JSON pairs.
 
 Keep execution above the report throughout a run, including decoded legacy commands. Preserve step identity by sequence, update literal command output in place and expand running and failed commands. Smoothly follow changing heights until the reader scrolls away. Offer a jump back. Collapse the process in place on success with a report, retaining manual disclosure and readers inspecting history. Keep failure evidence accessible. Move focus out of collapsed controls and respect reduced motion. Missing confirmation stays unconfirmed.
 
-Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
+Search roles, work goals, Worker names, active tasks and authored workflows. Temporarily expand matches. Filter by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
 Dock navigation without a toggle above 720px. Otherwise overlay a drawer. Escape clears filters then closes and restores focus. Preserve drafts and focus content without opening the keyboard. Drag either divider or use arrows, Home and End. Double-click or Enter resets. Save sidebar width locally and reserve chat space. Slide the right pane intact on open and close, reversible and inert on exit. Respect reduced motion. Returning to Projects restores the layout from the first frame without replaying slides or content fades.
 

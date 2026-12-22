@@ -1066,7 +1066,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 	}
 	switch r.Method {
 	case http.MethodGet:
-		if err := validateProjectThreadListQuery(r.URL.Query()); err != nil {
+		if r.URL.RawQuery != "" && r.URL.RawQuery != "primary=true" {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid project thread query"})
 			return true
 		}
@@ -1074,34 +1074,12 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
 			return true
 		}
-		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-		if limit == 0 {
-			limit = 50
-		}
-		service, leaseCtx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
-		if err != nil || service == nil || leaseCtx == nil || release == nil {
-			if release != nil {
-				release()
-			}
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Redi is unavailable"})
-			return true
-		}
-		defer release()
-		ctx := ai.WithProjectScope(leaseCtx, projectID, owner)
-		result, err := service.ListProjectThreads(ctx, meta, projectID, limit, strings.TrimSpace(r.URL.Query().Get("cursor")))
-		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Redi threads are unavailable"})
-			return true
-		}
-		homes, err := g.projects.RoleHomes(ctx, owner, projectID)
+		homes, err := g.projects.RoleHomes(r.Context(), owner, projectID)
 		if err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "role conversations are unavailable"})
 			return true
 		}
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: struct {
-			*ai.ListThreadsResponse
-			Homes map[string]string `json:"role_homes"`
-		}{result, homes}})
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"role_homes": homes}})
 		return true
 	case http.MethodPost:
 		if r.URL.RawQuery != "" {
@@ -1117,14 +1095,13 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			ModelID         string `json:"model_id,omitempty"`
 			PermissionType  string `json:"permission_type,omitempty"`
 			RepositoryID    string `json:"repository_id,omitempty"`
-			WorkItemID      string `json:"work_item_id,omitempty"`
 		}
 		if err := decodeStrictJSON(http.MaxBytesReader(w, r.Body, 16<<10), &input); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid project thread request"})
 			return true
 		}
-		if input.Primary && input.WorkItemID != "" {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "a role home cannot be a work context"})
+		if !input.Primary {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "only the primary role conversation can be opened"})
 			return true
 		}
 		role, err := g.projects.RoleVersion(r.Context(), owner, projectID, input.RoleID, input.RoleVersion)
@@ -1133,16 +1110,6 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			return true
 		}
 		workingDir := ""
-		if input.WorkItemID != "" {
-			item, err := g.projects.RoleWorkItem(r.Context(), owner, projectID, role.ID, input.WorkItemID)
-			if err != nil || item.ExecutionThread != "" && input.RepositoryID != "" && input.RepositoryID != item.RepositoryID {
-				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "work item or repository not found"})
-				return true
-			}
-			if item.ExecutionThread != "" {
-				input.RepositoryID = item.RepositoryID
-			}
-		}
 		if input.RepositoryID != "" {
 			workspace, err := g.projects.Workspace(r.Context(), owner, projectID)
 			if err != nil {
@@ -1173,7 +1140,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		input.Title = strings.TrimSpace(input.Title)
 		input.ModelID = strings.TrimSpace(input.ModelID)
-		if input.WorkItemID == "" && role.Models.Chat != "" {
+		if role.Models.Chat != "" {
 			if input.ModelID != "" && input.ModelID != role.Models.Chat {
 				writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role model changed; refresh before sending"})
 				return true
@@ -1189,9 +1156,8 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			ModelID        string `json:"model_id"`
 			PermissionType string `json:"permission_type"`
 			RepositoryID   string `json:"repository_id"`
-			WorkItemID     string `json:"work_item_id,omitempty"`
 			Primary        bool   `json:"primary,omitempty"`
-		}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.WorkItemID, input.Primary})
+		}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.Primary})
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "project Redi thread could not be prepared"})
 			return true
@@ -1207,30 +1173,27 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		defer release()
 		ctx := ai.WithProjectThreadCreation(ai.WithProjectScope(leaseCtx, projectID, owner), projectID, role.ID, role.Version, input.ClientRequestID, intentDigest[:])
-		if input.Primary {
-			g.roleHomeMu.Lock()
-			defer g.roleHomeMu.Unlock()
-			existing, err := g.projects.RoleHomeForRequest(ctx, owner, projectID, role.ID, role.Version, input.ClientRequestID, intentDigest[:])
-			if err != nil {
-				if errors.Is(err, projects.ErrConflict) {
-					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
-				} else {
-					writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "role conversations are unavailable"})
-				}
-				return true
+		g.roleHomeMu.Lock()
+		defer g.roleHomeMu.Unlock()
+		existing, err := g.projects.RoleHomeForRequest(ctx, owner, projectID, role.ID, role.Version, input.ClientRequestID, intentDigest[:])
+		if err != nil {
+			if errors.Is(err, projects.ErrConflict) {
+				writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
+			} else {
+				writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "role conversations are unavailable"})
 			}
-			if existing != "" {
-				view, err := service.GetThreadSummary(ctx, meta, existing)
-				if err != nil || view == nil || workingDir != "" && view.WorkingDir != workingDir || input.PermissionType != "" && view.PermissionType != input.PermissionType || role.Models.Chat == "" && input.ModelID != "" && view.ModelID != input.ModelID {
-					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
-					return true
-				}
-				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"client_request_id": input.ClientRequestID, "thread": view}})
-				return true
-			}
-			ctx = projects.WithRoleHome(ctx)
+			return true
 		}
-		ctx = projects.WithWorkItemCreation(ctx, input.WorkItemID)
+		if existing != "" {
+			view, err := service.GetThreadSummary(ctx, meta, existing)
+			if err != nil || view == nil || workingDir != "" && view.WorkingDir != workingDir || input.PermissionType != "" && view.PermissionType != input.PermissionType || role.Models.Chat == "" && input.ModelID != "" && view.ModelID != input.ModelID {
+				writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
+				return true
+			}
+			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"client_request_id": input.ClientRequestID, "thread": view}})
+			return true
+		}
+		ctx = projects.WithRoleHome(ctx)
 		thread, err := service.CreateThreadWithOptions(ctx, meta, ai.CreateThreadRequest{
 			ClientRequestID: input.ClientRequestID,
 			Title:           strings.TrimSpace(input.Title),
@@ -1248,24 +1211,6 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusMethodNotAllowed, apiResp{OK: false, Error: "unsupported project Redi operation"})
 		return true
 	}
-}
-
-func validateProjectThreadListQuery(query url.Values) error {
-	for key, values := range query {
-		if (key != "limit" && key != "cursor") || len(values) != 1 {
-			return errors.New("invalid query")
-		}
-	}
-	if raw := strings.TrimSpace(query.Get("limit")); raw != "" {
-		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > 200 {
-			return errors.New("invalid limit")
-		}
-	}
-	if len(query.Get("cursor")) > 512 {
-		return errors.New("invalid cursor")
-	}
-	return nil
 }
 
 // History queries use POST for structured cursors and item selections. Match
@@ -1325,6 +1270,12 @@ func (g *Server) projectThreadScopeRequest(w http.ResponseWriter, r *http.Reques
 			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "project is archived"})
 			return nil, false
 		}
+	}
+	path, threadRoute := strings.CutPrefix(r.URL.Path, "/_redeven_proxy/api/ai/threads/")
+	threadID, action, _ := strings.Cut(path, "/")
+	if threadRoute && threadID != "" && r.Method == http.MethodPost && action == "fork" {
+		writeJSON(w, http.StatusForbidden, apiResp{OK: false, Error: "project role conversations cannot be forked"})
+		return nil, false
 	}
 	return r.WithContext(ai.WithProjectScope(r.Context(), projectID, owner)), true
 }
