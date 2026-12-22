@@ -14,9 +14,10 @@ import { activityItem, activityTimeline, adapter, liveBootstrap, renderSurfaceWi
 import type { EnvAppTranslationKey } from './i18n/locales';
 import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 
-it('animates every tool type and restores static glyphs at settlement', async () => {
-  await page.viewport(1100, 1000);
+it('runs each configured tool animation and restores static glyphs at settlement', async () => {
   const toolNames = Object.keys(flowerToolMotion);
+  // Offscreen glyphs pause. Keep every row of the three-column catalog visible.
+  await page.viewport(1100, 48 + Math.ceil(toolNames.length / 3) * 34);
   const [running, setRunning] = createSignal(true);
   const host = document.createElement('div');
   host.className = 'flower-activity-inline';
@@ -28,7 +29,10 @@ it('animates every tool type and restores static glyphs at settlement', async ()
     <span style="color:var(--flower-activity-tool-row-quiet)"><FlowerToolIcon toolName={name} running={false} /></span>
   </div>}</For>, host);
   try {
-    await waitFor(() => host.getAnimations({ subtree: true }).length > toolNames.length);
+    const expected = toolNames.map(name => name === 'command_run' || name === 'command_read_output' ? 4 : flowerToolMotion[name].tracks.length);
+    const rows = [...host.children];
+    expect(rows).toHaveLength(toolNames.length);
+    await waitFor(() => rows.every((row, i) => row.getAnimations({ subtree: true }).length === expected[i]));
     const svgs = [...host.querySelectorAll('svg')];
     expect(svgs).toHaveLength(toolNames.length * 3 - 2);
     expect(host.querySelectorAll('.flower-activity-inline-loader')).toHaveLength(2);
