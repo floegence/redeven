@@ -1,6 +1,6 @@
 import { createMemo, createSignal, createUniqueId, For, Show } from 'solid-js';
 import { Button, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
-import { Check, ChevronRight, Search, X } from '@floegence/floe-webapp-core/icons';
+import { Check, Pencil, Search, X } from '@floegence/floe-webapp-core/icons';
 import { Dices } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -115,13 +115,12 @@ export function ProjectAvatarPicker(props: {
   }
   return <div class="pr-avatar-field" role="group" aria-label={i18n.t('projectManager.avatar')}>
     <button type="button" class="pr-avatar-trigger" aria-haspopup="dialog" aria-label={i18n.t('projectAvatars.choose')}
-      onClick={showGallery}>
+      title={i18n.t('projectAvatars.choose')} onClick={showGallery}>
       <RoleMark avatar={props.value} manager={props.manager} />
-      <span><strong>{i18n.t('projectAvatars.choose')}</strong><small aria-live="polite">{labels().get(current().id)}</small></span>
-      <ChevronRight size={14} />
+      <span class="pr-avatar-edit"><Pencil size={12} /></span>
     </button>
     <Button type="button" size="sm" variant="ghost" title={i18n.t('projectAvatars.random')} aria-label={i18n.t('projectAvatars.random')}
-      onClick={() => props.change(styledAvatar(randomPortrait(current().id),current().style))}><Dices size={17} /></Button>
+      onClick={() => props.change(styledAvatar(randomPortrait(current().id),current().style))}><Dices size={14} /><span aria-live="polite">{labels().get(current().id)}</span></Button>
     <Dialog open={open()} onOpenChange={setOpen} title={i18n.t('projectAvatars.choose')} closeLabel={i18n.t('common.actions.close')}
       class="pr-avatar-dialog" contentClass="pr-avatar-body" escapeKeyPhase="bubble" onPresenceChange={visible => {
         if (visible) queueMicrotask(revealSelection);

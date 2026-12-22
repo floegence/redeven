@@ -5,7 +5,7 @@ import { useI18n } from '../i18n';
 import { projectExecution, roleModelText } from '../i18n/locales/projectExecution';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { projectWorkerName, type RoleExtensions } from './ProjectRoleExtensions';
-import { roleModels, type RoleModels } from './ProjectWorkerCatalog';
+import { roleModels, useRoleModelLabel, type RoleModels } from './ProjectWorkerCatalog';
 
 type Preference = { mode: 'auto' | 'fixed'; worker?: string };
 type Role = ProjectRoleIdentity & RoleExtensions & { models?: RoleModels };
@@ -28,6 +28,7 @@ export function ProjectExecution(props: {
   const labels = () => projectExecution[i18n.locale()];
   const copy = () => roleModelText[i18n.locale()];
   const name = useProjectRoleName();
+  const label = useRoleModelLabel();
   const [draft, edit] = createSignal<ExecutionPolicy>();
   const policy = () => draft() ?? props.current ?? defaults;
   const reset = () => edit(undefined);
@@ -79,16 +80,15 @@ export function ProjectExecution(props: {
                   </span>
                   <span class="pr-role-model-detail">
                     <small>{copy().chat}</small>
-                    <span>{value().chat_model_id || copy().current}</span>
+                    <span title={value().chat_model_id}>{label(value().chat_model_id) || copy().current}</span>
                   </span>
                   <span class="pr-role-model-detail">
                     <small>{copy().worker}</small>
-                    <span>
+                    <span title={value().worker_model}>
                       <Show when={agent()} fallback={role.worker_agents?.length ? copy().select : copy().none}>
                         <ProjectWorkerMark agent={agent()} />
                         {projectWorkerName(agent())} ·{' '}
-                        {value().worker_model ||
-                          (agent() === 'redi' ? value().chat_model_id || copy().current : labels().agentDefault)}
+                        {agent() === 'redi' ? label(value().worker_model || value().chat_model_id) || copy().current : value().worker_model || labels().agentDefault}
                       </Show>
                     </span>
                   </span>

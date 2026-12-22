@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Project role profiles and conversation openings
 tags: [projects, roles, ui]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -25,6 +25,8 @@ Select shared skills, MCP and Redi plugins per group. Open the exact [Settings t
 
 Start blank or retain separate localized drafts per specialist template. Reserve the capability column while catalogs load so the submit button stays in place. Stack fields on narrow screens. Start each fresh draft with Redi Worker. Retain independent [chat, agent and execution choices](project-worker-routing.md) per draft. Save an independent role. Keep the localized manager's lead mark after renaming. Its profile is editable, not removable or disableable. Disabled specialists retain history and profile editing, not new chats or turns.
 
+Group portrait, name and opening next to the SOUL editor. Expand the same text field for writing. Escape restores the layout and focus before closing the dialog. Keep each model choice on its own row and its dropdown within the visible area. Prefer directory names, preserve full IDs for search, inspection and save. Long choices and extension names must fit without horizontal scrolling. Collapsing a capability group preserves draft grants and removes hidden controls from keyboard navigation. Respect reduced motion.
+
 Keep portraits transparent and unframed. An empty avatar shows Redi in a jacket and tie for managers, neutral otherwise, regardless of name. Use the shared articulated portrait. Greet on arrival or focus, listen to drafts and follow the active manager conversation's confirmed Redi scene. Celebrate a witnessed completion once, not on opening history. Only the avatar picker rehearses work gestures. Idle glances and adjusting the tie never indicate work. Pause during drag and resize; stay still for reduced motion or forced colors.
 
 Keep historical flower keys, clay-default and pixel-default. Pair 3D and pixel styles for specialists, portraits, animals and objects. Preserve identity on style change. Search localized names and specialties; shuffle within style and collection, excluding the current portrait. Escape clears search then preview. Save to persist. Avatar changes update pinned chats and Project revision, not role version or grants.
@@ -36,5 +38,5 @@ Keep historical flower keys, clay-default and pixel-default. Pair 3D and pixel s
 # Evidence
 
 - `EnvProjectsPage.browser.test.tsx` checks profile drafts, grants and layout.
-- `ProjectPresentation.browser.test.tsx` checks role changes, work links, empty history and setup.
+- `ProjectPresentation.browser.test.tsx` checks long model identifiers, focus, capability drafts, role changes, work links, empty history and setup.
 - `checkProjectWorkspace.mjs` exercises saved openings and role delegation with the Runtime.

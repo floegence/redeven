@@ -1,4 +1,6 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, Show } from 'solid-js';
+import { Bot, Cpu, MessageSquare, ShieldCheck } from '@floegence/floe-webapp-core/icons';
+import { useEnvContext } from './EnvContext';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { useI18n } from '../i18n';
 import { projectExecution, roleModelText } from '../i18n/locales/projectExecution';
@@ -17,9 +19,25 @@ export const emptyRoleModels = (agent = 'redi'): RoleModels => ({
 export function roleModels(role?: { models?: RoleModels; worker_agents?: string[] }) {
   return role?.models ?? emptyRoleModels(!role ? 'redi' : role.worker_agents?.length === 1 ? role.worker_agents[0] : '');
 }
+// The directory owns display names. Keep the exact ID for search, selection and storage.
+export function useRoleModelLabel() {
+  const resource = useEnvContext().flowerModelReadResource;
+  const [labels, setLabels] = createSignal<ReadonlyMap<string, string>>();
+  if (resource)
+    onCleanup(
+      resource.subscribe((directory) => {
+        setLabels(new Map(directory.models.map((entry) => [entry.id, entry.label])));
+      }),
+    );
+  return (id: string) => {
+    const label = labels()?.get(id) || id;
+    return label.replace(/^prov_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i, '');
+  };
+}
 const editAgent = ':change-agent';
 
 export function WorkerModelSelect(props: {
+  id?: string;
   project: string;
   worker: string;
   model?: string;
@@ -35,6 +53,8 @@ export function WorkerModelSelect(props: {
   const i18n = useI18n();
   const labels = () => projectExecution[i18n.locale()];
   const copy = () => roleModelText[i18n.locale()];
+  const roleLabel = useRoleModelLabel();
+  const display = (id: string) => (props.worker === 'redi' ? roleLabel(id) : id);
   let control: HTMLButtonElement | undefined;
   const [models, setModels] = createSignal<string[]>();
   const [loading, setLoading] = createSignal(false);
@@ -70,7 +90,9 @@ export function WorkerModelSelect(props: {
     const options = choices.map((item) => ({
       ...item,
       label:
-        props.quick && item.value === (selected ?? '') ? projectWorkerName(props.worker) + ' · ' + item.label : item.label,
+        props.quick && item.value === (selected ?? '')
+          ? projectWorkerName(props.worker) + ' · ' + display(item.label)
+          : display(item.label),
       keywords: [item.value],
     }));
     return props.quick ? [...options, { value: editAgent, label: copy().change }] : options;
@@ -127,7 +149,8 @@ export function WorkerModelSelect(props: {
         </span>
       </Show>
       <ProjectSelect
-        popupClass={props.quick ? 'pr-quick-options ' + props.popupClass : undefined}
+        id={props.id}
+        popupClass={props.quick ? 'pr-quick-options ' + props.popupClass : 'pr-model-options'}
         ref={(el) => {
           control = el as HTMLButtonElement;
         }}
@@ -135,8 +158,10 @@ export function WorkerModelSelect(props: {
         ariaLabel={props.chat ? copy().chat : projectWorkerName(props.worker) + ' · ' + copy().worker}
         placeholder={
           props.quick
-            ? projectWorkerName(props.worker) + ' · ' + (props.initial || copy().choose)
-            : props.initial || copy().choose
+            ? projectWorkerName(props.worker) + ' · ' + (props.initial ? display(props.initial) : copy().choose)
+            : props.initial
+              ? display(props.initial)
+              : copy().choose
         }
         value={props.model ?? ''}
         options={options()}
@@ -156,7 +181,10 @@ export function WorkerModelSelect(props: {
         }}
         renderOption={(option) => (
           <span class="pr-model-id">
-            {option.value === editAgent ? option.label : option.value || labels().agentDefault}
+            {option.value === editAgent ? option.label : display(option.value) || labels().agentDefault}
+            <Show when={display(option.value) !== option.value}>
+              <small>{option.value}</small>
+            </Show>
             <Show when={option.description}>
               <small>{option.description}</small>
             </Show>
@@ -184,6 +212,7 @@ export function RoleModelFields(props: {
   const [attempt, retry] = createSignal(0);
   const [failed, fail] = createSignal(false);
   const worker = () => props.value.worker_agent_id;
+  const field = createUniqueId();
   const profile = (id: string) => agents()?.find((item) => item.id === id);
   const available = (id: string) => id === 'redi' || (!!profile(id)?.available && profile(id)?.task_mode === 'development');
   createEffect(() => {
@@ -224,38 +253,45 @@ export function RoleModelFields(props: {
   }
   return (
     <section class="pr-model-fields">
-      <div>
-        <span>{copy().chat}</span>
-        <WorkerModelSelect
-          chat
-          project={props.project}
-          worker="redi"
-          available
-          disabled={props.disabled}
-          model={props.value.chat_model_id}
-          initial={props.current || copy().current}
-          change={(chat) =>
-            props.change({
-              ...props.value,
-              chat_model_id: chat,
-              worker_model:
-                worker() === 'redi' && !props.value.worker_model
-                  ? props.value.chat_model_id || props.current || chat
-                  : props.value.worker_model,
-            })
-          }
-        />
-      </div>
-      <div class="pr-model-pair">
-        <div>
-          <span>{copy().agent}</span>
-          <div class="pr-worker-picker">
-            <Show when={worker()}>
-              <span class="pr-worker-glyph">
-                <ProjectWorkerMark agent={worker()} />
-              </span>
+      <h3>{copy().models}</h3>
+      <div class="pr-model-rows">
+        <div class="pr-model-row">
+          <label for={field + '-chat'}>
+            <MessageSquare size={15} />
+            {copy().chat}
+          </label>
+          <WorkerModelSelect
+            id={field + '-chat'}
+            chat
+            project={props.project}
+            worker="redi"
+            available
+            disabled={props.disabled}
+            model={props.value.chat_model_id}
+            initial={props.current || copy().current}
+            change={(chat) =>
+              props.change({
+                ...props.value,
+                chat_model_id: chat,
+                worker_model:
+                  worker() === 'redi' && !props.value.worker_model
+                    ? props.value.chat_model_id || props.current || chat
+                    : props.value.worker_model,
+              })
+            }
+          />
+        </div>
+        <div class="pr-model-row">
+          <label for={field + '-agent'}>
+            <Show when={worker()} fallback={<Bot size={15} />}>
+              <ProjectWorkerMark agent={worker()} />
             </Show>
+            {copy().agent}
+          </label>
+          <div class="pr-worker-picker">
             <ProjectSelect
+              id={field + '-agent'}
+              popupClass="pr-model-options"
               ariaLabel={copy().agent}
               zIndex={ENV_APP_FLOATING_LAYER.productModal + 2}
               placeholder={copy().select}
@@ -280,9 +316,13 @@ export function RoleModelFields(props: {
         </div>
         <Show when={worker()} keyed>
           {(id) => (
-            <div class="pr-worker-field">
-              <span>{copy().worker}</span>
+            <div class="pr-model-row pr-worker-field">
+              <label for={field + '-execution'}>
+                <Cpu size={15} />
+                {copy().worker}
+              </label>
               <WorkerModelSelect
+                id={field + '-execution'}
                 project={props.project}
                 worker={id}
                 explicit={id !== props.original?.worker_agent_id}
@@ -297,10 +337,13 @@ export function RoleModelFields(props: {
         </Show>
       </div>
       <Show when={worker()}>
-        <p>
-          {worker() === 'redi'
-            ? labels().rediScope
-            : i18n.t('projectReview.cliIdentity') + ' ' + i18n.t('projectRole.nativeAccess')}
+        <p class="pr-model-scope">
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>
+            {worker() === 'redi'
+              ? labels().rediScope
+              : i18n.t('projectReview.cliIdentity') + ' ' + i18n.t('projectRole.nativeAccess')}
+          </span>
         </p>
       </Show>
       <Show when={props.original && props.original.worker_agent_id !== worker() && worker()}>

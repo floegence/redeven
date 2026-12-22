@@ -809,6 +809,15 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
     else await page.getByRole('option', {name:role}).click();
   }
   await expect.element(dialog.getByRole('textbox', {name:'名称'})).toHaveValue(role);
+  if (width === 820) {
+    const picker = dialog.element().querySelector<HTMLElement>('.pr-template-picker')!;
+    // A compact selector must not scroll its label away on keyboard selection.
+    const caption = picker.querySelector<HTMLElement>('.pr-template-compact > span')!.getBoundingClientRect();
+    const control = picker.querySelector<HTMLElement>('[role=combobox]')!.getBoundingClientRect();
+    expect(caption.top).toBeGreaterThanOrEqual(picker.getBoundingClientRect().top);
+    expect(control.bottom).toBeLessThanOrEqual(picker.getBoundingClientRect().bottom + 1);
+    expect(picker.scrollTop).toBe(0);
+  }
   expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="operations"]')).not.toBeNull();
   const content = (dialog.getByRole('textbox', {name:'SOUL.md'}).element() as HTMLTextAreaElement).value;
   expect(content).toContain('回滚条件');

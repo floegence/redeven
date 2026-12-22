@@ -1431,7 +1431,10 @@ agy() {
   await dialog().getByRole('combobox',{name:'Chat model'}).click();
   await page.getByRole('option',{name:'local/studio'}).click();
   await save();
-  await expect(firstRole).toContainText('local/studio');
+  const selectedChat = firstRole.locator('.pr-role-model-detail').first().locator('span[title]');
+  await expect(selectedChat).toHaveAttribute('title','local/studio');
+  await expect(selectedChat).toHaveText(/^127\.0\.0\.1:\d+ \/ studio$/);
+  result.checks.push('The role displays the model directory label and retains its exact model ID');
   await firstRole.click();
   await dialog().getByRole('combobox',{name:'Worker agent'}).click();
   await page.getByRole('option',{name:/Antigravity CLI/}).click();

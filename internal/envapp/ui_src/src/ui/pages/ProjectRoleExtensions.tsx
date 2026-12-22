@@ -1,5 +1,6 @@
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js';
-import { Pencil, Settings } from '@floegence/floe-webapp-core/icons';
+import { roleModelText } from '../i18n/locales/projectExecution';
+import { ChevronDown, Layers, Link, Pencil, Settings, Sparkles } from '@floegence/floe-webapp-core/icons';
 import { useNotification } from '@floegence/floe-webapp-core';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useEnvContext } from './EnvContext';
@@ -55,54 +56,154 @@ export async function catalog(group: Group, project: string, signal: AbortSignal
   }
 }
 
-export function ProjectRoleExtensions(props: { project: string; value: RoleExtensions; change: (patch: RoleExtensions) => void; shared?: RoleExtensions; before?: JSX.Element; only?: ExtensionGroup; disabled?: boolean }) {
+export function ProjectRoleExtensions(props: {
+  project: string;
+  value: RoleExtensions;
+  change: (patch: RoleExtensions) => void;
+  shared?: RoleExtensions;
+  before?: JSX.Element;
+  only?: ExtensionGroup;
+  disabled?: boolean;
+}) {
   const i18n = useI18n();
-  return <div class="pr-capabilities">{props.before}<For each={extensionGroups.filter(group => !props.only || group.key === props.only)}>{group => {
-    const [available, setAvailable] = createSignal<Choice[]>();
-    const [failed, setFailed] = createSignal(false);
-    const [attempt, retry] = createSignal(0);
-    createEffect(() => {
-      attempt();
-      const abort = new AbortController(); onCleanup(() => abort.abort());
-      setAvailable(undefined); setFailed(false);
-      void catalog(group.key, props.project, abort.signal).then(result => { if (!abort.signal.aborted) setAvailable(result); })
-        .catch(() => { if (!abort.signal.aborted) setFailed(true); });
-    });
-    const references = (value?: RoleExtensions): Choice[] => (value?.[group.key] ?? []).map(ref => typeof ref === 'string'
-      ? { id: ref, name: ref, available: false } : { ...ref, name: ref.id, available: false });
-    const selected = () => references(props.value);
-    const inherited = () => references(props.shared).filter(shared => !selected().some(item => item.id === shared.id));
-    const effective = () => [...selected(), ...inherited()];
-    const same = (left: Choice, right: Choice) => left.id === right.id && left.revision === right.revision;
-    const choices = () => [...(available() ?? []), ...effective().filter(ref => !available()?.some(item => same(ref, item)))];
-    function toggle(item: Choice, checked: boolean) {
-      const next = selected().filter(ref => ref.id !== item.id);
-      if (checked) next.push(item);
-      if (group.key === 'skills') props.change({ [group.key]: next.map(ref => ref.id) });
-      else props.change({ [group.key]: next.map(ref => ({ id: ref.id, revision: ref.revision! })) });
-    }
+  return (
+    <div class="pr-capabilities">
+      {props.before}
+      <Show when={!props.only}>
+        <h3>{roleModelText[i18n.locale()].capabilities}</h3>
+      </Show>
+      <div classList={{ 'pr-extension-list': !props.only }}>
+        <For each={extensionGroups.filter((group) => !props.only || group.key === props.only)}>
+          {(group) => {
+            const [available, setAvailable] = createSignal<Choice[]>();
+            const [failed, setFailed] = createSignal(false);
+            const [attempt, retry] = createSignal(0);
+            createEffect(() => {
+              attempt();
+              const abort = new AbortController();
+              onCleanup(() => abort.abort());
+              setAvailable(undefined);
+              setFailed(false);
+              void catalog(group.key, props.project, abort.signal)
+                .then((result) => {
+                  if (!abort.signal.aborted) setAvailable(result);
+                })
+                .catch(() => {
+                  if (!abort.signal.aborted) setFailed(true);
+                });
+            });
+            const references = (value?: RoleExtensions): Choice[] =>
+              (value?.[group.key] ?? []).map((ref) =>
+                typeof ref === 'string'
+                  ? { id: ref, name: ref, available: false }
+                  : { ...ref, name: ref.id, available: false },
+              );
+            const selected = () => references(props.value);
+            const inherited = () =>
+              references(props.shared).filter((shared) => !selected().some((item) => item.id === shared.id));
+            const effective = () => [...selected(), ...inherited()];
+            const same = (left: Choice, right: Choice) => left.id === right.id && left.revision === right.revision;
+            const choices = () => [
+              ...(available() ?? []),
+              ...effective().filter((ref) => !available()?.some((item) => same(ref, item))),
+            ];
+            function toggle(item: Choice, checked: boolean) {
+              const next = selected().filter((ref) => ref.id !== item.id);
+              if (checked) next.push(item);
+              if (group.key === 'skills') props.change({ [group.key]: next.map((ref) => ref.id) });
+              else props.change({ [group.key]: next.map((ref) => ({ id: ref.id, revision: ref.revision! })) });
+            }
 
-    return <fieldset class="pr-capability">
-      <legend>{i18n.t(group.label)} <Show when={effective().length}><span aria-hidden="true">{effective().length}</span></Show></legend>
-      <For each={choices()} fallback={<p>{i18n.t(available() ? 'projectRole.none' : failed() ? 'projectRole.unavailable' : 'common.status.loading')}</p>}>{item => {
-        const id = createUniqueId();
-        const shared = () => inherited().some(ref => same(ref,item));
-        const checked = () => shared() || selected().some(ref => same(ref, item));
-        const disabled = () => props.disabled || shared() || !available() || (!item.available && !checked());
-        return <div class="pr-choice">
-          <label for={id}>
-            <span class="min-w-0 flex-1">
-              <span class="pr-choice-name"><span>{item.name}</span><small>{item.revision ? `v${item.revision}` : item.version}</small></span>
-              <Show when={shared()}><small>{i18n.t('projectSetup.inherited')}</small></Show>
-              <Show when={available() && !item.available}><small>{i18n.t('projectRole.unavailable')}</small></Show>
-            </span>
-          </label>
-          <Checkbox id={id} checked={checked()} disabled={disabled()} onChange={value => toggle(item, value)} />
-        </div>;
-      }}</For>
-      <Show when={failed()}><Button type="button" size="sm" variant="ghost" onClick={() => retry(value => value + 1)}>{i18n.t('common.actions.retry')}</Button></Show>
-    </fieldset>;
-  }}</For></div>;
+            const [expanded, setExpanded] = createSignal(true);
+            const listID = createUniqueId();
+            const Icon = { skills: Sparkles, mcp_connections: Link, agent_plugins: Layers }[group.key];
+            const status = () =>
+              i18n.t(available() ? 'projectRole.none' : failed() ? 'projectRole.unavailable' : 'common.status.loading');
+            return (
+              <fieldset class="pr-capability">
+                <legend classList={{ 'sr-only': !props.only }}>{i18n.t(group.label)}</legend>
+                <Show
+                  when={!props.only}
+                  fallback={
+                    <Show when={!choices().length}>
+                      <p>{status()}</p>
+                    </Show>
+                  }
+                >
+                  <Show
+                    when={choices().length}
+                    fallback={
+                      <div class="pr-extension-title">
+                        <Icon size={15} />
+                        {i18n.t(group.label)}
+                        <small>{status()}</small>
+                      </div>
+                    }
+                  >
+                    <button
+                      type="button"
+                      class="pr-extension-title"
+                      aria-expanded={expanded()}
+                      aria-controls={listID}
+                      onClick={() => setExpanded((v) => !v)}
+                    >
+                      <Icon size={15} />
+                      {i18n.t(group.label)}
+                      <Show when={effective().length}>
+                        <span>{effective().length}</span>
+                      </Show>
+                      <ChevronDown class="pr-extension-chevron" size={15} />
+                    </button>
+                  </Show>
+                </Show>
+                <div id={listID} class="pr-extension-items" inert={!expanded()}>
+                  <div>
+                    <For each={choices()}>
+                      {(item) => {
+                        const id = createUniqueId();
+                        const shared = () => inherited().some((ref) => same(ref, item));
+                        const checked = () => shared() || selected().some((ref) => same(ref, item));
+                        const disabled = () => props.disabled || shared() || !available() || (!item.available && !checked());
+                        return (
+                          <div class="pr-choice">
+                            <label for={id}>
+                              <span class="min-w-0 flex-1">
+                                <span class="pr-choice-name">
+                                  <span>{item.name}</span>
+                                  <small>{item.revision ? `v${item.revision}` : item.version}</small>
+                                </span>
+                                <Show when={shared()}>
+                                  <small>{i18n.t('projectSetup.inherited')}</small>
+                                </Show>
+                                <Show when={available() && !item.available}>
+                                  <small>{i18n.t('projectRole.unavailable')}</small>
+                                </Show>
+                              </span>
+                            </label>
+                            <Checkbox
+                              id={id}
+                              checked={checked()}
+                              disabled={disabled()}
+                              onChange={(value) => toggle(item, value)}
+                            />
+                          </div>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </div>
+                <Show when={failed()}>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => retry((value) => value + 1)}>
+                    {i18n.t('common.actions.retry')}
+                  </Button>
+                </Show>
+              </fieldset>
+            );
+          }}
+        </For>
+      </div>
+    </div>
+  );
 }
 
 export function ProjectExtensions(props: { project: string; value: RoleExtensions; writable: boolean; edit: (group: ExtensionGroup, trigger: HTMLButtonElement) => void }) {

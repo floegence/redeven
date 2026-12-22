@@ -53,6 +53,7 @@ function example(chinese: boolean) {
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
   return {project,roles,works,task,summaries,branches,attempts,records,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
+    editor: undefined as {chat: string; worker: string; skills: string[]; saved?:string} | undefined,
     channelDevelopment: undefined as DevelopmentGrant | undefined,
     homes: undefined as Record<string,string> | undefined,
   };
@@ -86,6 +87,11 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
   const manager = {id:'manager', name:'Manager Redi', version:1, soul:'Coordinate this project.', manager:true, worker_agents:managerWorkers, models:{worker_agent_id:managerWorkers.length===1 ? managerWorkers[0] : '',worker_model:'',chat_model_id:'',revision:1}};
+  if (fixture.editor) {
+    manager.models.chat_model_id = fixture.editor.chat;
+    manager.models.worker_model = fixture.editor.worker;
+    manager.soul = 'Coordinate the project and keep the team aligned. Break goals into small, verifiable tasks. Track ownership and dependencies, then review the evidence before closing each task.\n\nAsk for a decision when a trade-off affects the release.';
+  }
   const state = {project,roles:withManager ? [manager,...roles] : roles,execution:fixture.execution,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
   let created: typeof project | undefined;
   const directories: typeof state.repositories = [];
@@ -119,7 +125,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
     const attempt = fixture.attempts.find(run => url.startsWith(api + '/atlas/work-items/' + run.work_item_id + '/runs'));
     if (attempt) return Response.json({ok:true,data:url.endsWith('/runs') ? [{...attempt,project_id:'atlas'}] : {last_seq:0,chunks:[],sealed:false,complete:false}});
     switch(url) {
-      case '/_redeven_proxy/api/ai/skills': data = {skills:[]}; break;
+      case '/_redeven_proxy/api/ai/skills': data = {skills:fixture.editor?.skills.map(name=>({id:name,name,enabled:true,effective:true})) ?? []}; break;
       case '/_redeven_proxy/api/ai/mcp': data = {servers:[]}; break;
       case '/_redeven_proxy/api/ai/agent-plugins': data = {items:[]}; break;
       case '/_redeven_proxy/api/automation/role-workflows': data = created ? [] : [{id:'flow-review',role_id:'role-1',title:'Release review',published:false}]; break;
@@ -322,6 +328,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
           manager.worker_agents = body.worker_agents;
           manager.version++;
         } else expect(body.name).toBeUndefined();
+        if (fixture.editor) fixture.editor.saved = body.models.chat_model_id;
         manager.models = {...body.models,revision:project.revision+1};
         state.roles = [{...manager},...roles];
         project.revision++;
@@ -336,6 +343,10 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
         fixture.modelQueries.push(String(input));
+        if (fixture.editor) {
+          data = {models:url.includes('/redi/') ? [fixture.editor.chat, 'studio/research'] : [fixture.editor.worker, 'studio/worker']};
+          break;
+        }
         if (url.includes('/antigravity/') && fixture.waitForWorkers) {
           data = {models:['gateway/group/model-v3:fast']};
           break;
@@ -407,6 +418,102 @@ async function capture(host: HTMLElement) {
   await settleMotion(host);
   await page.screenshot({element:host});
 }
+
+it.each([
+  [1560, 1000, false],
+  [820, 720, true],
+  [360, 780, false],
+] as const)('fits long role model identities and capability names at %ipx', async (width, height, dark) => {
+  await page.viewport(width, height);
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  await (commands as unknown as { installTerminalAgentIconRoutes: () => Promise<void> }).installTerminalAgentIconRoutes();
+  const chat = 'prov_22ba782d-b613-44ee-a911-89455ed19c02/deepseek-v3.2';
+  const worker = 'local/llama-3.3-70b-instruct-extended-context-production';
+  fixture.editor = {
+    chat,
+    worker,
+    skills: [
+      'redeven-app-authoring',
+      'redeven-automation-authoring',
+      'redeven-environment',
+      width === 820 ? 'redeven-' + 'a'.repeat(75) : 'redeven-tesisim',
+    ],
+  };
+  mount(true, ['pi'], dark);
+  if (width <= 720) await page.getByRole('button', { name: '角色与工作' }).click();
+  await page.getByRole('button', { name: '编辑角色', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: '编辑角色' });
+  const chatPicker = dialog.getByRole('combobox', { name: '对话模型' });
+  await expect.element(chatPicker).toBeVisible();
+  await expect.element(dialog.getByRole('checkbox', { name: 'redeven-environment' })).toBeEnabled();
+  const panel = dialog.element() as HTMLElement;
+  await capture(panel);
+  for (const field of panel.querySelectorAll<HTMLElement>(
+    '.pr-capabilities, .pr-model-fields, .pr-worker-picker, .pr-choice, .pr-definition',
+  )) {
+    expect(field.scrollWidth, field.className).toBeLessThanOrEqual(field.clientWidth + 1);
+    expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right);
+  }
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+  await expect.element(chatPicker).toHaveTextContent('deepseek-v3.2');
+  expect(fixture.modelQueries).toHaveLength(0);
+  expect(chatPicker.element().textContent).not.toContain('prov_');
+  const execution = dialog.getByRole('combobox', { name: 'Pi · 执行模型' });
+  await expect.element(execution).toHaveTextContent(worker);
+  await page.elementLocator(panel.querySelector<HTMLLabelElement>('.pr-model-row label')!).click();
+  const option = page.getByRole('option', { name: /deepseek-v3.2/ });
+  await expect.element(option).toHaveTextContent(chat);
+  const popup = option.element().closest<HTMLElement>('.pr-model-options')!;
+  await settleMotion(popup);
+  expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+  expect(popup.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+  expect(popup.scrollWidth).toBeLessThanOrEqual(popup.clientWidth + 1);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(chatPicker).toHaveFocus();
+  await expect.element(dialog).toBeVisible();
+  if (width === 1560) {
+    await chatPicker.click();
+    await page.getByRole('option', { name: 'studio/research' }).click();
+    await chatPicker.click();
+    await option.click();
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect.poll(() => fixture.editor?.saved).toBe(chat);
+  }
+});
+
+it('retains the role draft and focus across writing mode and capability disclosures', async () => {
+  await page.viewport(1440, 940);
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  fixture.editor = { chat: 'studio/research', worker: 'fixture-b', skills: ['Review', 'Test'] };
+  mount(true);
+  await page.getByRole('button', { name: '编辑角色', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: '编辑角色' });
+  const check = dialog.getByRole('checkbox', { name: 'Review' });
+  await dialog.getByText('Review', { exact: true }).click();
+  await expect.element(check).toBeChecked();
+  const group = dialog.getByRole('button', { name: /技能/ });
+  await group.click();
+  await expect.element(group).toHaveAttribute('aria-expanded', 'false');
+  const items = document.getElementById(group.element().getAttribute('aria-controls')!)!;
+  expect(items.inert).toBe(true);
+  await expect.poll(() => items.getBoundingClientRect().height).toBe(0);
+  const expand = dialog.getByRole('button', { name: '展开编辑' });
+  const soul = dialog.getByRole('textbox', { name: 'SOUL.md' });
+  const previous = soul.element().getBoundingClientRect().width;
+  await expand.click();
+  await expect.element(soul).toHaveFocus();
+  await soul.fill('Organize the next release.');
+  await settleMotion(dialog.element() as HTMLElement);
+  expect(soul.element().getBoundingClientRect().width).toBeGreaterThan(previous * 1.5);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(expand).toHaveFocus();
+  await expect.element(soul).toHaveValue('Organize the next release.');
+  await group.click();
+  await expect.element(check).toBeChecked();
+  expect(fixture.project.revision).toBe(1);
+});
 
 it('saves independent models for roles sharing one Worker and only loads options on demand', async () => {
   await page.viewport(1560,1000);
