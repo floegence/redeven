@@ -21,15 +21,15 @@ Header, sidebar and menu Ask Redi resume the linked draft/thread in place. Dock 
 
 The [pane](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) shares drafts, composer, transport, transcript and approvals. Isolate loading, use terminal palette and animate only content. Project drafts retain source through assignment until deliberate navigation. Reconnect exact session and confirmed thread only. Layout grants nothing.
 
-New ordinary drafts use Full Access with a shell, normal defaults otherwise. Detach for chat only.
+A screen excerpt alone never enables sharing. Keep Stop effective through subsequent messages and new drafts until explicit consent.
 
 [Retry](../../internal/ai/shared_terminal_retry.go) requires fresh consent even after preparation failure. HTTP 409 `TERMINAL_RETRY_REQUIRED` carries failed turn/run IDs and eligible project terminals. [Show](../../internal/flower_ui/src/FlowerTerminalRetry.tsx) access and restrictions. Preselect only live original. Confirm, omit once or dismiss. Recheck execution, caller, project, permissions and instance. Reserve anew. Input requires original intent and fresh observation. Preserve results without replay.
 
 [List](../../internal/envapp/ui_src/src/ui/widgets/ThreadTerminals.tsx) in floating status. Activity and splits reveal exact pane without changing grid, keyboard or grant. Only full conversations open mirrors. Project/thread links confer no access and outlive grants until shell closure, thread deletion or shutdown. Authorize idle previews separately. Open busy shells via active thread.
 
-Fit the existing grid in a mirror. Recheck owner, turn, instance and revision after waiting. Click or keyboard-activate the grid to open a live [view](../../internal/envapp/ui_src/src/ui/widgets/StandaloneTerminal.tsx). Only its focused controller resizes the PTY. Mirrors follow. Losing control, access or connection retires input without reacquisition. Revocation, turn end or thread switch closes the window.
+Fit the existing grid in a mirror. Recheck owner, turn, instance and revision after waiting. Click or keyboard-activate the grid to open a live [view](../../internal/envapp/ui_src/src/ui/widgets/StandaloneTerminal.tsx). Only its focused controller resizes the PTY. Mirrors follow. Losing control, access or connection retires input without reacquisition. A turn ending preserves the window. Revocation or thread switch closes a shared window.
 
-Mark shared terminals in the header and sidebar. Stop revokes access immediately. Keep stopped sessions navigable with optional re-sharing to the connected turn. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
+Mark shared terminals in the header and sidebar. Distinguish active, shared between turns, unavailable this turn, stopped and in use elsewhere. Stop revokes access immediately. Keep linked shells navigable. Offer explicit re-sharing or transfer to a linked conversation when available. Recheck each shell on the next ordinary message from any client. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
 
 On disclosure load confirmed frame or exact Redi input by thread/turn/run/call. Preserve physical rows and structured results. Link only that catalog session. Human keys stay on terminal stream. Echoed output may be shared. The following rules govern command tools.
 
