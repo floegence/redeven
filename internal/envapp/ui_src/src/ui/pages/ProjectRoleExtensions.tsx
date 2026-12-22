@@ -121,7 +121,12 @@ export function ProjectRoleExtensions(props: {
               i18n.t(available() ? 'projectRole.none' : failed() ? 'projectRole.unavailable' : 'common.status.loading');
             return (
               <fieldset class="pr-capability">
-                <legend classList={{ 'sr-only': !props.only }}>{i18n.t(group.label)}</legend>
+                <legend classList={{ 'sr-only': !props.only }}>
+                  {i18n.t(group.label)}
+                  <Show when={props.only && effective().length}>
+                    <span aria-hidden="true">{effective().length}</span>
+                  </Show>
+                </legend>
                 <Show
                   when={!props.only}
                   fallback={

@@ -860,7 +860,7 @@
 }
 .pr-application { display:grid; gap:8px; padding-block:10px; border-top:1px solid var(--pr-edge); }
 .pr-application code { overflow-wrap:anywhere; user-select:text; }
-[data-floe-dialog-panel].pr-profile-dialog { --pr-profile-space: clamp(16px,2vw,24px); --pr-profile-height: clamp(29rem, 72dvh, 40rem); }
+[data-floe-dialog-panel].pr-profile-dialog { --pr-profile-space: clamp(16px,2vw,24px); --pr-profile-height: clamp(29rem, 100dvh - 10rem, 40rem); }
 .pr-profile-dialog :is([data-floe-dialog-header],[data-floe-dialog-footer]) { padding: 12px var(--pr-profile-space); align-items: center; }
 .pr-profile-dialog [data-floe-dialog-footer] button { min-width: 66px; }
 .pr-profile-dialog .pr-profile-content { padding: 0; scrollbar-gutter: auto; }
@@ -1013,7 +1013,6 @@
   .pr-writing .pr-definition-body { animation: pr-reveal var(--floe-duration-base) var(--floe-ease-out); }
 }
 .pr-capability { min-width: 0; }
-.pr-capability + .pr-capability { margin-top: 14px; }
 .pr-capability legend { font-weight: 600; font-size: var(--floe-type-body); margin-bottom: 4px; }
 .pr-capability legend span { margin-inline-start: 3px; font-size: var(--floe-type-supporting); color: var(--floe-accent-ink); font-variant-numeric: tabular-nums; }
 .pr-capability p,.pr-choice small { display: block; color: var(--floe-ink-soft); font-size: var(--floe-type-supporting); line-height: 1.45; }
