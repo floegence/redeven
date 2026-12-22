@@ -24,6 +24,7 @@ afterEach(() => {
 });
 
 function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
+  sharing?: (id: string) => string | undefined;
   onCreateGroup?: () => void;
   onCreateSessionInGroup?: (groupId: string) => void;
   reorder?: (reverse: () => void) => void;
@@ -56,7 +57,7 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
     failureKind: 'none',
     outputState: 'none',
     activitySource: 'none',
-    attentionState: 'none',
+    attentionState: actions?.sharing ? id === 'third' ? 'waiting' : 'unread' : 'none',
     remote: false,
     canBrowsePath: true,
     filesAvailability: 'available',
@@ -85,6 +86,8 @@ function mountNavigator(mobile: boolean, scale = 1, width = 258, actions?: {
       drawerOpen={mobile}
       connected={connected()}
       refreshing={false}
+      sharingLabel={actions?.sharing}
+      sharingActive={id => !!actions?.sharing?.(id)}
       activeTitle="first"
       activeAvatar={{ kind: 'initial' }}
       filterQuery=""
@@ -208,6 +211,26 @@ it.each(['light', 'dark'])('uses rounded session tiles and a clean selected row 
   expect(agent.querySelector('.terminal-agent-mask')!.getBoundingClientRect().width).toBe(14);
   expect(getComputedStyle(agent).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   await page.screenshot({ element: host, path: '../../../node_modules/.cache/terminal-workspace/sidebar-' + theme + '.png' });
+});
+
+it.each([false, true])('keeps the Redi badge alone beside unread output without hiding input requests (mobile %s)', async mobile => {
+  const [shared, setShared] = createSignal(true);
+  const host = mountNavigator(mobile, 1, 258, {
+    sharing: id => shared() && (id === 'second' || id === 'third') ? 'Shared with Redi' : undefined,
+  });
+  await settleLayout();
+  const row = host.querySelector<HTMLElement>('[data-terminal-session-row="second"]')!;
+  const title = row.querySelector<HTMLElement>('[data-terminal-session-title]')!;
+  const width = title.getBoundingClientRect().width;
+  expect(row.querySelector('[data-terminal-sharing-state] svg')).not.toBeNull();
+  expect(row.querySelector('[data-terminal-output-slot]')).toBeNull();
+  expect(host.querySelector('[data-terminal-session-row="first"] [data-terminal-attention-state="unread"]')).not.toBeNull();
+  expect(host.querySelector('[data-terminal-attention-trigger="third"]')).not.toBeNull();
+  setShared(false);
+  expect(row.querySelector('[data-terminal-attention-state="unread"]')).not.toBeNull();
+  setShared(true);
+  expect(row.querySelector('[data-terminal-attention-state="unread"]')).toBeNull();
+  expect(title.getBoundingClientRect().width).toBe(width);
 });
 
 it('moves the same group and session nodes through the space between their slots', async () => {

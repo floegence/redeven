@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readlink, rm, symlink, unlink, writeFile } from 'node:fs/promises';
-import { sharedModelServer, configureSharedModel, sampleSplitSend } from './sharedTerminalModel.mjs';
+import { sharedModelServer, configureSharedModel, sampleSplitSend, userInputLines } from './sharedTerminalModel.mjs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -275,12 +275,9 @@ async function verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header
 }
 
 function compareTerminalReferences(expected) {
-  const providerInput = JSON.parse(modelState.pending.context).filter(item => item.role === 'user');
-  const payloads = providerInput.flatMap(item => typeof item.content === 'string' ? [item.content] :
-    Array.isArray(item.content) ? item.content.map(part => part.text).filter(Boolean) : []);
   // Floret JSON-encodes each submitted reference on its own line. Compare decoded
   // strings exactly, including whitespace, escapes and newlines, without logging PTY data.
-  const snapshots = payloads.flatMap(value => value.split('\n')).filter(line => line.startsWith('{"kind":"terminal",')).map(line => JSON.parse(line));
+  const snapshots = userInputLines(modelState.pending.context).filter(line => line.startsWith('{"kind":"terminal",')).map(line => JSON.parse(line));
   assert.equal(snapshots.length, expected.length, 'provider receives each terminal reference exactly once');
   return snapshots.map((snapshot, index) => {
     assert.equal(snapshot.truncated, false);
@@ -474,7 +471,7 @@ async function verifyNewConversation(panel) {
   await editor.click();
   await setPaneWidth(panel, '140px');
   await expect(panel.getByRole('navigation', { name: 'Terminal panes' })).toBeVisible();
-  const finishSend = await sampleSplitSend(chat, text);
+  const finishSend = await sampleSplitSend(chat, text, true);
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'fresh terminal admission');
   report.firstSend = await finishSend();

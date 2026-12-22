@@ -1066,6 +1066,11 @@ ${navigationGroup().defaultWorkingDir}`}
                       const item = createMemo<TerminalSessionNavigationItem>(previous => itemsByRowKey().get(rowKey) ?? previous!);
                       const navigationIndex = createMemo(() => props.itemIds.indexOf(item().id));
                       const sidebarActive = () => props.sidebarActiveSessionId === item().id;
+                      const sharingLabel = () => props.sharingLabel?.(item().id);
+                      // Keep unread state for assistive text and after sharing ends.
+                      // The Redi badge already occupies the passive indicator slot.
+                      const showActivity = () => item().outputState !== 'none' || item().attentionState === 'waiting'
+                        || (item().attentionState === 'unread' && !sharingLabel());
                       const committedActive = () => props.activeSessionId === item().id;
                       const agentIdentity = createMemo<TerminalAgentCliIdentity | null>(() => {
                         const avatar = item().avatar;
@@ -1194,7 +1199,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               data-terminal-session-id={item().id}
                               data-terminal-session-active={sidebarActive() ? 'true' : 'false'}
                               data-terminal-session-index={navigationIndex() + 1}
-                              aria-label={`${props.sharingLabel?.(item().id) ? props.sharingLabel?.(item().id) + ' ' : ''}${item().label}: ${item().title}${agentPresentation() ? `, ${agentPresentation()!.label}` : ''}${item().subtitle ? ` ${item().subtitle}` : ''}`}
+                              aria-label={`${sharingLabel() ? sharingLabel() + ' ' : ''}${item().label}: ${item().title}${agentPresentation() ? `, ${agentPresentation()!.label}` : ''}${item().subtitle ? ` ${item().subtitle}` : ''}`}
                               aria-describedby={statusDescription() ? `${props.accessibilityIdPrefix}-session-status-${item().id}` : undefined}
                               aria-current={committedActive() ? 'page' : undefined}
                               onPointerDown={(event) => props.onPreviewSession(event, item().id)}
@@ -1265,12 +1270,12 @@ ${navigationGroup().defaultWorkingDir}`}
                               >
                                 {item().title}
                               </span>
-                              <Show when={props.sharingLabel?.(item().id)}>{label => (
+                              <Show when={sharingLabel()}>{label => (
                                 <span data-terminal-sharing-state={item().id} class="inline-flex shrink-0 items-center" title={label()}>
                                   <RediIcon size={18} scene={props.sharingActive?.(item().id) ? 'working' : 'listen'} />
                                 </span>
                               )}</Show>
-                              <Show when={item().outputState !== 'none' || item().attentionState !== 'none'}>
+                              <Show when={showActivity()}>
                                 <span class="terminal-session-activity-slot pointer-events-auto flex h-6 w-6 shrink-0 items-center justify-center" data-terminal-output-slot={item().id} data-terminal-attention-slot={item().id}>
                                   <Show
                                     when={item().outputState !== 'none'}

@@ -1,12 +1,67 @@
 import assert from 'node:assert/strict';
 import { waitForTrace, sendTerminalCommand } from './checkSemanticTerminalCarrier.mjs';
-import { readFile } from 'node:fs/promises';
+import { PNG } from 'pngjs';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'node:http';
 
+// Check compositor frames as well as DOM visibility. A flat pane can still
+// have a connected editor. Exclude the pane header, borders and dividers.
+async function recordSplitPaint(chat) {
+  const page = chat.page();
+  const box = await chat.boundingBox();
+  const viewport = await page.evaluate(() => ({ width: globalThis.innerWidth, height: globalThis.innerHeight }));
+  const cdp = await page.context().newCDPSession(page);
+  const frames = [];
+  let overflow = false;
+  const receive = ({ data, sessionId }) => {
+    if (frames.length < 120) frames.push(data);
+    else overflow = true;
+    void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  };
+  cdp.on('Page.screencastFrame', receive);
+  await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 960, maxHeight: 720, everyNthFrame: 1 });
+  return async () => {
+    await cdp.send('Page.stopScreencast');
+    cdp.off('Page.screencastFrame', receive);
+    await cdp.detach();
+    assert(!overflow, 'First send exceeded the frame capture budget');
+    const paint = { frames: frames.length, emptyTranscript: 0, emptyComposer: 0 };
+    for (const [index, data] of frames.entries()) {
+      const bytes = Buffer.from(data, 'base64');
+      const image = PNG.sync.read(bytes);
+      const x = (dx) => Math.round((box.x + dx) * image.width / viewport.width);
+      const y = (dy) => Math.round((box.y + dy) * image.height / viewport.height);
+      const hasInk = (top, bottom) => {
+        let low = 255, high = 0;
+        for (let row = y(top); row < y(bottom); row++) {
+          for (let col = x(6); col < x(box.width - 6); col++) {
+            const offset = (row * image.width + col) * 4;
+            const value = (image.data[offset] + image.data[offset + 1] + image.data[offset + 2]) / 3;
+            low = Math.min(low, value);
+            high = Math.max(high, value);
+            if (high - low > 45) return true;
+          }
+        }
+        return false;
+      };
+      const transcript = hasInk(6, box.height / 2);
+      const composer = hasInk(box.height - 94, box.height - 6);
+      if (!transcript) paint.emptyTranscript++;
+      if (!composer) paint.emptyComposer++;
+      if (index === frames.length - 1 || !composer || !transcript) {
+        const file = !composer || !transcript ? 'blank-' + index : 'visible';
+        await writeFile(path.join(process.env.FLOEGENCE_TEST_REPORTS, 'first-send-' + file + '.png'), bytes);
+      }
+    }
+    return paint;
+  };
+}
+
 // Capture every rendering opportunity during draft admission, including the
 // interval before the provider sees a request and the first history read.
-export async function sampleSplitSend(chat, text) {
+export async function sampleSplitSend(chat, text, capturePaint = false) {
+  const stopPaint = capturePaint && await recordSplitPaint(chat);
   const sample = await chat.evaluateHandle((pane, prompt) => {
     const win = pane.ownerDocument.defaultView;
     const editor = pane.querySelector('.flower-composer textarea');
@@ -39,10 +94,22 @@ export async function sampleSplitSend(chat, text) {
       return stop();
     });
     await sample.dispose();
+    if (stopPaint) {
+      data.paint = await stopPaint();
+      assert(data.paint.frames >= 2 && !data.paint.emptyTranscript && !data.paint.emptyComposer,
+        'Blank split during send: ' + JSON.stringify(data));
+    }
     assert(data.frames >= 12 && data.messages && !data.missing && !data.replaced && !data.gap && !data.duplicates,
       'Split send lost composer or message continuity: ' + JSON.stringify(data));
     return data;
   };
+}
+
+export function userInputLines(context) {
+  const providerInput = JSON.parse(context).filter(item => item.role === 'user');
+  const payloads = providerInput.flatMap(item => typeof item.content === 'string' ? [item.content] :
+    Array.isArray(item.content) ? item.content.map(part => part.text).filter(Boolean) : []);
+  return payloads.flatMap(value => value.split('\n'));
 }
 
 // Inspect the final Responses request, including strict provider schemas.
@@ -1237,7 +1304,8 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await chat.locator('.flower-status-panel .tr-share-option').click({ timeout: 4000 });
   await until('explicit sharing in new chat', () => permission.isChecked());
   await toggle.click();
-  await editor.fill('Read the existing terminal from this split.');
+  const splitPrompt = 'hi';
+  await editor.fill(splitPrompt);
   // Use the terminal's actual renderer selection and the same embedded draft.
   const canvas = screen.locator('canvas[data-terminal-semantic-canvas]');
   const cell = await canvas.evaluate((el) => ({
@@ -1285,7 +1353,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   report.palette = palette;
   assert.equal(palette.text, palette.foreground);
   assert.equal(palette.fill, palette.expected);
-  assert.equal(await editor.inputValue(), 'Read the existing terminal from this split.');
+  assert.equal(await editor.inputValue(), splitPrompt);
   await app.screenshot({ path: path.join(output, 'draft.png'), animations: 'disabled' });
   const chatHandle = await editor.elementHandle();
   const shellPane = panel.locator('[data-floe-split-pane="' + id + '"]');
@@ -1295,7 +1363,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
     async () => (await chat.boundingBox()).x < (await screen.boundingBox()).x,
   );
   assert(await chatHandle.evaluate((el) => el.isConnected));
-  assert.equal(await editor.inputValue(), 'Read the existing terminal from this split.');
+  assert.equal(await editor.inputValue(), splitPrompt);
   await closeChat(panel);
   await until(
     'close restores terminal geometry',
@@ -1305,7 +1373,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await direction(app, 'below').click();
   await until(
     'draft retained after close',
-    async () => (await editor.inputValue()) === 'Read the existing terminal from this split.',
+    async () => (await editor.inputValue()) === splitPrompt,
   );
   assert((await size())[1] < starting[1]);
   await trigger.click();
@@ -1319,13 +1387,14 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   );
   state.finished = false;
   state.pending = null;
-  const finishSend = await sampleSplitSend(chat, 'Read the existing terminal from this split.');
-  await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 5000 });
+  await editor.focus();
+  const finishSend = await sampleSplitSend(chat, splitPrompt, true);
+  await editor.press('Enter');
   const first = await until('first split request', () => state.pending);
   report.firstSend = await finishSend();
   report.checks.push('first split send keeps one visible message and the original editor on every frame');
   assert(first.context.includes('terminal_ref=' + id + ' input=true history=false'));
-  assert(first.context.includes('Read the existing terminal from this split.'));
+  assert.equal(userInputLines(first.context).filter(line => line.trim() === splitPrompt).length, 1, 'provider receives the exact short message once');
   assert(first.context.includes('FINISHED-5491-'));
   report.checks.push(
     'one Ask Redi route preserves typed text and submits selected terminal text to the same conversation',
@@ -1380,7 +1449,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await header(back).waitFor({ timeout: 6000 });
   const reopened = back.locator('[data-terminal-redi="' + id + '"]:visible');
   await reopened
-    .getByText('Read the existing terminal from this split.', { exact: true })
+    .getByText(splitPrompt, { exact: true })
     .first()
     .waitFor({ timeout: 9000 });
   await screenAsk(back, again, id);
@@ -1444,7 +1513,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await icon.click();
   await direction(again, edge).click();
   await reopened
-    .getByText('Read the existing terminal from this split.', { exact: true })
+    .getByText(splitPrompt, { exact: true })
     .first()
     .waitFor({ timeout: 8000 });
   report.checks.push('delete populated view, retain live shell and reopen the same conversation');
