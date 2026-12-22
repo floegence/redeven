@@ -19,8 +19,75 @@ import (
 	"github.com/floegence/redeven/internal/portforward/registry"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 	"github.com/google/uuid"
 )
+
+func TestProjectQuestionAccessHTTP(t *testing.T) {
+	ctx := t.Context()
+	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	login, logout := context.WithCancel(ctx)
+	defer logout()
+	cloud := cloudfixture.Association("runtime-one", "remote-env")
+	meta := session.Meta{NamespacePublicID: cloud.NamespacePublicID, EndpointID: cloud.Binding.EnvPublicID, UserPublicID: "owner", CanRead: true, CanWrite: true, CanExecute: true,
+		FloeApp: "com.floegence.redeven.agent", CloudBinding: cloud.Binding.BindingFence, CloudSession: &session.CloudSessionLease{Lifetime: login, Issuer: cloud.CloudOrigin}}
+	owner := meta.PersonalOwner()
+	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Studio"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, request, thread := workspace.Roles[0].ID, uuid.NewString(), uuid.NewString()
+	digest := sha256.Sum256([]byte(thread))
+	if err = store.PrepareThread(ctx, owner, project, role, 1, request, digest[:]); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.BindThread(ctx, owner, project, role, 1, request, thread); err != nil {
+		t.Fatal(err)
+	}
+	binding, _, err := store.Thread(ctx, owner, thread)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := store.PublishQuestion(ctx, owner, binding, "turn", "run", "tool", "effect", projects.Ask{Request: "where", Title: "Directory choice", Fields: []projects.QuestionField{{ID: "dir", Label: "Private destination", Kind: "write"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(viewer session.Meta, scope string, status int) {
+		t.Helper()
+		server, origin := newFSFileTestServer(t, t.TempDir(), viewer, nil)
+		defer server.Close()
+		server.projects = store
+		req := httptest.NewRequest(http.MethodGet, projectPath+"/"+project+"/questions", nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set(projectScopeHeader, scope)
+		out := httptest.NewRecorder()
+		server.serveHTTP(out, req)
+		if out.Code != status || bytes.Contains(out.Body.Bytes(), []byte("Private destination")) != (status == 200) || bytes.Contains(out.Body.Bytes(), []byte(q.Key)) {
+			t.Errorf("question visibility: got %d want %d", out.Code, status)
+		}
+	}
+	check(meta, project, 200)
+	check(meta, uuid.NewString(), 403)
+	viewer := meta
+	viewer.CanWrite = false
+	check(viewer, project, 403)
+	viewer = meta
+	viewer.CanExecute = false
+	check(viewer, project, 403)
+	viewer = meta
+	viewer.RestoredPersonalOwner = &owner
+	check(viewer, project, 403)
+	logout()
+	check(meta, project, 403)
+}
 
 func TestProjectSQLiteAndSharedExtensionsHTTP(t *testing.T) {
 	ctx := t.Context()

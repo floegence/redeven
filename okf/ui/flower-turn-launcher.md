@@ -19,7 +19,7 @@ For [Projects](../architecture/project-questions.md), ordinary chat always uses 
 
 In other hosts, Enter/Send (`SteerAck`) starts idle work or guides active execution at steering boundary. Cmd+Enter (macOS)/Ctrl+Enter queues (`SendAck`). Shift+Enter inserts newline. IME never submits. Localize modes. Both adapters preserve frozen `submission_mode` (legacy queued). Keep structured answer, approval, slash and inline edit separate. Send now uses `SteerQueued` on exact item with idle configuration. Release preparation on confirmed consumption only. `LookupSteer` reconciles cancellation/restart. Floret v7.116.0 withdraws pending authorization preserving dispatched tools, Stop, restrictions and deadlines. `tools.YieldSignal` releases terminal waits only.
 
-Freeze structured answer in transcript receipt. Allow drafting, blocking Send until confirmed. Prioritize canonical questions/approvals. On definite failure restore answer beside retained draft. Hold uncertainty without replay.
+Freeze structured answer in transcript receipt. Allow drafting. Outside Projects block Send until confirmed. Prioritize canonical questions/approvals. On definite failure restore answer beside retained draft. Hold uncertainty without replay.
 
 Reject missing, duplicate, invalid or conflicting IDs (only legacy RPC fills omissions). Goals share outbox. Stage authorized root resources before empty-thread admission. Never replay unknown effects. Localize `floret_context_prefix_drift`, preserve results and offer restore/explicit Retry after canonical confirmation. Floret owns repair/history/work.
 

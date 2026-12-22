@@ -130,7 +130,7 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		return g.handleProjectChannels(w, r, meta, id)
 	}
 	if action == "questions" {
-		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id || meta.RestoredPersonalOwner != nil || (meta.ChannelID == "local-ui" || meta.LocalAppSession) && (meta.LocalEntry == nil || meta.LocalEntry.Current == nil || !meta.LocalEntry.Current()) {
+		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id || !ai.CanAccessProjectQuestions(meta) {
 			return fail(403, "active project login required")
 		}
 		if err := g.projects.ProjectExists(r.Context(), owner, id, true); err != nil {
@@ -156,9 +156,6 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		}
 		if len(parts) != 3 || r.Method != http.MethodPost || uuid.Validate(parts[2]) != nil {
 			return fail(404, "not found")
-		}
-		if !requireSessionPermission(w, meta, requiredPermissionFull) {
-			return true
 		}
 		var reply projects.Reply
 		if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 32<<10), &reply) != nil {

@@ -11,12 +11,18 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+// CanAccessProjectQuestions applies the same live login and execution boundary
+// to question bodies, saved replies and write operations.
+func CanAccessProjectQuestions(meta *session.Meta) bool {
+	return liveInteractivePrincipal(meta)
+}
+
 // Answers are user data on the originating thread. Never translate them to a
 // runtime prompt response, approval, terminal input, or Worker command.
 func (s *Service) AnswerProjectQuestion(ctx context.Context, meta *session.Meta, project, id string, reply projects.Reply) (projects.Question, error) {
 	var empty projects.Question
 	scope, ok := projectThreadScope(ctx)
-	if !ok || !liveInteractivePrincipal(meta) || scope.ProjectID != project || scope.Owner != meta.PersonalOwner() {
+	if !ok || !CanAccessProjectQuestions(meta) || scope.ProjectID != project || scope.Owner != meta.PersonalOwner() {
 		return empty, ErrProjectThreadScope
 	}
 	s.mu.Lock()
@@ -30,7 +36,7 @@ func (s *Service) AnswerProjectQuestion(ctx context.Context, meta *session.Meta,
 	if err != nil || q.State != "saved" {
 		return q, err
 	}
-	if !liveInteractivePrincipal(meta) {
+	if !CanAccessProjectQuestions(meta) {
 		return empty, ErrProjectThreadScope
 	}
 	// The server-only random delivery key survives restarts. SendUserTurn serializes

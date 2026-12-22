@@ -4,6 +4,7 @@ import { Button, Textarea } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, CheckCircle } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
 import { questionText } from '../i18n/locales/projectQuestions';
+import { LocalApiError } from '../services/localApi';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import type { ProjectThread } from './projectConversations';
 
@@ -32,11 +33,14 @@ export function createProjectQuestions(project: () => string, writable: (role:st
   const url = () => '/_redeven_proxy/api/projects/' + project() + '/questions';
   const headers = () => ({'X-Redeven-Project-ID':project()});
   let epoch = 0;
-  createEffect(() => {
-    project();
+  function clearQuestions() {
     epoch++;
     patch(reconcile({}));
     setData({questions:[],attention:[]});
+  }
+  createEffect(() => {
+    project();
+    clearQuestions();
     setFailed(false);
     onCleanup(() => {epoch++;});
   });
@@ -58,7 +62,11 @@ export function createProjectQuestions(project: () => string, writable: (role:st
           setData('attention',reconcile(snapshot.attention,{key:'thread_id'}));
           setFailed(snapshot.attention === null);
         });
-      } catch { if (!abort.signal.aborted) setFailed(true); }
+      } catch (error) {
+        if (abort.signal.aborted) return;
+        if (error instanceof LocalApiError && [401,403,404].includes(error.status)) clearQuestions();
+        setFailed(true);
+      }
       if (!abort.signal.aborted) timer=setTimeout(()=>void read(),5000);
     };
     void read();

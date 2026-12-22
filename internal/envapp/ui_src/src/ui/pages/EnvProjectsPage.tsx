@@ -666,6 +666,11 @@ export default function EnvProjectsPage() {
   // Restoring display restarts CSS keyframes. Settle only workspace entrances
   // before paint, leaving live status, portraits and embedded views alone.
   const pageVisible = useViewActivation().visible;
+  const [foreground, setForeground] = createSignal(!document.hidden);
+  const onVisibility = () => setForeground(!document.hidden);
+  document.addEventListener('visibilitychange', onVisibility);
+  onCleanup(() => document.removeEventListener('visibilitychange', onVisibility));
+  const watchingWork = createMemo(() => pageVisible() && foreground());
   createEffect(on(pageVisible, visible => {
     if (!visible) return;
     for (const animation of page.getAnimations({subtree:true})) {
@@ -1062,9 +1067,12 @@ export default function EnvProjectsPage() {
 
   let refreshWork: (() => void) | undefined;
   createEffect(() => {
-    const id = selected(); const session = access();
+    selected(); access();
     setWorkers(undefined); setItems([]); setItemsLoaded(false); setItemsFailed(false); setWorkerFailed(false); setStopPending([]); setStopFailed('');
-    if (!id || session?.phase !== 'ready') return;
+  });
+  createEffect(() => {
+    const id = selected(); const session = access();
+    if (!id || session?.phase !== 'ready' || !watchingWork()) return;
     const abort = new AbortController(); let timer: ReturnType<typeof setTimeout>;
     let loading = false;
     const load = async () => {
@@ -1331,8 +1339,12 @@ export default function EnvProjectsPage() {
     focusConversation();
   });
   const labels = () => questionText[i18n.locale()];
-  const questions = createProjectQuestions(() => access()?.phase==='ready' ? selected() : '',
-    id => canExecute() && team().some(member=>member.id===id && !member.disabled), pageVisible);
+  const questionProject = createMemo(() => {
+    const permissions = env.env()?.permissions;
+    return access()?.phase === 'ready' && permissions?.can_read && permissions.can_write && permissions.can_execute ? selected() : '';
+  });
+  const questions = createProjectQuestions(questionProject,
+    id => canExecute() && team().some(member=>member.id===id && !member.disabled), watchingWork);
   const waiting = createMemo(() => new Set([
     ...questions.open().map(q=>q.work_item_id), ...questions.attention().map(t=>t.work_item_id),
   ].filter(Boolean)));
@@ -1362,7 +1374,7 @@ export default function EnvProjectsPage() {
     const label = () => [labels().status,count() ? String(count()) : '',unread() ? workProgress[i18n.locale()].unread : ''].filter(Boolean).join(' · ');
     return <button type="button" class="pr-icon pr-worker-status flower-thread-status-toggle flower-header-icon-button"
       aria-expanded={expanded()} aria-controls={expanded() ? panels.runsID : undefined} title={label()} aria-label={labels().status} aria-description={label()}
-      onClick={()=>expanded()?panels.collapse():showWorkers()} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();showWorkers();}}}>
+      onClick={()=>expanded() && !inspected() ? panels.collapse() : showWorkers()} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();showWorkers();}}}>
       <FlowerThreadStatusIcon/>
       <Show when={count()} fallback={<Show when={unread()} fallback={<Show when={workers()?.length}><span class="pr-status-running"/></Show>}><span class="pr-status-unread"/></Show>}>
         <small aria-hidden="true">{count()>99?'99+':count()}</small>

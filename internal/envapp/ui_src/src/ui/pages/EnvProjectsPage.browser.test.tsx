@@ -89,6 +89,7 @@ const replies: unknown[] = [];
 const runningWorker = { work_id: 'worker-1', work_item_id: mobileItem.work_item_id, role_id: roleDeveloper.id, thread_id: 'thread-c', worker_agent_id: 'claude_code', task: 'Review navigation', status: 'running' };
 let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?: {phase: string; since_ms: number} }> = [runningWorker];
 let workLoads = 0;
+let questionLoads = 0;
 let workerStatus = 200;
 let runRequests: string[] = [];
 let handoffs: {turn_id:string; run_id:string; work_item_id:string; work_id:string; worker_agent_id:string; status:string}[] = [];
@@ -217,7 +218,7 @@ function bind() {
         if (route === '/worker-1/1') return json({sealed:true,complete:true,last_seq:2,chunks:[{seq:2,text:' · second part'}]});
         throw new Error('Unexpected output cursor');
       }
-      if (path.endsWith('/questions')) return json({questions:question?[question]:[],attention:[]});
+      if (path.endsWith('/questions')) { questionLoads++; return json({questions:question?[question]:[],attention:[]}); }
       if (path.endsWith('/questions/pending') && init?.method==='POST') {
         expect(new Headers(init.headers).get('X-Redeven-Project-ID')).toBe(projectID);
         replies.push(JSON.parse(String(init.body)));
@@ -374,7 +375,7 @@ afterEach(() => {
   mcpUnavailable = false;
   workerRows = [runningWorker];
   handoffs = [];
-  question=undefined; replies.length=0;
+  question=undefined; replies.length=0; questionLoads=0;
   workLoads = 0; workerStatus = detailStatus = libraryStatus = 200; detailGate = undefined; libraryRows = undefined;
   workItems = initialItems;
   projectWrites = []; createGate = undefined; createStatus = 200;
@@ -526,6 +527,19 @@ it('keeps the role conversation independent of parallel work and later follow-up
   expect(createBody).toBeUndefined();
 });
 
+it('pauses the Worker and question snapshots while hidden and refreshes both on return', async () => {
+  const [activity,select]=createSignal('projects');
+  seedSelection(); mount(1280,undefined,activity);
+  await expect.poll(()=>Math.min(workLoads,questionLoads)).toBeGreaterThan(0);
+  const before=[workLoads,questionLoads];
+  select('applications');
+  await new Promise(resolve=>setTimeout(resolve,5300));
+  expect([workLoads,questionLoads]).toEqual(before);
+  select('projects');
+  await expect.poll(()=>workLoads).toBeGreaterThan(before[0]);
+  await expect.poll(()=>questionLoads).toBeGreaterThan(before[1]);
+},15000);
+
 it.each([1280,320])('shares a pending question with its Worker and keeps chat available at %ipx',async width=>{
   const first={...mobileItem,role_id:roleArchitect.id,latest_thread_id:'thread-a',last_run_id:'worker-1'};
   workItems=[first,initialItems[1]];
@@ -534,7 +548,8 @@ it.each([1280,320])('shares a pending question with its Worker and keeps chat av
       {id:'location',label:'Where?',kind:'select_or_write',options:[{id:'default',label:'Local folder'}]},
       {id:'contents',label:'Which files?',kind:'select',options:[{id:'new',label:'Start empty'}]},
     ]};
-  await page.viewport(width,780);seedSelection();mount(width);
+  const [writable,setWritable]=createSignal(true);
+  await page.viewport(width,780);seedSelection();mount(width,writable);
   const chat=page.getByRole('textbox',{name:'Project draft'});
   await chat.fill('Keep this draft');
   const card=page.getByRole('region',{name:'Choose destination'});
@@ -557,8 +572,15 @@ it.each([1280,320])('shares a pending question with its Worker and keeps chat av
   await panel.getByRole('button',{name:'Submit answers'}).click();
   await expect.element(panel.getByText('Answered')).toBeVisible();
   expect(replies).toEqual([{answers:[{id:'location',text:'calculator-standalone'},{id:'contents',option_id:'new'}]}]);
-  await page.getByRole('button',{name:'Worker status',exact:true}).click();
+  const status=page.getByRole('button',{name:'Worker status',exact:true});
+  await status.click();
+  await expect.element(panel.getByText(first.goal,{exact:true})).toBeVisible();
+  await expect.element(status).toHaveAttribute('aria-expanded','true');
+  await status.click();
+  await expect.element(status).toHaveAttribute('aria-expanded','false');
   await expect.element(chat).toHaveValue('Keep this draft');
+  setWritable(false);
+  await expect.element(card).not.toBeInTheDocument();
 });
 
 it('opens the exact dispatched attempt from a handoff without moving the conversation', async () => {
