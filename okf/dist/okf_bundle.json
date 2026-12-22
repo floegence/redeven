@@ -203,8 +203,8 @@
               "roles",
               "ui"
             ],
-            "summary": "Projects owns the identity and opening of each role conversation. Share Redi history, input, setup actions and recovery, not the general assistant home. [Workspace navigation](project-interaction.md) owns selection and panel layout.",
-            "section_count": 2
+            "summary": "Projects owns the identity and opening of each role conversation. Managers and specialists can greet users and link to relevant work before the first message. Role chats share Redi history, input, setup actions and recovery while keeping their own opening in place of the general assistant home.",
+            "section_count": 3
           },
           {
             "concept_id": "architecture.project-sources",
@@ -15306,8 +15306,8 @@
         "title": "Project role profiles and conversation openings",
         "type": "Interaction Contract"
       },
-      "body_length": 3556,
-      "summary": "Projects owns the identity and opening of each role conversation. Share Redi history, input, setup actions and recovery, not the general assistant home. [Workspace navigation](project-interaction.md) owns selection and panel layout.",
+      "body_length": 3799,
+      "summary": "Projects owns the identity and opening of each role conversation. Managers and specialists can greet users and link to relevant work before the first message. Role chats share Redi history, input, setup actions and recovery while keeping their own opening in place of the general assistant home.",
       "sections": [
         {
           "id": "contract",
@@ -15317,6 +15317,13 @@
           "char_count": 3015
         },
         {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "[Workspace navigation](project-interaction.md) owns selection and panel layout. A role opening is local display text. It grants no permissions and sends no message.",
+          "char_count": 164
+        },
+        {
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
@@ -15324,7 +15331,7 @@
           "char_count": 270
         }
       ],
-      "snippet": "Projects owns the identity and opening of each role conversation. Share Redi history, input, setup actions and recovery, not the general assistant home. [Workspace navigation](project-interaction.md) owns selection and panel layout.",
+      "snippet": "Projects owns the identity and opening of each role conversation. Managers and specialists can greet users and link to relevant work before the first message. Role chats share Redi history, input, setup actions and recovery while keeping th",
       "links": [
         {
           "label": "Workspace navigation",
@@ -29504,5 +29511,5 @@
       ]
     }
   ],
-  "source_sha256": "04bc8175d34a45be38018e9743026f37aa793f9ff338f05680a602c11e131f8d"
+  "source_sha256": "b489d00fcf27f8a675504ea6178526ddc8dc19d01ef32f46b6541cabac6245a9"
 }

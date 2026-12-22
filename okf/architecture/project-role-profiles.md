@@ -7,7 +7,7 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Projects owns the identity and opening of each role conversation. Share Redi history, input, setup actions and recovery, not the general assistant home. [Workspace navigation](project-interaction.md) owns selection and panel layout.
+Projects owns the identity and opening of each role conversation. Managers and specialists can greet users and link to relevant work before the first message. Role chats share Redi history, input, setup actions and recovery while keeping their own opening in place of the general assistant home.
 
 # Contract
 
@@ -28,6 +28,10 @@ Start blank or retain separate localized drafts per specialist template. Reserve
 Keep portraits transparent and unframed. An empty avatar shows Redi in a jacket and tie for managers, neutral otherwise, regardless of name. Use the shared articulated portrait. Greet on arrival or focus, listen to drafts and follow the active manager conversation's confirmed Redi scene. Celebrate a witnessed completion once, not on opening history. Only the avatar picker rehearses work gestures. Idle glances and adjusting the tie never indicate work. Pause during drag and resize; stay still for reduced motion or forced colors.
 
 Keep historical flower keys, clay-default and pixel-default. Pair 3D and pixel styles for specialists, portraits, animals and objects. Preserve identity on style change. Search localized names and specialties; shuffle within style and collection, excluding the current portrait. Escape clears search then preview. Save to persist. Avatar changes update pinned chats and Project revision, not role version or grants.
+
+# Boundaries
+
+[Workspace navigation](project-interaction.md) owns selection and panel layout. A role opening is local display text. It grants no permissions and sends no message.
 
 # Evidence
 
