@@ -21,6 +21,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [Project workspaces and Redi scope](architecture/project-workspaces.md)
 - [Project manager and specialist assignments](architecture/project-management.md)
 - [Project workspace interaction](architecture/project-interaction.md)
+- [Project role profiles and conversation openings](architecture/project-role-profiles.md)
 - [Project repositories, Materials and shared resources](architecture/project-sources.md)
 - [Project message channels](architecture/project-channels.md)
 - [Project task Worker routing and models](architecture/project-worker-routing.md)

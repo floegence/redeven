@@ -685,6 +685,7 @@ it('preserves separate role template drafts and retries only the chosen profile 
   const submit = dialog.getByRole('button', {name:'Add role', exact:true});
   const name = dialog.getByRole('textbox', {name:'Name'});
   const soul = dialog.getByRole('textbox', {name:'SOUL.md'});
+  const greeting = dialog.getByRole('textbox', {name:'Opening message'});
   await expect.element(submit).toBeDisabled();
   const redi = dialog.getByRole('checkbox',{name:/Redi Worker/});
   await expect.element(redi).toBeChecked();
@@ -696,6 +697,8 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(name).toHaveValue('System architect');
   expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon]')?.getAttribute('data-icon')).toBe('architect');
   await name.fill('Release architect');
+  await expect.element(greeting).toHaveValue('Which design decision should we explore? I’ll arrange a comparison of the options and risks.');
+  await greeting.fill('Which release are we planning?');
   await soul.fill('Trace the change and verify rollback.');
   await dialog.getByRole('button', {name:'Choose avatar'}).click();
   const gallery = page.getByRole('dialog', {name:'Choose avatar'});
@@ -712,11 +715,13 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeChecked();
   await templates.getByRole('radio', {name:'Blank role'}).click();
   await expect.element(name).toHaveValue('My blank draft');
+  await expect.element(greeting).toHaveValue('');
   await expect.element(redi).not.toBeChecked();
   await expect.element(soul).toHaveValue('');
   await expect.element(submit).toBeDisabled();
   await templates.getByRole('radio', {name:'System architect'}).click();
   await expect.element(name).toHaveValue('Release architect');
+  await expect.element(greeting).toHaveValue('Which release are we planning?');
   await expect.element(soul).toHaveValue('Trace the change and verify rollback.');
   await expect.element(dialog.getByText('Front-end engineer', {exact:true})).toBeVisible();
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).toBeChecked();
@@ -730,7 +735,7 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', {name:'Release architect', exact:true})).toBeVisible();
   expect(roleBody).toEqual(failedRequest);
-  expect(roleBody).toEqual({name:'Release architect', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['redi','codex'], mcp_connections:[{id:'docs',revision:3}]});
+  expect(roleBody).toEqual({name:'Release architect', greeting:'Which release are we planning?', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['redi','codex'], mcp_connections:[{id:'docs',revision:3}]});
   expect(page.getByRole('button', {name:'Release architect', exact:true}).element().querySelector('[data-portrait="portrait-011"]')).not.toBeNull();
   expect(createBody).toBeUndefined();
 });
@@ -806,7 +811,7 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
   expect(dialog.getByRole('button', {name:'选择头像'}).element().getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
   await page.screenshot({element:dialog.element()});
   await dialog.getByRole('button', {name:'添加角色',exact:true}).click();
-  await expect.poll(() => roleBody).toEqual({name:role, avatar:'operations', soul:content, request_id:expect.any(String), revision:4});
+  await expect.poll(() => roleBody).toEqual({name:role, avatar:'operations', greeting:'哪个服务需要关注？我来协调排查，跟进验证结果。', soul:content, request_id:expect.any(String), revision:4});
   expect(createBody).toBeUndefined();
 });
 

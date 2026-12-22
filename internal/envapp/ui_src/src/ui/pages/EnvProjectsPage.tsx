@@ -9,7 +9,7 @@ import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink,
 import { runText } from '../i18n/locales/projectRuns';
 import { conversationTitle, projectConversations, type ProjectThread } from './projectConversations';
 import { ProjectRuns } from './ProjectRuns';
-import { createWorkerHandoffs } from './ProjectWorkerHandoffs';
+import { createWorkerHandoffs, ProjectWorkLink } from './ProjectWorkerHandoffs';
 import { ProjectThreadOptions, type ThreadPreferences } from './ProjectThreadOptions';
 import { ProjectWorkList } from './ProjectWorkList';
 import { createProjectPanels, ProjectShortcuts } from './ProjectPanels';
@@ -188,6 +188,7 @@ function ScopedExecution(props: { project: string; item: WorkItem; writable: boo
     controlledThread: true,
     get scope() { return 'project:' + props.project + ':execution:' + props.item.latest_thread_id; },
     get threadID() { return props.item.latest_thread_id; },
+    renderEmpty: ({setup}) => <div class="pr-role-start">{props.writable && setup}</div>,
     get fullAccessScope() { return {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')}; },
     allowFork: false,
     render: parts => <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
@@ -274,6 +275,53 @@ function ProjectWorkFacts(props: {
   </section>;
 }
 
+function ProjectRoleStart(props: {
+  role: ProjectRoleIdentity;
+  name: string;
+  scene: RediScene;
+  primary: boolean;
+  item?: WorkItem;
+  items: WorkItem[];
+  readOnly: boolean;
+  setup?: JSX.Element;
+  inspect: (work: WorkItem) => void;
+}) {
+  const i18n = useI18n();
+  const label = createUniqueId();
+  const greeting = () => {
+    if (props.readOnly) return i18n.t('projectIntro.readOnly');
+    if (props.item) return i18n.t('projectIntro.followUp');
+    return props.role.greeting || i18n.t(props.role.manager ? 'projectIntro.manager' : 'projectIntro.specialist');
+  };
+  const attention = ['waiting_user','waiting_approval','review','failed','interrupted'];
+  const priority = (item: WorkItem) => {
+    const state = workState(item);
+    if (item.user_editing || attention.includes(state)) return 0;
+    return activeRunStatuses.has(state) || state === 'queued' ? 1 : 2;
+  };
+  const relevant = createMemo(() => {
+    if (props.item) return [props.item];
+    if (!props.primary || props.readOnly) return [];
+    return props.items.filter(work => (props.role.manager || work.role_id === props.role.id)
+      && work.status !== 'verified' && work.status !== 'cancelled')
+      .sort((left,right) => priority(left) - priority(right)).slice(0,2);
+  });
+  return <section class="pr-role-start" aria-labelledby={label}>
+    <div class="pr-role-start-heading">
+      <RoleMark avatar={props.role.avatar} manager={props.role.manager} greeting scene={props.scene} />
+      <strong id={label} dir="auto">{props.name}</strong>
+    </div>
+    <p dir="auto">{greeting()}</p>
+    <Show when={relevant().length}>
+      <div class="pr-handoffs" role="group" aria-label={i18n.t('projectWork.title')}>
+        <For each={relevant()}>{work => <ProjectWorkLink goal={work.goal} state={workState(work)} status={workLabel(i18n,work)}
+          agent={work.queued_worker?.worker_agent_id || work.last_worker_agent_id} open={() => props.inspect(work)} />}</For>
+      </div>
+    </Show>
+    {!props.readOnly && props.setup}
+  </section>;
+}
+
 function ProjectFlowerConversation(props: {
   primary: boolean;
   terminalTarget?: TerminalTarget;
@@ -346,8 +394,8 @@ function ProjectFlowerConversation(props: {
     if (mounted && source === selection()) props.onThreadAccepted(result.thread.thread_id);
     return result.thread.thread_id;
   };
-  const managerDraft = () => !!props.role?.manager && !props.thread && !props.item && !props.readOnly;
-  const kickoff = () => managerDraft() && props.workCount === 0;
+  const startReady = createMemo(() => !props.primary || props.readOnly || props.workCount !== undefined || props.itemsFailed);
+  const kickoff = createMemo(() => props.role?.manager && props.primary && !props.thread && !props.readOnly && props.workCount === 0);
   const brief = () => props.description.trim();
   const channelProject = () => props.active && props.channels && !props.readOnly && env.env()?.permissions?.can_execute ? props.projectID : '';
   let openChannels: (() => void) | undefined;
@@ -409,7 +457,7 @@ function ProjectFlowerConversation(props: {
         <RoleMark manager avatar={props.role?.avatar} greeting scene={managerScene()} />
         <h2 id={heading}>{i18n.t('projectKickoff.heading', {project:props.projectName})}</h2>
       </div>
-      <p>{mode === 'setup' ? i18n.t('projectKickoff.organize') : i18n.t(brief() ? 'projectKickoff.withBrief' : 'projectKickoff.guide', {role:roleName()})}</p>
+      <p>{mode === 'setup' ? i18n.t('projectKickoff.organize') : props.role?.greeting || i18n.t(brief() ? 'projectKickoff.withBrief' : 'projectKickoff.guide', {role:roleName()})}</p>
       {sources(<Show when={mode === 'chat' && !hasDraft()}>
         <button type="button" class="pr-starter" onClick={draftPlan}>
           <Pencil size={15} />{i18n.t(brief() ? 'projectKickoff.fromBrief' : 'projectKickoff.clarify')}
@@ -418,25 +466,6 @@ function ProjectFlowerConversation(props: {
       {setup}
     </section>;
   };
-  const managerWelcome = createMemo(() => {
-    if (!managerDraft()) return;
-    if (kickoff()) return welcome('chat');
-    if (!props.workCount) return;
-    return <div class="pr-manager-welcome pr-enter">
-      <div>
-        <RoleMark manager avatar={props.role?.avatar} greeting scene={managerScene()} />
-        <h2>{props.projectName}</h2>
-        <p>{i18n.t('projectIntro.authority')}</p>
-        <For each={['progress','team','review'] as const}>{(key, index) => {
-          const Icon = [Layers, User, CheckCircle][index()];
-          const prompt = () => i18n.t(`projectIntro.${key}`);
-          return <button type="button" disabled={hasDraft()} onClick={() => compose(prompt())}>
-            <Icon size={16} /><span>{prompt()}</span><ChevronRight size={14} />
-          </button>;
-        }}</For>
-      </div>
-    </div>;
-  });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
     renderTurnAttachment: createWorkerHandoffs({
@@ -449,8 +478,12 @@ function ProjectFlowerConversation(props: {
     get allowFork() { return !props.readOnly; },
     get scope() { return scope(); },
     get threadID() { return props.thread?.thread_id; },
-    get emptyContent() { return managerWelcome(); },
-    renderSetup: setup => kickoff() ? welcome('setup', setup) : setup,
+    renderEmpty: ({needsSetup,setup}) => {
+      if (!props.role || !startReady()) return null;
+      if (kickoff()) return welcome(needsSetup ? 'setup' : 'chat', setup);
+      return <ProjectRoleStart role={props.role} name={roleName()} scene={managerScene()} primary={props.primary}
+        item={props.item} items={props.itemsFailed ? [] : props.items} inspect={props.openWork} readOnly={props.readOnly} setup={setup} />;
+    },
     get request() { const current = suggestion(); return current?.scope === embedded.scope ? current : undefined; },
     onDraftPresence: present => {setHasDraft(present); if (present) setSuggestion(undefined);},
     get repositories() { return props.repositories; },
@@ -461,7 +494,7 @@ function ProjectFlowerConversation(props: {
     },
     render: renderConversation,
   };
-  const title = () => props.primary ? roleName() : conversationTitle(props.thread, props.item?.goal || roleName());
+  const title = () => props.primary ? roleName() : conversationTitle(props.thread, roleName());
   const railContext = () => props.sidebar.visibleRow() === (props.thread && !props.primary ? 'thread' : 'role');
   return <div class="pr-conversation">
     <header class="pr-conversation__head">
@@ -481,11 +514,11 @@ function ProjectFlowerConversation(props: {
             inspect={(role,source,goal) => setDelivery({scope:embedded.scope,role,source,goal,repository:'',model:activeParts()?.modelID?.() ?? ''})} />}</Show></div>
           {props.revealPanel()}
         </div>
-        <Show when={props.role?.disabled || props.linked.length || props.item}><div class="pr-meta">
+        <Show when={props.role?.disabled || props.linked.length}><div class="pr-meta">
           <Show when={props.role?.disabled}><span class="pr-status">{i18n.t('projectManager.disabled')}</span></Show>
-          <Show when={props.linked.length || props.item}>
-            <button type="button" class="pr-criteria-toggle" onClick={() => props.inspect(props.item ? [props.item] : props.linked)}>
-              <Layers size={14}/>{i18n.t('projectWork.title')} · {props.item ? 1 : props.linked.length}<ChevronRight size={12}/>
+          <Show when={props.linked.length}>
+            <button type="button" class="pr-criteria-toggle" onClick={() => props.inspect(props.linked)}>
+              <Layers size={14}/>{i18n.t('projectWork.title')} · {props.linked.length}<ChevronRight size={12}/>
             </button>
           </Show>
         </div></Show>

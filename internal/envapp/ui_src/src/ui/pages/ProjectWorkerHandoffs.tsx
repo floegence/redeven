@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
-import { ChevronDown, ChevronRight } from '@floegence/floe-webapp-core/icons';
+import { ChevronDown, ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
 import { runText } from '../i18n/locales/projectRuns';
 import { fetchSessionJSON } from '../services/sessionHTTP';
@@ -22,6 +22,30 @@ type Options = {
   status: (state: string) => string;
   inspect: (items: WorkItem[], attempt: string) => void;
 };
+
+export function ProjectWorkLink(props: {
+  goal: string;
+  agent?: string;
+  state: string;
+  status: string;
+  selectedAttempt?: boolean;
+  open: () => void;
+}) {
+  const attempt = () => props.selectedAttempt !== undefined;
+  const label = () => [props.agent && projectWorkerName(props.agent), props.goal, props.status].filter(Boolean).join(' · ');
+  return <button type="button" class="pr-work-link" classList={{'pr-handoff':attempt()}} data-state={props.state}
+    title={attempt() ? label() : props.goal} aria-label={label()} aria-pressed={props.selectedAttempt} onClick={props.open}>
+    <span class="pr-run-mark" aria-hidden="true"><Show when={props.agent} fallback={<Layers size={15} />}>
+      {agent => <ProjectWorkerMark agent={agent()} />}
+    </Show></span>
+    <span class="pr-handoff-goal" dir="auto">{props.goal}</span>
+    <span class="pr-handoff-status" aria-hidden="true">
+      <Show when={attempt() || props.state === 'running'}><ProjectWorkerStatusIcon state={props.state} /></Show>
+      <span>{props.status}</span>
+    </span>
+    <ChevronRight class="pr-handoff-arrow" size={14} aria-hidden="true" />
+  </button>;
+}
 
 export function createWorkerHandoffs(options: Options) {
   const i18n = useI18n();
@@ -68,21 +92,11 @@ export function createWorkerHandoffs(options: Options) {
     const item = () => items().get(row.work_item_id);
     const state = () => (unavailable() || options.unavailable()) && ['queued','running','accepted'].includes(row.status) ? 'unknown' : row.status;
     const status = () => state() === 'completed' ? labels().finished : options.status(state());
-    const agent = () => projectWorkerName(row.worker_agent_id);
-    const label = () => [agent(), item()?.goal, status()].join(' · ');
-    return <button type="button" class="pr-handoff" data-state={state()} title={label()} aria-label={label()}
-      aria-pressed={options.selected() === row.work_id} onClick={() => {
+    return <ProjectWorkLink goal={item()?.goal ?? ''} state={state()} status={status()} agent={row.worker_agent_id}
+      selectedAttempt={options.selected() === row.work_id} open={() => {
         const work = item();
         if (work) options.inspect([work], row.work_id);
-      }}>
-      <span class="pr-run-mark" aria-hidden="true"><ProjectWorkerMark agent={row.worker_agent_id} /></span>
-      <span class="pr-handoff-goal" dir="auto">{item()?.goal}</span>
-      <span class="pr-handoff-status" aria-hidden="true">
-        <ProjectWorkerStatusIcon state={state()} />
-        <span>{status()}</span>
-      </span>
-      <ChevronRight class="pr-handoff-arrow" size={14} aria-hidden="true" />
-    </button>;
+      }} />;
   }
   return (thread: string, turn: string, run: string) => {
     const rows = createMemo(() => thread === options.thread() ? groups().get(run)?.filter(row => row.turn_id === turn) ?? [] : []);

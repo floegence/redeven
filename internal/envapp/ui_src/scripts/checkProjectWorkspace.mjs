@@ -82,6 +82,7 @@ async function checkManagerReference() {
     const payload = JSON.parse(body);
     const input = payload.messages ?? payload.input ?? [];
     const messages = JSON.stringify(input);
+    if (messages.includes('How shall we coordinate ')) coordination.mixed = true;
     const isTitle = body.includes('You generate concise thread titles');
     const plain = messages.includes(question);
     const title = messages.includes(approve) ? 'Verify reports' : messages.includes(release) ? 'Release review' : plain ? 'First release' : 'Studio conversation';
@@ -290,7 +291,8 @@ async function checkManagerReference() {
     await page.screenshot({path:path.join(reports,'manager-receipt.png')});
     result.checks.push('Two linked directories, @ mention, scoped thread and exact checkout delivered to a loopback provider in one role turn');
     await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
-    await expect(project().locator('.pr-kickoff')).toBeVisible();
+    await expect(project().locator('.pr-role-start')).toBeVisible();
+    await expect(project().locator('.pr-kickoff, .pr-role-start button, .flower-empty-state')).toHaveCount(0);
     await expect(project().locator('.pr-repository')).toHaveCount(0);
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
     await expect(composer).toHaveValue('');
@@ -443,7 +445,7 @@ async function checkManagerReference() {
     assert.equal(channelRequests,2);
     result.checks.push('Role question replaces progress, the submitted answer resumes one aligned turn and stays before the final reply with the process folded or expanded');
     await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
-    await expect(project().locator('.pr-kickoff')).toBeVisible();
+    await expect(project().locator('.pr-role-start')).toBeVisible();
     await composer.fill(development);
     const submit = project().locator('[data-flower-primary-action="send"]');
     const initialSend = await submit.boundingBox();
@@ -459,7 +461,7 @@ async function checkManagerReference() {
     await expect(submit).toBeVisible();
     const reviewSend = await submit.boundingBox();
     assert.ok(Math.abs(initialSend.x - reviewSend.x) <= 1, 'Send moved horizontally between welcome and review');
-    await expect(project().locator('.pr-kickoff')).toHaveCount(0);
+    await expect(project().locator('.pr-role-start, .pr-kickoff')).toHaveCount(0);
     await expect(page.locator('.flower-context-heading')).not.toBeVisible();
     await page.screenshot({path:path.join(reports,'delivery-blocked.png')});
     await button(review,'Decline').click();
@@ -470,15 +472,28 @@ async function checkManagerReference() {
     result.checks.push('Real role proposal, uncommitted directory blocked, declined without dispatch or draft loss');
     result.coordination = coordination;
     await createProject('Coordination');
+    const beforeOpening = seen.length;
     for (const member of team) {
       await button(project(),'Add role').click();
       await input(dialog(),'Name').fill(member.name);
       await input(dialog(),'SOUL.md').fill(member.profile);
+      const greeting = 'How shall we coordinate ' + member.name + ' work?';
+      await input(dialog(),'Opening message').fill(greeting);
       await expect(dialog().getByRole('checkbox',{name:/Redi Worker/})).toBeChecked();
       await button(dialog(),'Add role').click();
       await expect(dialog()).toHaveCount(0);
-      await expect(project().locator('.pr-role-button').filter({hasText:member.name})).toBeVisible();
+      const role = project().locator('.pr-role-button').filter({hasText:member.name});
+      await role.click();
+      const start = project().locator('.pr-role-start');
+      await expect(start).toContainText(greeting);
+      await expect(start).not.toContainText(member.profile);
+      await expect(project().locator('.flower-empty-state, .flower-thread-empty, .flower-new-working-directory')).toHaveCount(0);
+      await expect(composer).toHaveValue('');
+      await expect(project().locator('.pr-thread > .pr-work')).toHaveCount(0);
     }
+    assert.equal(seen.length, beforeOpening);
+    await page.screenshot({path:path.join(reports,'specialist-opening.png'), animations:'disabled'});
+    result.checks.push('Switching specialists shows only their saved opening, without a model turn, history entry or checkout prompt');
     await project().locator('.pr-role-button').filter({hasText:'Manager Redi'}).click();
     const enable = async () => {
       const trigger = project().locator('button.flower-permission-trigger:visible');
@@ -640,6 +655,10 @@ async function checkManagerReference() {
     await page.screenshot({path:path.join(reports,'handoffs-completed.png'),animations:'disabled'});
     await button(panel,'Continue in a new conversation').click();
     await expect(cards).toHaveCount(0);
+    const continuation = transcript.locator('.pr-role-start .pr-work-link');
+    await expect(continuation).toHaveCount(1);
+    await expect(continuation).toContainText(dispatches[0].goal);
+    await expect(continuation).not.toContainText(dispatches[1].goal);
     await mainRole.click();
     await expect(cards).toHaveCount(2);
     await expect(composer).toHaveValue('Draft beside the execution');

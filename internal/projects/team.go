@@ -17,6 +17,26 @@ import (
 
 const ManagerName = "Manager Redi"
 
+var schema = func() map[string]string {
+	current := maps.Clone(schemaV27)
+	current["project_role_greetings"] = `CREATE TABLE project_role_greetings (project_id TEXT NOT NULL, role_id TEXT NOT NULL, greeting TEXT NOT NULL, PRIMARY KEY(project_id,role_id), FOREIGN KEY(project_id,role_id) REFERENCES project_team(project_id,role_id))`
+	return current
+}()
+
+func createRoleGreetings(tx *sql.Tx) error {
+	_, err := tx.Exec(schema["project_role_greetings"])
+	return err
+}
+
+func setRoleGreeting(ctx context.Context, tx *sql.Tx, project, role, greeting string) error {
+	if greeting == "" {
+		_, err := tx.ExecContext(ctx, `DELETE FROM project_role_greetings WHERE project_id=? AND role_id=?`, project, role)
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO project_role_greetings(project_id,role_id,greeting) VALUES(?,?,?) ON CONFLICT(project_id,role_id) DO UPDATE SET greeting=excluded.greeting`, project, role, greeting)
+	return err
+}
+
 func CreatedRoleID(project, request string) string {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("project-role\x00"+project+"\x00"+request)).String()
 }

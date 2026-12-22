@@ -579,7 +579,7 @@ func TestProjectWorkerActivityMigrationV26(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec("DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
+	if _, err := store.db.Exec("DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

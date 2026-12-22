@@ -679,7 +679,7 @@ export type FlowerEmbeddedConversation = Readonly<{
   request?: Readonly<{ nonce: number; prompt?: string; context?: FlowerPageContextSnapshot }>;
   placeholder?: string;
   emptyContent?: JSX.Element;
-  renderSetup?: (setup?: JSX.Element) => JSX.Element;
+  renderEmpty?: (state: { needsSetup: boolean; setup?: JSX.Element }) => JSX.Element;
   composerContext?: JSX.Element;
   /** The terminal workspace owns the pane and can reveal it without a second viewport. */
   locateTerminal?: (sessionID: string) => void;
@@ -15686,17 +15686,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // Keep the first greeting stable across that handoff, even on a slow host.
   const firstDraft = createMemo<boolean>(initial => initial && !selectedThreadID() && !threads().length, true);
   const welcomeScene = () => untrack(firstDraft) ? 'hello' as const : 'peek' as const;
+  const setupWelcome = (inline: boolean) => <FlowerSetupWelcome inline={inline} welcomeScene={welcomeScene} copy={copy()}
+    actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
+    onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} />;
   const selectedThreadFallbackState = () => {
     if (selectedThreadLoadFailed()) return null;
+    const host = props.embeddedConversation;
+    if (host?.renderEmpty) {
+      if (selectedThreadLoading() || selectedThreadDetailPending() || pendingThreadSelection() || threadLoadError()) return null;
+      if (host.controlledThread && trimString(host.threadID) !== trimString(selectedThreadID())) return null;
+      if (warmupCanReplaceTranscript()) return warmupPanel();
+      return host.renderEmpty({needsSetup: needsSetup(), setup: showSetupWelcome() ? setupWelcome(true) : undefined});
+    }
     if (selectedThread()) return threadEmptyState();
     if (selectedThreadLoading() || selectedThreadID()) return null;
     if (!needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.emptyContent) return props.embeddedConversation.emptyContent;
-    if (showSetupWelcome() || (needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.renderSetup)) {
-      const setup = showSetupWelcome() ? <FlowerSetupWelcome welcomeScene={welcomeScene} copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
-        onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} /> : undefined;
-      const content = props.embeddedConversation?.renderSetup?.(setup) ?? setup;
-      if (content) return content;
-    }
+    if (showSetupWelcome()) return setupWelcome(false);
     if (headerIsland() && !warmupCanReplaceTranscript()) return null;
     return warmupCanReplaceTranscript()
       ? warmupPanel()

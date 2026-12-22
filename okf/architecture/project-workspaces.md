@@ -29,6 +29,8 @@ PATCH /_redeven_proxy/api/projects/{id}/extensions (schema 12) requires matching
 
 Fork a role conversation only within its authenticated Project. Prepare the source thread, answer and title under the original request key. Pin the same role version. Copy ordinary work links at first binding, not on replay. Keep restricted execution separate. A retry reuses the destination. Forking never dispatches work.
 
+Schema 28 stores optional role greetings separately from versioned instructions. Migrate existing teams without inventing greetings. A role change can set one line of up to 240 characters, clear it with an empty string or preserve it by omission. Display-only updates advance the Project revision without changing role version, primary binding or authority. Return greetings in the workspace, not in pinned role instructions.
+
 ## Role delegation and receipts
 
 Project managers and specialists coordinate, not execute. Clarification, progress, decisions and project administration need no Worker. Delegate research, source analysis, writing, review, implementation and testing. If blocked, explain the missing authority or capability; never fall back to doing the task in the role. SOUL.md cannot override this policy.

@@ -8,7 +8,7 @@ import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { ProjectManagerRedi } from '../icons/ProjectManagerRedi';
 import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 
-export type ProjectRoleIdentity = { id: string; name: string; manager?: boolean; avatar?: string; disabled?: boolean };
+export type ProjectRoleIdentity = { id: string; name: string; manager?: boolean; avatar?: string; disabled?: boolean; greeting?: string };
 
 export function useProjectRoleName() {
   const i18n = useI18n();

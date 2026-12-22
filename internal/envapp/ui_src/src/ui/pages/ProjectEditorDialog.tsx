@@ -30,6 +30,7 @@ export function ProjectEditorDialog(props: {
   const initialName = displayName(role);
   const [name, setName] = createSignal(target.kind === 'project' ? target.name : initialName);
   const [avatar, setAvatar] = createSignal(role?.avatar ?? '');
+  const [greeting, setGreeting] = createSignal(role?.greeting ?? '');
   const [disabled, setDisabled] = createSignal(!!role?.disabled);
   const [content, setContent] = createSignal(target.kind === 'project' ? target.description : target.kind === 'role' ? target.role?.soul ?? '' : '');
   const [patch, setPatch] = createSignal<RoleExtensions>({});
@@ -37,12 +38,13 @@ export function ProjectEditorDialog(props: {
   const [template, setTemplate] = createSignal<RoleTemplateID>('blank');
   const drafts = new Map<RoleTemplateID, Omit<RoleTemplate, 'id'> & { patch: RoleExtensions }>();
   function chooseTemplate(next: RoleTemplate) {
-    drafts.set(template(), { name: name(), soul: content(), avatar: avatar(), patch: patch() });
+    drafts.set(template(), { name: name(), soul: content(), avatar: avatar(), greeting: greeting(), patch: patch() });
     const draft = drafts.get(next.id) ?? { ...next, patch: {} };
     batch(() => {
       setTemplate(next.id);
       setName(draft.name);
       setAvatar(draft.avatar);
+      setGreeting(draft.greeting);
       setContent(draft.soul);
       setPatch(draft.patch);
     });
@@ -62,6 +64,7 @@ export function ProjectEditorDialog(props: {
     else if (target.kind === 'repository') void props.save('repositories', {...fields, path:content().trim()});
     else void props.save(role ? `roles/${role.id}` : 'roles', {...fields, soul:content(), ...patch(),
       ...(avatar() !== (role?.avatar ?? '') ? {avatar:avatar()} : {}),
+      ...(greeting().trim() !== (role?.greeting ?? '') ? {greeting:greeting().trim()} : {}),
       ...(role && !role.manager && disabled() !== !!role.disabled ? {disabled:disabled()} : {}),
     }, role ? 'PATCH' : 'POST');
   }
@@ -83,6 +86,11 @@ export function ProjectEditorDialog(props: {
           </div>
           <Show when={target.kind === 'role'}>
             <ProjectAvatarPicker manager={role?.manager} value={avatar()} change={setAvatar} />
+            <div>
+              <label class="mb-1 block text-xs font-medium" for={formID+'-greeting'}>{i18n.t('projectIntro.label')}</label>
+              <Input id={formID+'-greeting'} size="sm" maxlength={240} value={greeting()} onInput={event => setGreeting(event.currentTarget.value)}
+                placeholder={i18n.t('projectManager.default')} title={greeting() || i18n.t(role?.manager ? 'projectIntro.manager' : 'projectIntro.specialist')} />
+            </div>
           </Show>
           <div class="pr-definition-body">
             <label class="mb-1 block text-xs font-medium" for={`${formID}-content`}>{i18n.t(metadata ? 'projects.description' : target.kind === 'role' ? 'projects.soul' : 'projects.path')}

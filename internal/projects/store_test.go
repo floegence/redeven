@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -109,6 +110,63 @@ func TestProjectTemplateRolesStartWithOnlyRediWorker(t *testing.T) {
 		if role.Manager || role.Disabled || role.Version != 1 || role.Avatar != role.Name || role.Soul != "Review evidence for "+role.Name || len(role.WorkerAgents) != 1 || role.WorkerAgents[0] != NativeWorker || len(role.Skills)+len(role.MCPConnections)+len(role.AgentPlugins) != 0 {
 			t.Fatal(role)
 		}
+	}
+}
+
+func TestRoleGreetingMigratesWithoutChangingPinnedInstructions(t *testing.T) {
+	ctx := t.Context()
+	file := filepath.Join(t.TempDir(), "greeting.sqlite")
+	store, err := Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := session.PersonalDataOwner{User: "person", Environment: "local", Namespace: "account"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Design", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := Change{Name: "Designer", Soul: "Private instructions", Revision: 1, RequestID: uuid.NewString()}
+	role := CreatedRoleID(project, change.RequestID)
+	if _, err := store.Apply(ctx, owner, project, "roles", "", change); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec("DROP TABLE project_role_greetings; PRAGMA user_version=27"); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	store, err = Open(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	check := func(want string) {
+		t.Helper()
+		workspace, err := store.Workspace(ctx, owner, project)
+		if err != nil || len(workspace.Roles) != 2 || workspace.Roles[1].ID != role || workspace.Roles[1].Greeting != want || workspace.Roles[0].Greeting != "" {
+			t.Fatalf("workspace: %+v, %v", workspace, err)
+		}
+		pinned, err := store.RoleVersion(ctx, owner, project, role, 1)
+		if err != nil || pinned.Soul != change.Soul || pinned.Greeting != "" || workspace.Roles[1].Version != 1 {
+			t.Fatalf("role: %+v, %v", pinned, err)
+		}
+	}
+	check("")
+	change.Revision = 2
+	for _, text := range []string{"first\nsecond", strings.Repeat("a", 241)} {
+		change.RequestID, change.Greeting = uuid.NewString(), &text
+		if _, err := store.Apply(ctx, owner, project, "roles", role, change); !errors.Is(err, ErrInvalid) {
+			t.Fatal(err)
+		}
+	}
+	for _, text := range []string{"  What should we design?  ", ""} {
+		change.RequestID, change.Greeting = uuid.NewString(), &text
+		for range 2 {
+			if _, err := store.Apply(ctx, owner, project, "roles", role, change); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check(strings.TrimSpace(text))
+		change.Revision++
 	}
 }
 
@@ -432,7 +490,7 @@ func TestProjectStoreMigratesV1WithoutChangingExistingRecords(t *testing.T) {
 		t.Fatalf("migrated workspace = %+v, %v", workspace, err)
 	}
 	var version int
-	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 27 {
+	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 28 {
 		t.Fatalf("database version = %d, %v", version, err)
 	}
 }

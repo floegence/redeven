@@ -7,7 +7,7 @@ import { RoleMark, specialistIcons } from './ProjectIdentity';
 
 const presets = ['blank', ...specialistIcons] as const;
 export type RoleTemplateID = typeof presets[number];
-export type RoleTemplate = { id: RoleTemplateID; name: string; avatar: string; soul: string };
+export type RoleTemplate = { id: RoleTemplateID; name: string; avatar: string; soul: string; greeting: string };
 
 export function ProjectRoleTemplates(props: {
   selected: RoleTemplateID;
@@ -25,6 +25,7 @@ export function ProjectRoleTemplates(props: {
     const id = option.value;
     props.choose({
       id, avatar: option.avatar, name: id === 'blank' ? '' : option.label,
+      greeting: id === 'blank' ? '' : i18n.t(`projectIntro.${id}`),
       soul: id === 'blank' ? '' : `${i18n.t(`projectTemplates.${id}.soul`)}\n\n${i18n.t('projectTemplates.handoff')}`,
     });
   }

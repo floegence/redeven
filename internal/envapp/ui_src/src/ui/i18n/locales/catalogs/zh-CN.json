@@ -42,7 +42,20 @@
     "changed":"项目已更新，请核对仓库列表后重试。", "unknown":"尚未确认克隆结果，请先检查目标目录和项目中的仓库再重试。"
   },
   "projectSources":{"remote":"关联远端仓库","file":"本地文件","directory":"本地文件夹","upload":"上传文件","link":"文档网页","cloud":"添加云资源","edit":"编辑云资源","examples":"服务器、数据库、中间件、CDN、DNS","provider":"云平台","region":"地域","console":"控制台地址","server":"服务器","database":"数据库","middleware":"中间件","cdn":"CDN","dns":"DNS","storage":"对象存储","kubernetes":"Kubernetes 集群","miscellaneous":"其他","reference":"这里只保存仓库链接。使用终端或安排开发工作前，请关联本地代码目录。","local":"直接引用原文件或文件夹，不上传副本。解除关联会保留原件。","shared":"多个项目可以共用此记录。编辑会同步到所有关联项目，不会更改云端服务。","invalid":"请使用不含凭据和查询参数的 HTTPS 地址。仓库地址需包含仓库路径。"},
-  "projectIntro":{"authority":"可以询问进展，也可以把需求整理成有明确验收标准的工作项。","progress":"汇总当前进度，找出阻塞项","team":"梳理团队职责，建议下一步分工","review":"哪些工作可以验收？还缺哪些证据？"},
+  "projectIntro": {
+    "label": "对话开场白",
+    "manager": "今天想推进什么？我来协调团队，跟进结果。",
+    "specialist": "想先聊什么？我来帮你理清目标，安排下一步。",
+    "followUp": "这项工作接下来想从哪里继续？",
+    "readOnly": "当前对话只读。",
+    "architect": "想讨论哪一处架构取舍？我来安排方案对比和风险评估。",
+    "fullstack": "想实现什么功能，或是哪里出了问题？我来安排开发和验证。",
+    "mobile": "想改进哪一处移动端体验？可以从设备和预期效果说起。",
+    "operations": "哪个服务需要关注？我来协调排查，跟进验证结果。",
+    "quality": "这次想验证什么？我们先明确预期行为和测试范围。",
+    "product": "产品是给谁用的？我们先聊聊最想解决的问题。",
+    "design": "想改进哪段体验？可以从用户要完成的操作说起。"
+  },
   "projectManager":{"name":"管理员Redi","title":"管理员","team":"团队角色","avatar":"头像","default":"默认","disable":"停用角色","disabled":"已停用"},
   "projectAvatars": {"choose":"选择头像", "random":"随机换一个", "icons":"角色肖像", "search":"搜索岗位或方向", "clear":"清除搜索", "empty":"没有匹配的岗位", "planning":"产品与项目管理", "engineering":"软件开发", "client":"移动端与客户端", "infra":"平台与运维", "quality":"质量与保障", "data":"数据与分析", "intelligence":"人工智能与自动化", "creative":"设计与创意", "growth":"市场与增长", "business":"业务与支持"},
   "projectGallery": {"people":"人物", "animals":"小动物", "objects":"拟人小物", "collection":"头像分类", "style":"头像风格", "clay":"高清 3D", "pixel":"像素", "search":"搜索伙伴", "empty":"没有匹配的伙伴"},

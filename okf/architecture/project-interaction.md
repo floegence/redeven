@@ -21,7 +21,7 @@ Keep an accessible heading. Repeat identity only when scrolling, folding, filter
 
 Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
 
-In writable manager drafts without work, greet by Project name without persisting. Offer clarification or planning from the description. Fill and focus only blank drafts. Never auto-send, call a model or create a thread. Anchor the composer through first turn and review.
+Use the [role opening](project-role-profiles.md) for all empty chats. In a writable primary manager draft without work, greet by Project name. Offer clarification or planning from the description. Fill and focus only blank drafts. Anchor the composer through first turn and review.
 
 Expand one collection inline with counts, names and direct add dialogs. Its heading opens the panel and collapses choices. Escape restores focus. Keep repositories, materials and services (infrastructure, extensions, Apps, channels) available alongside Redi setup or diagnostics.
 
@@ -77,13 +77,7 @@ Separate defaults, inheritance and limits. Show Environment-wide load, tie order
 
 For infrastructure offer provider credentials, SSH import/manual entry, database URIs, SQLite picker and instructions alone. Suggest a first-line name; keep optional metadata collapsed. Keep expanded guides stable during catalog loads. Clear credentials on driver change, confirm SSH fingerprints before authentication, require [verification](project-sources.md#verified-connections), support reuse, recheck and confirmed removal.
 
-Select shared skills, MCP and Redi plugins per group. Open the exact [Settings tab](../ui/runtime-settings.md), reload on return and retain pending selections. Mark inherited choices read-only in role profiles. Preserve omitted groups and offer explicit removal of unavailable pins. Apply shared choices next ordinary turn, not to restricted deliveries.
-
-Start blank or retain separate localized drafts per specialist template. Reserve the capability column while catalogs load so the submit button stays in place. Stack fields on narrow screens. Check Redi Worker by default in each fresh draft and remember deselections independently. Save an independent role. Keep the localized manager's lead mark after renaming. Its profile is editable, not removable or disableable. Disabled specialists retain history and profile editing, not new chats or turns.
-
-Keep portraits transparent and unframed. An empty avatar shows Redi in a jacket and tie for managers, neutral otherwise, regardless of name. Use the shared articulated portrait. Greet on arrival or focus, listen to drafts and follow the active manager conversation's confirmed Redi scene. Celebrate a witnessed completion once, not on opening history. Only the avatar picker rehearses work gestures. Idle glances and adjusting the tie never indicate work. Pause during drag and resize; stay still for reduced motion or forced colors.
-
-Keep historical flower keys, clay-default and pixel-default. Pair 3D and pixel styles for specialists, portraits, animals and objects. Preserve identity on style change. Search localized names and specialties; shuffle within style and collection, excluding the current portrait. Escape clears search then preview. Save to persist. Avatar changes update pinned chats and Project revision, not role version or grants.
+Edit [roles, portraits and capabilities](project-role-profiles.md) in place.
 
 # Boundaries
 
