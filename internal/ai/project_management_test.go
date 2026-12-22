@@ -46,7 +46,7 @@ func TestProjectManagerCreationKeyCannotRebindExistingChat(t *testing.T) {
 	}
 	defer store.Close()
 	opts := encodingIntegrationOptions(t, "http://127.0.0.1:1", &encodingComputerExecutor{})
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {
@@ -100,7 +100,8 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	var managerCalls, specialistCalls, globalCalls atomic.Int32
 	var remembered, notice, delegated, cancelled, reportVisible atomic.Bool
 	var assignedItem atomic.Value
-	var workerCalls atomic.Int32
+	var workerCalls, lookupCalls atomic.Int32
+	var longAssignment atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -199,7 +200,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			if strings.Contains(text, managerRule) || has("role_delegate") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
 				t.Error("specialist did not receive an isolated work item")
 			}
-			if !strings.Contains(text, "FINISH_REVIEW") && (!strings.Contains(text, projects.ManagerName+" → Check release readiness") || !strings.Contains(text, "The opening message is a project manager assignment")) {
+			if !strings.Contains(text, "FINISH_REVIEW") && (!strings.Contains(text, projects.ManagerName+" → Check release readiness") || !strings.Contains(text, "manager_assignment") || !strings.Contains(text, "sender_role") || !strings.Contains(text, "The opening message is a project manager assignment")) {
 				t.Error("missing assignment provenance")
 			}
 			if strings.Contains(text, "FINISH_REVIEW") {
@@ -222,6 +223,13 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "later", "Unrelated later message.")
 				return
 			}
+			// Exercise an assignment whose final response falls outside the first history page.
+			if longAssignment.Load() {
+				if offset := lookupCalls.Add(1); offset <= 39 {
+					writeEncodingIntegrationCall(writer, "capability_lookup", fmt.Sprintf("read_%d", offset), fmt.Sprintf(`{"view":"infrastructure","offset":%d}`, offset-1))
+					return
+				}
+			}
 			specialistCalls.Add(1)
 			if interrupt {
 				writer.WriteHeader(http.StatusOK)
@@ -240,7 +248,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {
@@ -342,6 +350,8 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	}
 	if !interrupt {
 		t.Run("followup-before-observation", func(t *testing.T) {
+			longAssignment.Store(true)
+			defer longAssignment.Store(false)
 			late := req
 			late.Request = projectRequest(project, "assignment:fast")
 			late.sender = projects.ManagerName
@@ -358,17 +368,24 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				}
 			}
 			wait(receipt.turnID)
+			if calls := lookupCalls.Load(); calls != 40 {
+				t.Fatalf("long assignment stopped after %d requests", calls)
+			}
 			followup, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: receipt.Thread, ClientRequestID: uuid.NewString(), Input: RunInput{Text: "LATER_FOLLOWUP"}})
 			if err != nil || followup.TurnID == receipt.turnID {
 				t.Fatal(followup, err)
 			}
 			wait(followup.TurnID)
-			for _, mismatch := range []string{"turn", "role", "project", "item"} {
+			for _, mismatch := range []string{"turn", "run", "role", "version", "project", "item"} {
 				invalid, unconfirmed := late, receipt
 				unconfirmed.Status = "unknown"
 				switch mismatch {
 				case "turn":
 					unconfirmed.turnID = "missing"
+				case "run":
+					unconfirmed.openingRunID = followup.RunID
+				case "version":
+					invalid.Version++
 				case "role":
 					invalid.Role = manager
 				case "project":
@@ -464,7 +481,7 @@ func TestProjectManagerToolGuards(t *testing.T) {
 			runner.host.authorityThreadID = manager
 			runner.host.workerAgents = newWorkerAgentManager(t.Context(), nil)
 			runner.host.workerAgents.store = store
-			runner.host.projectThreads = projectThreadDirectoryTestAdapter{store: store}
+			runner.host.projectThreads = store
 			runner.host.projectCatalog = func(*session.Meta, string) ([]projectCapability, error) {
 				return []projectCapability{{ID: "approved", Revision: 3}}, nil
 			}

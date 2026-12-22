@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/filesystemscope"
@@ -21,67 +22,48 @@ import (
 	"github.com/google/uuid"
 )
 
-type projectThreadDirectoryTestAdapter struct{ store *projects.Store }
-
-func (adapter projectThreadDirectoryTestAdapter) ProjectExists(ctx context.Context, owner session.PersonalDataOwner, projectID string, allowArchived bool) error {
-	return adapter.store.ProjectExists(ctx, owner, projectID, allowArchived)
+type countingRoleDirectory struct {
+	ProjectThreadDirectory
+	reads    int
+	disabled bool
 }
 
-func (adapter projectThreadDirectoryTestAdapter) ProjectRepository(ctx context.Context, owner session.PersonalDataOwner, projectID, path string) (bool, error) {
-	return adapter.store.ProjectRepository(ctx, owner, projectID, path)
+func (d *countingRoleDirectory) Thread(_ context.Context, _ session.PersonalDataOwner, id string) (projects.ThreadBinding, bool, error) {
+	d.reads++
+	return projects.ThreadBinding{ProjectID: "project", ThreadID: id, RoleID: "role", RoleVersion: int64(d.reads), RoleSoul: fmt.Sprintf("PIN_%d", d.reads), Disabled: d.disabled}, true, nil
 }
 
-func (adapter projectThreadDirectoryTestAdapter) PrepareThread(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID string, roleVersion int64, requestID string, digest []byte) error {
-	return adapter.store.PrepareThread(ctx, owner, projectID, roleID, roleVersion, requestID, digest)
-}
-
-func (adapter projectThreadDirectoryTestAdapter) BindThread(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID string, roleVersion int64, requestID, threadID string) error {
-	return adapter.store.BindThread(ctx, owner, projectID, roleID, roleVersion, requestID, threadID)
-}
-
-func (adapter projectThreadDirectoryTestAdapter) Thread(ctx context.Context, owner session.PersonalDataOwner, threadID string) (ProjectThreadBinding, bool, error) {
-	binding, found, err := adapter.store.Thread(ctx, owner, threadID)
-	return projectThreadBindingFromProjects(binding), found, err
-}
-
-func (adapter projectThreadDirectoryTestAdapter) ThreadPage(ctx context.Context, owner session.PersonalDataOwner, projectID string, limit int, cursor string) (ProjectThreadPage, error) {
-	page, err := adapter.store.ThreadPage(ctx, owner, projectID, limit, cursor)
-	if err != nil {
-		return ProjectThreadPage{}, err
+func TestProjectRoleProviderUsesOneFreshBinding(t *testing.T) {
+	root := t.TempDir()
+	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, ThreadID: "thread", RunID: "run"})
+	directory := &countingRoleDirectory{}
+	r.sessionMeta, r.host.authorityThreadID, r.host.projectThreads = testSendTurnMeta(), r.threadID, directory
+	r.product.currentSettings = func(context.Context) (*threadstore.ThreadSettings, error) {
+		return &threadstore.ThreadSettings{PermissionType: string(FlowerPermissionFullAccess)}, nil
 	}
-	out := ProjectThreadPage{Threads: make([]ProjectThreadBinding, 0, len(page.Threads)), NextCursor: page.NextCursor}
-	for _, binding := range page.Threads {
-		out.Threads = append(out.Threads, projectThreadBindingFromProjects(binding))
+	prepare := r.liveFloretToolSurface(runToolSurfaceConfig{})
+	for i, phase := range []string{"provider_request", "compact", "provider_request"} {
+		surface, err := prepare(t.Context(), flruntime.ToolSurfaceRequest{Phase: phase})
+		if err != nil || directory.reads != i+1 || !strings.Contains(surface.SystemPrompt, coordinatorPolicy) || surface.ModelContextSnapshot == nil {
+			t.Fatalf("%s: %d reads, err=%v", phase, directory.reads, err)
+		}
+		found := false
+		for _, section := range surface.ModelContextSnapshot.Sections {
+			switch section.Key {
+			case "work_binding":
+				found = strings.Contains(section.Text, fmt.Sprintf("PIN_%d", i+1))
+			case "repository_rules", "skills":
+				t.Fatalf("unexpected role context: %s", section.Key)
+			}
+		}
+		if !found {
+			t.Fatal("role context did not use this request's binding")
+		}
 	}
-	return out, nil
-}
-
-func (adapter projectThreadDirectoryTestAdapter) ThreadAssignments(ctx context.Context, threadIDs []string) (map[string]ProjectThreadBinding, error) {
-	assignments, err := adapter.store.ThreadAssignments(ctx, threadIDs)
-	if err != nil {
-		return nil, err
+	directory.disabled = true
+	if _, err := prepare(t.Context(), flruntime.ToolSurfaceRequest{Phase: "tool_dispatch"}); !errors.Is(err, ErrProjectThreadScope) || directory.reads != 4 {
+		t.Fatalf("dispatch reused stale authority: %d reads, err=%v", directory.reads, err)
 	}
-	out := make(map[string]ProjectThreadBinding, len(assignments))
-	for id, binding := range assignments {
-		out[id] = projectThreadBindingFromProjects(binding)
-	}
-	return out, nil
-}
-
-func projectThreadBindingFromProjects(binding projects.ThreadBinding) ProjectThreadBinding {
-	connections := make([]ProjectMCPConnectionRef, 0, len(binding.RoleMCP))
-	for _, connection := range binding.RoleMCP {
-		connections = append(connections, ProjectMCPConnectionRef{ID: connection.ID, Revision: connection.Revision})
-	}
-	plugins := make([]ProjectAgentPluginRef, 0, len(binding.RolePlugins))
-	for _, plugin := range binding.RolePlugins {
-		plugins = append(plugins, ProjectAgentPluginRef{ID: plugin.ID, Revision: plugin.Revision})
-	}
-	return ProjectThreadBinding{Delivery: binding.Delivery, Manager: binding.Manager, Disabled: binding.Disabled, WorkItemID: binding.WorkItemID, ProjectID: binding.ProjectID, RoleID: binding.RoleID, RoleName: binding.RoleName,
-		RoleSoul: binding.RoleSoul, RoleVersion: binding.RoleVersion,
-		RoleSkills: append([]string(nil), binding.RoleSkills...), RoleMCP: connections, RolePlugins: plugins,
-		RoleWorkers: append([]string(nil), binding.RoleWorkers...), ThreadID: binding.ThreadID, Archived: binding.Archived,
-		Namespace: binding.Namespace, Environment: binding.Environment, Actor: binding.Actor}
 }
 
 func TestProjectRoleWorkerRoutingContext(t *testing.T) {
@@ -134,7 +116,7 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		t.Fatal("unexpected assignment")
 		return assignmentReceipt{}, nil
 	}
-	r.host.projectThreads = projectThreadDirectoryTestAdapter{store: store}
+	r.host.projectThreads = store
 	r.host.workerAgents = newWorkerAgentManager(ctx, nil)
 	r.host.workerAgents.store = store
 	r.host.workerAgents.processes["other"] = &workerAgentProcess{workerID: "codex", projectID: "another-project"}
@@ -189,7 +171,7 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 	if got := snapshot(FlowerPermissionReadonly); got != "" {
 		t.Fatalf("routing exposed to read-only session: %s", got)
 	}
-	r.toolAllowlist = map[string]struct{}{"project_resources": {}}
+	r.toolAllowlist = map[string]struct{}{"capability_lookup": {}}
 	if got := snapshot(FlowerPermissionFullAccess); got != "" {
 		t.Fatalf("routing exposed with delegation and proposals excluded: %s", got)
 	}
@@ -241,7 +223,7 @@ func TestProjectRoleSoulIsFrozenIntoFlowerModelContext(t *testing.T) {
 	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, ThreadID: "project-thread"})
 	r.sessionMeta = &session.Meta{NamespacePublicID: owner.Namespace, EndpointID: owner.Environment, UserPublicID: owner.User}
 	r.host.authorityThreadID = "project-thread"
-	r.host.projectThreads = projectThreadDirectoryTestAdapter{store: projectsStore}
+	r.host.projectThreads = projectsStore
 	snapshot, err := r.collectModelContextSnapshot(ctx, FlowerPermissionFullAccess, func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
@@ -305,7 +287,7 @@ func TestProjectFlowerMembershipIsolatedFromEnvironmentThreads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	svc := &Service{threadsDB: threadStore, projectThreads: projectThreadDirectoryTestAdapter{store: projectsStore}}
+	svc := &Service{threadsDB: threadStore, projectThreads: projectsStore}
 	settings, err := threadStore.ProjectRootSettings(ctx, owner.Environment, owner.Namespace, []string{"project-thread", "project-thread"})
 	if err != nil || len(settings) != 1 || settings[0].ThreadID != "project-thread" {
 		t.Fatalf("batch project settings = %+v, %v", settings, err)
@@ -367,7 +349,7 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	svc, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -452,5 +434,31 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 	}
 	if _, err := svc.GetFlowerThreadHistory(ctx, meta, fork.ThreadID, FlowerHistoryRequest{}); err != nil {
 		t.Fatalf("archival hid fork history: %v", err)
+	}
+}
+
+func TestWorkerConversationKeyPreservesReleasedBinding(t *testing.T) {
+	owner := session.PersonalDataOwner{User: "person", Environment: "env", Namespace: "ns"}
+	role := projects.ThreadBinding{Manager: true, ProjectID: "project", RoleID: "manager", RoleName: "Redi", RoleSoul: "coordinate", RoleVersion: 3, RoleMCP: []projects.MCPConnectionRef{{ID: "server", Revision: 4}}, RoleWorkers: []string{"redi"}, ThreadID: "first", Namespace: "ns", Environment: "env", Actor: "person"}
+	item := projects.WorkItem{RepositoryID: "repo", Generation: "copy"}
+	const previous = "worker-0764a5b65df93ce3c5e94cdd7ce472b7557b9e68aeb91fb600b513f33ef9db66"
+	key := func() string {
+		t.Helper()
+		value, err := workerConversationKey(owner, role, item, nativeWorkerScope{}, "model")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(value)
+	}
+	if got := key(); got != previous {
+		t.Fatalf("released identity changed: %s", got)
+	}
+	role.ThreadID, role.Created = "second", 123
+	if key() != previous {
+		t.Fatal("switching conversations discarded Worker history")
+	}
+	role.RoleMCP[0].Revision++
+	if key() == previous {
+		t.Fatal("changed grants reused Worker history")
 	}
 }

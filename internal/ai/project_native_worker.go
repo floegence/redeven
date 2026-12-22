@@ -28,23 +28,19 @@ type nativeWorkerScope struct {
 	Extensions []string `json:"extensions"`
 }
 
-func workerInputs(args map[string]any) (nativeWorkerScope, error) {
-	var scope nativeWorkerScope
-	if _, legacy := args["use_extensions"]; legacy {
-		return scope, projects.ErrInvalid
-	}
-	if decodeAutomationArgs(map[string]any{"materials": args["materials"], "resource_ids": args["resource_ids"], "use_web": args["use_web"], "extensions": args["extensions"]}, &scope) != nil || len(scope.Materials) > 8 || len(scope.Resources) > 8 || len(scope.Extensions) > 16 {
-		return scope, projects.ErrInvalid
+func (scope nativeWorkerScope) validate() error {
+	if len(scope.Materials) > 8 || len(scope.Resources) > 8 || len(scope.Extensions) > 16 {
+		return projects.ErrInvalid
 	}
 	slices.Sort(scope.Extensions)
 	if slices.Contains(scope.Extensions, "") || len(slices.Compact(slices.Clone(scope.Extensions))) != len(scope.Extensions) {
-		return scope, projects.ErrInvalid
+		return projects.ErrInvalid
 	}
-	return scope, nil
+	return nil
 }
 
-func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding, item projects.WorkItem, scope nativeWorkerScope, task, modelID string) (nativeWorkerTask, error) {
-	if (len(scope.Materials)+len(scope.Resources) > 0 && !r.allowsBuiltinCapability("project_resources")) || (len(scope.Extensions) > 0 || scope.Web) && len(r.toolAllowlist) > 0 {
+func (r *run) nativeWorkerTask(ctx context.Context, binding projects.ThreadBinding, item projects.WorkItem, scope nativeWorkerScope, task, modelID string) (nativeWorkerTask, error) {
+	if (len(scope.Materials)+len(scope.Resources) > 0 && !r.allowsBuiltinCapability("capability_lookup")) || (len(scope.Extensions) > 0 || scope.Web) && len(r.toolAllowlist) > 0 {
 		return nil, ErrProjectThreadScope
 	}
 	owner := r.sessionMeta.PersonalOwner()
@@ -257,7 +253,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 	}, nil
 }
 
-func (r *run) nativeExtensionTools(ctx context.Context, binding ProjectThreadBinding, snapshot PermissionSnapshot, keys []string) ([]fltools.Tool, string, error) {
+func (r *run) nativeExtensionTools(ctx context.Context, binding projects.ThreadBinding, snapshot PermissionSnapshot, keys []string) ([]fltools.Tool, string, error) {
 	selected, err := r.selectWorkerCapabilities(ctx, binding, keys)
 	if err != nil {
 		return nil, "", err

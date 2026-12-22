@@ -203,7 +203,7 @@ func (s *Service) prepareWorkerReportRetry(ctx context.Context, meta *session.Me
 	if !scoped || s.projectThreads == nil || scope.Owner != meta.PersonalOwner() || frozen.PersonalOwner != nil && *frozen.PersonalOwner != scope.Owner {
 		return ErrProjectThreadScope
 	}
-	if frozen.Plugin != nil || frozen.Workspace != nil || frozen.TerminalShare != nil || len(frozen.Options.ToolAllowlist) > 0 && !slices.Contains(frozen.Options.ToolAllowlist, "worker_agent_report") {
+	if frozen.Plugin != nil || frozen.Workspace != nil || frozen.TerminalShare != nil || len(frozen.Options.ToolAllowlist) > 0 && !slices.Contains(frozen.Options.ToolAllowlist, "worker_result") && !slices.Contains(frozen.Options.ToolAllowlist, "worker_agent_report") {
 		return ErrThreadContinuationRetryUnavailable
 	}
 	binding, found, err := s.projectThreads.Thread(ctx, scope.Owner, authority.ThreadID)
@@ -226,7 +226,7 @@ func (s *Service) prepareWorkerReportRetry(ctx context.Context, meta *session.Me
 	}
 	authority.PermissionType = permissionTypeString(permission)
 	frozen.Options.PermissionType = authority.PermissionType
-	frozen.Options.ToolAllowlist = []string{"worker_agent_report"}
+	frozen.Options.ToolAllowlist = []string{"worker_result"}
 	return s.bindContinuationModel(ctx, meta, settings, authority, frozen)
 }
 

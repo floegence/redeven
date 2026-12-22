@@ -85,8 +85,12 @@ func ruleDigest(body []byte) string { return fmt.Sprintf("%x", sha256.Sum256(bod
 
 func (r *run) attachTurnRules(ctx context.Context, input *flruntime.TurnInput) error {
 	permission := r.currentPermissionType()
-	workspace := collectPromptWorkspaceContext(ctx, r, permission)
-	snapshot, err := r.modelContextFromWorkspace(ctx, permission, time.Now, workspace)
+	resolved, err := r.resolveWorkSnapshot(ctx)
+	if err != nil {
+		return err
+	}
+	workspace := collectPromptWorkspaceContext(ctx, r, permission, resolved.role != nil)
+	snapshot, err := r.modelContextFromWorkspace(ctx, permission, time.Now, workspace, resolved)
 	if err != nil {
 		return err
 	}

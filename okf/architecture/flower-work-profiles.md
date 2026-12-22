@@ -11,7 +11,7 @@ Redi adapts chat, [Project roles](project-workspaces.md#flower-membership), Tess
 
 # Contract
 
-`flowerwork` resolves one profile per context snapshot. Reject conflicting/unavailable owners. Centralize discovery, activation and scope. Exclude domain tools from chat. Bind `project.role` to owner, Project and role version. Designers/chat use [scratch](../ai/flower-task-files.md), workflows retained attempt directories. Bind sources/delivery explicitly.
+`flowerwork` resolves one profile per request or dispatch batch. Reject conflicting or unavailable owners. Use the same binding for tools, instructions and context sections. Recheck authority before effects. Exclude domain tools from chat. Bind `project.role` to owner, Project and role version. Designers/chat use [scratch](../ai/flower-task-files.md), workflows retained attempt directories. Bind sources/delivery explicitly.
 
 Declare result kind, requirement, tool and guidance. Optional results need no artifact. Tessiven and ReDevPlugin check versions/packages. Automated publication requires canonical success and pinned-schema results. Fail missing/invalid submissions. No second artifact store.
 

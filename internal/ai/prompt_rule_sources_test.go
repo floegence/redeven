@@ -32,7 +32,7 @@ func TestFlowerRuntimeContextListsAllRuleSourcesWithoutBodies(t *testing.T) {
 		}
 	}
 	r := newRun(runOptions{AgentHomeDir: root, WorkingDir: nested})
-	workspace := collectPromptWorkspaceContext(t.Context(), r, FlowerPermissionApprovalRequired)
+	workspace := collectPromptWorkspaceContext(t.Context(), r, FlowerPermissionApprovalRequired, false)
 	text := strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, workspace.RepoRulesError), "\n")
 	if len(workspace.RepoRules.Files) != 12 {
 		t.Fatalf("discovered %d rule sources, want all 12", len(workspace.RepoRules.Files))
@@ -62,7 +62,7 @@ func TestFlowerRuleSourceRejectsSymlinkOutsideAuthorizedRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := newRun(runOptions{AgentHomeDir: root, WorkingDir: root, FilesystemScope: flowerTestFilesystemScope(t, root)})
-	workspace := collectPromptWorkspaceContext(t.Context(), r, FlowerPermissionApprovalRequired)
+	workspace := collectPromptWorkspaceContext(t.Context(), r, FlowerPermissionApprovalRequired, false)
 	text := strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, workspace.RepoRulesError), "\n")
 	assertPromptContains(t, text, path)
 	assertPromptContains(t, text, "unreadable")

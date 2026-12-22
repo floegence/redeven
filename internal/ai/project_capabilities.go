@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/floegence/redeven/internal/flowerwork"
+	"github.com/floegence/redeven/internal/projects"
 )
 
 type workerCapability struct {
@@ -31,7 +32,7 @@ func skillCapabilityKey(meta SkillMeta, body string) string {
 	return capabilityKey("skill", meta.Scope, meta.Path, meta.Name, meta.PluginID, meta.PluginRevision, body)
 }
 
-func (runner *run) workerCapabilities(ctx context.Context, binding ProjectThreadBinding) ([]workerCapability, error) {
+func (runner *run) workerCapabilities(ctx context.Context, binding projects.ThreadBinding) ([]workerCapability, error) {
 	var manifest []workerCapability
 	if binding.Archived || binding.Disabled || binding.Delivery || len(runner.toolAllowlist) > 0 {
 		return nil, nil
@@ -79,7 +80,7 @@ func (runner *run) workerCapabilities(ctx context.Context, binding ProjectThread
 	return manifest, nil
 }
 
-func (runner *run) selectWorkerCapabilities(ctx context.Context, binding ProjectThreadBinding, keys []string) ([]workerCapability, error) {
+func (runner *run) selectWorkerCapabilities(ctx context.Context, binding projects.ThreadBinding, keys []string) ([]workerCapability, error) {
 	manifest, err := runner.workerCapabilities(ctx, binding)
 	if err != nil {
 		return nil, err

@@ -476,7 +476,7 @@ func (s *Service) AutomationOptions(ctx context.Context, meta *session.Meta) (Au
 		return AutomationOptions{}, err
 	}
 	out := AutomationOptions{Models: []Model{}, Tools: []AutomationToolOption{}}
-	for _, definition := range builtInToolDefinitionsForWorkspace(true) {
+	for _, definition := range builtInToolDefinitionsForWorkspace(true, nil, false) {
 		name := definition.Name
 		if !isolatedAutomationTool(name) {
 			continue
@@ -594,7 +594,7 @@ func (s *Service) ValidateAutomationPublication(ctx context.Context, meta *sessi
 				return automation.ErrUnauthorized
 			}
 			valid := false
-			for _, definition := range builtInToolDefinitionsForWorkspace(true) {
+			for _, definition := range builtInToolDefinitionsForWorkspace(true, nil, false) {
 				if definition.Name == node.Tool {
 					valid = automation.ValidateOutput(definition.InputSchema, node.Parameters) == nil
 					break

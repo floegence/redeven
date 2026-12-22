@@ -477,7 +477,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		PluginCreation:        pluginCreation,
 		PluginFlower:          pluginFlower,
 		Automation:            automationStore, AutomationAuthorize: authorizeAutomation,
-		ProjectThreads: projectThreadDirectory{store: projectStore},
+		ProjectThreads: projectStore,
 		ProjectWorkers: projectStore,
 		Documents:      docs,
 		ProjectResources: func(ctx context.Context) ([]ai.ProjectResource, error) {

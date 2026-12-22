@@ -6,6 +6,7 @@ import (
 
 	"github.com/floegence/redeven/internal/ai/agentplugins"
 	"github.com/floegence/redeven/internal/flowerwork"
+	"github.com/floegence/redeven/internal/projects"
 )
 
 func TestProjectRoleExtensionsUseExactEffectiveComponent(t *testing.T) {
@@ -54,7 +55,7 @@ func TestProjectRoleMCPRejectsRevokedAndForeignTools(t *testing.T) {
 	for _, id := range []string{"selected", "other"} {
 		base.servers = append(base.servers, mcpServerRecord{MCPServerInput: MCPServerInput{ID: id, Revision: 2, Enabled: true}, Tools: tools, CheckedAt: 1})
 	}
-	scoped := base.forProjectRole(ProjectThreadBinding{RoleMCP: []ProjectMCPConnectionRef{{ID: "selected", Revision: 2}}})
+	scoped := base.forProjectRole(projects.ThreadBinding{RoleMCP: []projects.MCPConnectionRef{{ID: "selected", Revision: 2}}})
 	names := scoped.Tools()
 	if len(names) != 1 || names[0].Namespace != "selected" {
 		t.Fatal(names)
@@ -75,7 +76,7 @@ func TestProjectRoleMCPRejectsRevokedAndForeignTools(t *testing.T) {
 	if scoped.projectRoleScope.allows(server) {
 		t.Fatal("standalone connection selected plugin-owned MCP")
 	}
-	withPlugin := base.forProjectRole(ProjectThreadBinding{RolePlugins: []ProjectAgentPluginRef{{ID: "plugin", Revision: 2}}})
+	withPlugin := base.forProjectRole(projects.ThreadBinding{RolePlugins: []projects.AgentPluginRef{{ID: "plugin", Revision: 2}}})
 	if !withPlugin.projectRoleScope.allows(server) {
 		t.Fatal("pinned plugin MCP missing")
 	}

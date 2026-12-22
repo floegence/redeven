@@ -15,6 +15,7 @@ import (
 )
 
 type runToolSurface struct {
+	snapshot           workSnapshot
 	PermissionType     FlowerPermissionType
 	PermissionSnapshot PermissionSnapshot
 	CapabilityContract runCapabilityContract
@@ -42,11 +43,12 @@ func (r *run) buildRunToolSurfaceConfig(capabilitySupportsAskUserBatches bool, h
 
 // One surface is selected before each provider request or tool authorization batch.
 // It remains stable until all invocations in that batch finish.
-func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType FlowerPermissionType) (runToolSurface, error) {
+func (r *run) buildRunToolSurface(ctx context.Context, cfg runToolSurfaceConfig, permissionType FlowerPermissionType) (runToolSurface, error) {
 	if r == nil {
 		return runToolSurface{}, fmt.Errorf("nil run")
 	}
-	roleBinding, coordinator, err := r.projectRoleBinding(context.Background())
+	snapshot, err := r.resolveWorkSnapshot(ctx)
+	coordinator := snapshot.role != nil
 	if err != nil {
 		return runToolSurface{}, err
 	}
@@ -55,7 +57,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		return runToolSurface{}, err
 	}
 	registry := NewInMemoryToolRegistry()
-	if err := registerBuiltInTools(registry, r, bindings); err != nil {
+	if err := registerWorkTools(registry, r, snapshot, permissionType, bindings); err != nil {
 		return runToolSurface{}, err
 	}
 	if !coordinator {
@@ -113,14 +115,8 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	}
 	if permissionType != FlowerPermissionFullAccess {
 		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
-			return def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "project_automation_create" || def.Namespace == "builtin.project" && def.Mutating
+			return def.Namespace == "builtin.project_worker" && def.Name != "worker_result" || def.Name == "project_automation_create" || def.Namespace == "builtin.project" && def.Mutating
 		})
-	}
-	if coordinator {
-		activeTools, err = coordinatorSurface(activeTools, roleBinding)
-		if err != nil {
-			return runToolSurface{}, err
-		}
 	}
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
 	if cfg.InitialProviderSurface != nil {
@@ -180,7 +176,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	hostContext[floretToolHostContextAuthorityThreadIDKey] = strings.TrimSpace(r.threadID)
 	prompt := buildFlowerSystemPrompt() + r.pluginFlower.prompt()
 	if coordinator {
-		prompt = coordinatorPrompt(roleBinding, activeTools, developmentRequest(r.sessionMeta) != "", len(r.toolAllowlist) == 1 && r.allowsBuiltinCapability("worker_agent_report"))
+		prompt = coordinatorPrompt(*snapshot.role, activeTools, developmentRequest(r.sessionMeta) != "", len(r.toolAllowlist) == 1 && r.allowsBuiltinCapability("worker_result"))
 	} else if sandboxedPermission(permissionType) {
 		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Do not repeat a command with unconfirmed effects."
 		if slices.Contains(permissionSnapshot.FloretToolNames, "file_search") {
@@ -193,6 +189,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		}
 	}
 	return runToolSurface{
+		snapshot:           snapshot,
 		PermissionType:     permissionType,
 		PermissionSnapshot: permissionSnapshot,
 		CapabilityContract: capabilityContract,
@@ -268,7 +265,7 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			current.review = r.workspaceReviewer(ctx, cfg.provider)
 		}
 		current.InitialProviderSurface = request.InitialProviderSurface
-		surface, err := r.buildRunToolSurface(current, permission)
+		surface, err := r.buildRunToolSurface(ctx, current, permission)
 		if err != nil {
 			return flruntime.ToolSurface{}, err
 		}
@@ -283,7 +280,7 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 		}
 		var snapshot *flruntime.ModelContextSnapshot
 		if request.Phase == "provider_request" || request.Phase == "compact" {
-			snapshot, err = r.collectModelContextSnapshot(ctx, surface.PermissionType, time.Now)
+			snapshot, err = r.contextForWork(ctx, surface.PermissionType, time.Now, surface.snapshot)
 			if err != nil {
 				return flruntime.ToolSurface{}, err
 			}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/floegence/redeven/internal/automation"
@@ -150,17 +149,18 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		return nil, ErrProjectThreadScope
 	}
 	meta := r.sessionMeta
-	auth, authorized := coordinationAuthorization(ctx, toolID, name)
+	auth, authorized := floretToolExecutionAuthorizationFromContext(ctx, toolID, name)
 	if !authorized || auth.effectAttemptID == "" {
 		return nil, automation.ErrUnauthorized
 	}
-	if name != "project_inspect" && name != "project_resources" && name != "project_prepare_delivery" {
+	if name != "project_inspect" && name != "capability_lookup" && name != "project_prepare_delivery" {
 		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
 		if !r.projectMutationAllowed() || !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow {
 			return nil, automation.ErrUnauthorized
 		}
 	}
-	work, err := r.resolveFlowerWork(ctx)
+	resolved, err := r.resolveWorkSnapshot(ctx)
+	work := resolved.work
 	if err != nil {
 		return nil, err
 	}
@@ -172,17 +172,17 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		}
 		return environmentProjects(ctx, store, owner, args)
 	}
-	binding, found, err := store.Thread(ctx, owner, r.threadID)
-	if err != nil || !found || (!binding.Manager && name != "project_resources" && name != "project_prepare_delivery") || binding.Delivery || binding.Archived || binding.Disabled || work == nil || !work.Profile.AllowsTool(name) || work.Binding.Kind != "project.role" || work.Binding.ID != binding.RoleID || work.Binding.ThreadID != r.threadID || work.Binding.Scope != binding.ProjectID || work.Binding.Revision != strconv.FormatInt(binding.RoleVersion, 10) {
+	if resolved.role == nil || work.Binding.ThreadID != r.threadID || !work.Profile.AllowsTool(name) || !r.allowsBuiltinCapability(name) {
 		return nil, ErrProjectThreadScope
 	}
+	binding := *resolved.role
 	if scope, ok := projectThreadScope(ctx); ok && (scope.ProjectID != binding.ProjectID || scope.Owner != owner) {
 		return nil, ErrProjectThreadScope
 	}
 	switch name {
 	case "project_prepare_delivery":
 		return r.prepareProjectDelivery(ctx, binding, args)
-	case "project_resources":
+	case "capability_lookup":
 		var req struct {
 			Offset int    `json:"offset"`
 			View   string `json:"view"`
@@ -206,7 +206,7 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 			return projectPage(entries, req.Offset), nil
 		case "extensions":
 			snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
-			if !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !slices.Contains(binding.RoleWorkers, projects.NativeWorker) || !slices.Contains(snapshot.FloretToolNames, "worker_continue") || !r.projectMutationAllowed() {
+			if !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !slices.Contains(binding.RoleWorkers, projects.NativeWorker) || (!slices.Contains(snapshot.FloretToolNames, "worker_continue") && !slices.Contains(snapshot.FloretToolNames, "worker_start")) || !r.projectMutationAllowed() {
 				return nil, ErrProjectThreadScope
 			}
 			route, err := store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, binding.RoleWorkers)
@@ -241,7 +241,7 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		return map[string]any{"items": guides[:count], "next_offset": req.Offset + count, "has_more": len(guides) > count}, nil
 	case "project_inspect":
 		return r.inspectProject(ctx, owner, binding.ProjectID, args)
-	case "project_assign":
+	case "role_delegate":
 		return r.assignProject(ctx, binding, toolID, auth.effectAttemptID, args)
 	case "project_manage":
 		return r.manageProject(ctx, owner, binding.ProjectID, args)

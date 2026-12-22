@@ -36,7 +36,7 @@ func TestComputerDefaultSurfaceAndHistoricalResume(t *testing.T) {
 
 func TestComputerDefaultSurfaceInRun(t *testing.T) {
 	r := newRun(runOptions{AgentHomeDir: t.TempDir()})
-	surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, FlowerPermissionFullAccess)
+	surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, FlowerPermissionFullAccess)
 	if err != nil {
 		t.Fatal(err)
 	}

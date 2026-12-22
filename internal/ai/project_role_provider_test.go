@@ -64,7 +64,7 @@ func exerciseProjectRoleAutomation(t *testing.T, cadence string) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.Automation, err = automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestWorkerRejectsImplicitExtensionGrants(t *testing.T) {
 	for _, args := range []map[string]any{
 		{"use_extensions": true}, {"extensions": []string{""}}, {"extensions": []string{"same", "same"}},
 	} {
-		if _, err := workerInputs(args); err == nil {
+		if _, _, _, err := decodeWorkerDispatch("worker_start", args); err == nil {
 			t.Fatalf("accepted %v", args)
 		}
 	}
@@ -311,7 +311,7 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {

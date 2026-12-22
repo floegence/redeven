@@ -263,7 +263,7 @@ func promptQualificationSurface(t *testing.T, tc promptQualificationCase) (strin
 		if tc.tessivenSurface {
 			r.host.tessivenCanvasID = "qualification"
 		}
-		surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, permission)
+		surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, permission)
 		if err != nil {
 			t.Fatal(err)
 		}

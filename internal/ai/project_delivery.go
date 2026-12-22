@@ -258,7 +258,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 }
 
 func deliveryTools() []string {
-	return []string{"worker_agent_delegate", "worker_agent_manage", "worker_agent_report"}
+	return []string{"worker_continue", "worker_control", "worker_result"}
 }
 
 func (r *run) limitProjectDelivery(ctx context.Context) error {

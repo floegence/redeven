@@ -206,7 +206,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	}
 	role := ws.Roles[1].ID
 	repoID = ws.Repositories[0].ID
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {

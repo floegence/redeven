@@ -252,7 +252,7 @@ echo "PASS_$1"
 	mu.Lock()
 	repo, private = workspace.Repositories[0].ID, workspace.Repositories[1].ID
 	mu.Unlock()
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	service, err := NewService(opts)
 	if err != nil {

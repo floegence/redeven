@@ -66,6 +66,7 @@ type workerAgentProcess struct {
 }
 
 type workerAgentStartRequest struct {
+	ToolName             string
 	Native               nativeWorkerTask
 	VerificationCommand  string
 	WorkerModel          string
@@ -526,7 +527,7 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 	}
 	work, ok := request.Runtime.(flruntime.ThreadHostWorkService)
 	if ok {
-		m.completeHostWork(work, flruntime.CompleteHostWorkInput{Activity: workerAgentActivity(snapshot), Result: facts, ThreadID: identity.ThreadID(request.ThreadID), WorkID: process.workID, Notice: threadNotice, Notify: status != "unknown", OutputReason: outputReason})
+		m.completeHostWork(work, flruntime.CompleteHostWorkInput{Activity: workerAgentActivity(request.ToolName, snapshot), Result: facts, ThreadID: identity.ThreadID(request.ThreadID), WorkID: process.workID, Notice: threadNotice, Notify: status != "unknown", OutputReason: outputReason})
 	}
 	workloadRelease()
 	cancel()
@@ -797,10 +798,10 @@ func workerBoundedText(text string, limit int) string {
 	return text[:limit]
 }
 
-func workerAgentActivity(snapshot workerAgentProcessSnapshot) *fltools.ActivityPresentation {
-	return contractSafeActivityPresentationForTool("worker_agent_delegate", &fltools.ActivityPresentation{
+func workerAgentActivity(toolName string, snapshot workerAgentProcessSnapshot) *fltools.ActivityPresentation {
+	return contractSafeActivityPresentationForTool(toolName, &fltools.ActivityPresentation{
 		Renderer: fltools.ActivityRendererStructured,
 		Label:    "Worker " + snapshot.WorkerID + " " + snapshot.Status,
-		Payload:  fltools.StructuredActivityPayload{Operation: "worker_agent_delegate", Summary: snapshot.Task},
+		Payload:  fltools.StructuredActivityPayload{Operation: toolName, Summary: snapshot.Task},
 	})
 }

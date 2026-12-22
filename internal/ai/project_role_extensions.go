@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/floegence/redeven/internal/flowerwork"
+	"github.com/floegence/redeven/internal/projects"
 )
 
 type projectRoleMCPScope struct {
@@ -32,7 +33,7 @@ func projectRoleAllowsSkill(profile flowerwork.Profile, meta SkillMeta) bool {
 	return profile.AllowsSkill(meta.Name, flowerWorkProfiles) && slices.Contains(profile.SkillIDs, skillID(meta.Scope, meta.Path))
 }
 
-func (m *mcpManager) forProjectRole(binding ProjectThreadBinding) *mcpManager {
+func (m *mcpManager) forProjectRole(binding projects.ThreadBinding) *mcpManager {
 	if m == nil {
 		return nil
 	}
@@ -54,7 +55,7 @@ func (m *mcpManager) forProjectRole(binding ProjectThreadBinding) *mcpManager {
 	}
 }
 
-func (s *Service) projectRoleExtensionManagers(binding ProjectThreadBinding) (*skillManager, *mcpManager, error) {
+func (s *Service) projectRoleExtensionManagers(binding projects.ThreadBinding) (*skillManager, *mcpManager, error) {
 	skills, err := s.skills()
 	if err != nil {
 		return nil, nil, err

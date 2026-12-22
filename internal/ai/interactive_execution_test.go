@@ -122,7 +122,7 @@ func exerciseInteractiveExecution(t *testing.T, scenario string) {
 	projectStore, err := projects.Open(filepath.Join(opts.StateDir, "projects.sqlite"))
 	must(err)
 	defer projectStore.Close()
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: projectStore}
+	opts.ProjectThreads = projectStore
 	opts.Documents, err = documents.Open(filepath.Join(opts.StateDir, "docs.sqlite"))
 	must(err)
 	defer opts.Documents.Close()

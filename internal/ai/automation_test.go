@@ -24,7 +24,7 @@ import (
 
 func TestOrdinaryFlowerSurfaceDoesNotExposeOwnedWorkTools(t *testing.T) {
 	r := newRun(runOptions{AgentHomeDir: t.TempDir(), SessionMeta: testSendTurnMeta(), ThreadID: "ordinary"})
-	surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, FlowerPermissionFullAccess)
+	surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, FlowerPermissionFullAccess)
 	if err != nil {
 		t.Fatal(err)
 	}

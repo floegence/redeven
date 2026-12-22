@@ -15,50 +15,14 @@ import (
 
 var ErrProjectThreadScope = errors.New("project Redi thread scope is invalid")
 
-type ProjectThreadBinding struct {
-	Delivery    bool
-	Manager     bool
-	Disabled    bool
-	WorkItemID  string
-	ProjectID   string
-	RoleID      string
-	RoleName    string
-	RoleSoul    string
-	RoleVersion int64
-	RoleSkills  []string
-	RoleMCP     []ProjectMCPConnectionRef
-	RolePlugins []ProjectAgentPluginRef
-	RoleWorkers []string
-	ThreadID    string
-	Archived    bool
-	Namespace   string
-	Environment string
-	Actor       string
-}
-
-type ProjectMCPConnectionRef struct {
-	ID       string
-	Revision int64
-}
-
-type ProjectAgentPluginRef struct {
-	ID       string
-	Revision int64
-}
-
-type ProjectThreadPage struct {
-	Threads    []ProjectThreadBinding
-	NextCursor string
-}
-
 type ProjectThreadDirectory interface {
 	ProjectExists(context.Context, session.PersonalDataOwner, string, bool) error
 	ProjectRepository(context.Context, session.PersonalDataOwner, string, string) (bool, error)
 	PrepareThread(context.Context, session.PersonalDataOwner, string, string, int64, string, []byte) error
 	BindThread(context.Context, session.PersonalDataOwner, string, string, int64, string, string) error
-	Thread(context.Context, session.PersonalDataOwner, string) (ProjectThreadBinding, bool, error)
-	ThreadPage(context.Context, session.PersonalDataOwner, string, int, string) (ProjectThreadPage, error)
-	ThreadAssignments(context.Context, []string) (map[string]ProjectThreadBinding, error)
+	Thread(context.Context, session.PersonalDataOwner, string) (projects.ThreadBinding, bool, error)
+	ThreadPage(context.Context, session.PersonalDataOwner, string, int, string) (projects.ThreadPage, error)
+	ThreadAssignments(context.Context, []string) (map[string]projects.ThreadBinding, error)
 }
 
 type projectScopeContext struct {
@@ -108,7 +72,7 @@ func projectThreadCreation(ctx context.Context) (projectThreadCreateScope, bool)
 
 // A fork is a new root. Resolve its authority from the source before Floret
 // creates it, then bind the destination before making its settings visible.
-func (s *Service) prepareProjectFork(ctx context.Context, meta *session.Meta, db *threadstore.Store, source *threadstore.ThreadSettings, req ForkThreadRequest) (*ProjectThreadBinding, error) {
+func (s *Service) prepareProjectFork(ctx context.Context, meta *session.Meta, db *threadstore.Store, source *threadstore.ThreadSettings, req ForkThreadRequest) (*projects.ThreadBinding, error) {
 	scope, scoped := projectThreadScope(ctx)
 	if !scoped {
 		if s.projectThreads == nil {

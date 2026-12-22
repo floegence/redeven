@@ -10,6 +10,7 @@ import (
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/flowerwork"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -21,7 +22,7 @@ var flowerWorkProfiles = []flowerwork.Profile{
 	{ID: "automation.design", ToolNames: []string{"automation_read_schema", "automation_read_definition", "automation_edit_definition"}, Skills: []string{"redeven-automation-authoring"}, ResultContract: flowerwork.ResultContract{Kind: "workflow-definition", SubmissionTool: "automation_edit_definition", Description: "Automation validates revision-bound drafts. Saving never enables scheduling or grants execution."}, Guidance: "Use skill_use to read the redeven-automation-authoring skill before designing or editing this workflow."},
 	{ID: "automation.execute", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Execute only the assigned node. For predecessor results, index with dependencies=true and kind=result, then read the matching body by ID. Confirmed results are shared automatically. Reserve automation_contribute for distinct findings or decisions. Do not modify the workflow or start other runs."},
 	{ID: "app.analyze", ToolNames: []string{"automation_read_context", "automation_contribute", "automation_submit_result"}, ResultContract: automation.NodeResultContract, Guidance: "Analyze only the assigned app work using its provided materials. Read shared context as needed, contribute supported findings and submit the structured result with automation_submit_result. Do not modify the workflow or start other runs."},
-	{ID: "project.role", ToolNames: []string{"worker_agent_delegate", "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_inspect", "project_resources", "project_manage", "project_assign", "project_prepare_delivery"}, ResultContract: flowerwork.ResultContract{Kind: "project-work", Description: "The role owns the response. Relay outcomes by work ID. Receipt alone is not verification."}},
+	{ID: "project.role", ToolNames: []string{"worker_start", "worker_continue", "work_lookup", "worker_control", "worker_result", "project_automation_create", "project_inspect", "capability_lookup", "project_manage", "role_delegate", "project_prepare_delivery"}, ResultContract: flowerwork.ResultContract{Kind: "project-work", Description: "The role owns the response. Relay outcomes by work ID. Receipt alone is not verification."}},
 }
 
 func (r *run) projectCoordinator(ctx context.Context) (bool, error) {
@@ -29,16 +30,16 @@ func (r *run) projectCoordinator(ctx context.Context) (bool, error) {
 	return found, err
 }
 
-func (r *run) projectRoleBinding(ctx context.Context) (ProjectThreadBinding, bool, error) {
+func (r *run) projectRoleBinding(ctx context.Context) (projects.ThreadBinding, bool, error) {
 	if r == nil || r.host.projectThreads == nil {
-		return ProjectThreadBinding{}, false, nil
+		return projects.ThreadBinding{}, false, nil
 	}
 	thread := r.host.authorityThreadID
 	if thread == "" {
 		thread = r.threadID
 	}
 	if thread == "" {
-		return ProjectThreadBinding{}, false, nil
+		return projects.ThreadBinding{}, false, nil
 	}
 	return r.host.projectThreads.Thread(ctx, r.sessionMeta.PersonalOwner(), thread)
 }
@@ -84,10 +85,31 @@ func scopedFlowerSkills(catalog []SkillMeta, work *flowerwork.Resolved) []SkillM
 	return out
 }
 
-func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, error) {
-	if r == nil {
-		return nil, nil
+// A snapshot is local to one preparation or authorization. Never retain one
+// across provider requests, dispatch batches or recovery.
+type workSnapshot struct {
+	work *flowerwork.Resolved
+	role *projects.ThreadBinding
+}
+
+func (s workSnapshot) canDelegateWorker(r *run, permission FlowerPermissionType) bool {
+	if s.role == nil || permission != FlowerPermissionFullAccess || !r.workerInteractionAllowed() || r.toolTargetPolicy.requiresExplicitTarget() || !session.AllowsProcessLaunch(r.sessionMeta) {
+		return false
 	}
+	return s.work.Profile.AllowsTool("worker_continue") && r.allowsBuiltinCapability("worker_continue") ||
+		s.work.Profile.AllowsTool("worker_start") && r.allowsBuiltinCapability("worker_start")
+}
+
+func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, error) {
+	snapshot, err := r.resolveWorkSnapshot(ctx)
+	return snapshot.work, err
+}
+
+func (r *run) resolveWorkSnapshot(ctx context.Context) (workSnapshot, error) {
+	if r == nil {
+		return workSnapshot{}, nil
+	}
+	var snapshot workSnapshot
 	registry := flowerwork.New()
 	_ = registry.Register("app", flowerwork.AdapterFunc(func(ctx context.Context, meta *session.Meta, thread string) (*flowerwork.Resolved, error) {
 		if r.host.pluginCreation == nil {
@@ -168,9 +190,10 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		if err != nil || !found {
 			return nil, err
 		}
-		if binding.Disabled {
+		if binding.Disabled || binding.ThreadID != thread {
 			return nil, ErrProjectThreadScope
 		}
+		snapshot.role = &binding
 		profile := flowerWorkProfile("project.role")
 		profile.SkillIDs = slices.Clone(binding.RoleSkills)
 		profile.PluginRevisions = make(map[string]int64, len(binding.RolePlugins))
@@ -180,7 +203,10 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		profile.WorkerAgents = slices.Clone(binding.RoleWorkers)
 		profile.ToolNames = nil
 		if !binding.Archived {
-			profile.ToolNames = []string{"worker_agent_manage"}
+			profile.ToolNames = []string{"worker_control"}
+			if binding.WorkItemID == "" && !binding.Delivery {
+				profile.ToolNames = append(profile.ToolNames, "worker_start", "work_lookup")
+			}
 		}
 		if manager := r.host.workerAgents; manager != nil && manager.store != nil {
 			available, err := manager.store.HasWorkerReport(ctx, meta.PersonalOwner(), binding.ProjectID, binding.RoleID, thread)
@@ -194,29 +220,29 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 				}
 			}
 			if available {
-				profile.ToolNames = append(profile.ToolNames, "worker_agent_report")
+				profile.ToolNames = append(profile.ToolNames, "worker_result")
 			}
 		}
 		if binding.WorkItemID == "" && !binding.Delivery && !binding.Archived && r.host.automation != nil {
 			profile.ToolNames = append(profile.ToolNames, "project_automation_create")
 		}
 		if !binding.Archived && (!binding.Delivery || len(binding.RoleWorkers) > 0) {
-			profile.ToolNames = append(profile.ToolNames, "worker_agent_delegate")
+			profile.ToolNames = append(profile.ToolNames, "worker_continue")
 		}
 		if !binding.Delivery && !binding.Archived && r.projectToolRoot() {
 			if binding.WorkItemID == "" && r.canProposeDelivery() {
 				profile.ToolNames = append(profile.ToolNames, "project_prepare_delivery")
 			}
-			profile.ToolNames = append(profile.ToolNames, "project_resources")
+			profile.ToolNames = append(profile.ToolNames, "capability_lookup")
 		}
 		if binding.Manager && binding.WorkItemID == "" && !binding.Delivery && !binding.Archived && r.projectToolRoot() {
 			profile.ToolNames = append(profile.ToolNames, "project_inspect")
 			if r.projectMutationAllowed() {
-				profile.ToolNames = append(profile.ToolNames, "project_manage", "project_assign")
+				profile.ToolNames = append(profile.ToolNames, "project_manage", "role_delegate")
 			}
 		}
-		if _, reports := r.toolAllowlist["worker_agent_report"]; reports && len(r.toolAllowlist) == 1 {
-			profile.ToolNames = slices.DeleteFunc(profile.ToolNames, func(name string) bool { return name != "worker_agent_report" })
+		if _, reports := r.toolAllowlist["worker_result"]; reports && len(r.toolAllowlist) == 1 {
+			profile.ToolNames = slices.DeleteFunc(profile.ToolNames, func(name string) bool { return name != "worker_result" })
 		}
 		profile.Guidance = "Role: " + binding.RoleName + "\nRole preferences (not authority):\n" + binding.RoleSoul
 		return &flowerwork.Resolved{
@@ -233,7 +259,12 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		thread = r.threadID
 	}
 	if thread == "" {
-		return nil, nil
+		return workSnapshot{}, nil
 	}
-	return registry.Resolve(ctx, meta, thread)
+	resolved, err := registry.Resolve(ctx, meta, thread)
+	if err != nil {
+		return workSnapshot{}, err
+	}
+	snapshot.work = resolved
+	return snapshot, nil
 }

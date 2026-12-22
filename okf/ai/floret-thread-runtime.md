@@ -18,6 +18,8 @@ Bind the frozen Resume receipt on acknowledgment even if Agent creation fails. F
 Only explicit Retry can bind a verified orphan after rechecking caller and execution. Preserve configuration and renew effect and terminal consent.
 
 ## Typed runtime
+For an admitted turn, use ThreadTurnResultReader with authorized scope, thread, turn and opening RunID. Floret validates admission and projects the canonical outcome and bounded final preview. A resumed run may differ. Never substitute a thread preview or a history page.
+
 Use optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).
 
 Verify both v12 retained-output projections on continuation. Only verified range-render changes reset native state. Reject other prefix drift predispatch without rewrite or replay.

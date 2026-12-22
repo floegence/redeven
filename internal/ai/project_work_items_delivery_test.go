@@ -594,7 +594,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	for index, repo := range ws.Repositories {
 		repoIDs[markers[index]] = repo.ID
 	}
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {

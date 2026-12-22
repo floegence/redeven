@@ -377,7 +377,7 @@ fi`)
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
 	opts.AgentHomeDir = home
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {
@@ -627,7 +627,7 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	}
 	role := ws.Roles[1].ID
 	repositoryID = ws.Repositories[0].ID
-	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
 	if err != nil {

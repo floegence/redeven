@@ -44,6 +44,7 @@ type assignmentReceipt struct {
 	Status       string `json:"assignment_status"`
 	Summary      string `json:"summary,omitempty"`
 	turnID       string
+	openingRunID string
 }
 
 func (s *Service) sendProjectAssignment(ctx context.Context, meta *session.Meta, req teamAssignment) (assignmentReceipt, error) {
@@ -83,7 +84,7 @@ func (s *Service) sendProjectAssignment(ctx context.Context, meta *session.Meta,
 	}
 	text := req.sender + " → " + item.Goal
 	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, ThreadID: thread.ThreadID, ClientRequestID: projectRequest(req.Request, "send"), Input: RunInput{Text: text}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess, ToolAllowlist: req.allowlist}})
-	if err != nil || response.ThreadID != thread.ThreadID || response.TurnID == "" {
+	if err != nil || response.ThreadID != thread.ThreadID || response.TurnID == "" || response.RunID == "" {
 		receipt.Status = "unknown"
 		if finishErr := manager.store.FinishAssignment(context.WithoutCancel(ctx), thread.ThreadID, req.Request, receipt.Status, ""); finishErr != nil {
 			return receipt, errors.Join(err, finishErr)
@@ -91,7 +92,7 @@ func (s *Service) sendProjectAssignment(ctx context.Context, meta *session.Meta,
 		return receipt, fmt.Errorf("assignment %s admission uncertain; inspect work before any further action: %w", item.ID, errors.Join(err, projects.ErrConflict))
 	}
 	receipt.Status = "running"
-	receipt.turnID = response.TurnID
+	receipt.turnID, receipt.openingRunID = response.TurnID, response.RunID
 	return receipt, nil
 }
 
@@ -192,26 +193,18 @@ func (manager *workerAgentManager) readAssignmentTurn(meta *session.Meta, req te
 	if err != nil {
 		return
 	}
-	page, err := manager.service.readFlowerHistoryPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(receipt.Thread), Direction: flruntime.ThreadWindowAfter, Limit: 40})
-	if err != nil || page.ThreadID.String() != receipt.Thread {
+	reader, ok := manager.service.threadRuntime.(flruntime.ThreadTurnResultReader)
+	if !ok {
 		return
 	}
-	for _, turn := range page.Turns {
-		if turn.TurnID.String() != receipt.turnID || turn.EndedAt == nil || turn.Outcome == nil {
-			continue
-		}
-		receipt.Status = string(*turn.Outcome)
-		if *turn.Outcome != flruntime.TurnOutcomeCompleted || !turn.FinalBoundaryComplete || len(turn.FinalItemIDs) == 0 {
-			return
-		}
-		final := turn.FinalItemIDs[len(turn.FinalItemIDs)-1]
-		for _, item := range page.Items {
-			if item.TurnID == turn.TurnID && item.ID == final && item.Kind == flruntime.ThreadItemAssistant {
-				receipt.Summary = workerBoundedText(item.Text, 1000)
-				return
-			}
-		}
+	target := flruntime.ThreadExecutionTarget{ThreadID: identity.ThreadID(receipt.Thread), TurnID: identity.TurnID(receipt.turnID), RunID: identity.RunID(receipt.openingRunID)}
+	result, err := reader.ReadTurnResult(ctx, scope, target)
+	if err != nil || result.ThreadID != target.ThreadID || result.TurnID != target.TurnID || result.RunID == "" || result.Outcome == nil {
 		return
+	}
+	receipt.Status = string(*result.Outcome)
+	if *result.Outcome == flruntime.TurnOutcomeCompleted && result.FinalBoundaryComplete && len(result.FinalItemIDs) > 0 {
+		receipt.Summary = workerBoundedText(result.FinalPreview, 1000)
 	}
 }
 
@@ -222,20 +215,11 @@ func (manager *workerAgentManager) observeAssignment(host flruntime.ThreadHostWo
 	receipt.Status, receipt.Summary = "unknown", ""
 	if err == nil && len(result.Threads) == 1 && result.Threads[0].ID.String() == receipt.Thread {
 		target := result.Threads[0]
-		if target.TurnID != "" && target.TurnID.String() != receipt.turnID {
+		// Waiting signals when to look. Only the admitted turn owns the reply.
+		if target.TurnID.String() == receipt.turnID && (result.Reason == flruntime.ThreadWaitAttentionRequired || result.Reason == flruntime.ThreadWaitYielded) {
+			receipt.Status = string(result.Reason)
+		} else {
 			manager.readAssignmentTurn(&meta, req, &receipt)
-		} else if target.TurnID.String() == receipt.turnID {
-			switch result.Reason {
-			case flruntime.ThreadWaitCompleted, flruntime.ThreadWaitUnsuccessful:
-				if target.LastOutcome != nil {
-					receipt.Status = string(*target.LastOutcome)
-				}
-				if receipt.Status == string(flruntime.TurnOutcomeCompleted) {
-					receipt.Summary = workerBoundedText(target.LastItemPreview, 1000)
-				}
-			case flruntime.ThreadWaitAttentionRequired, flruntime.ThreadWaitYielded:
-				receipt.Status = string(result.Reason)
-			}
 		}
 	}
 	if err := persistWorkerSettlement(func(ctx context.Context) error {

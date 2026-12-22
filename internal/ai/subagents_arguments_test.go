@@ -15,7 +15,7 @@ func TestSubagentArgumentsRejectBeforeEffectAuthority(t *testing.T) {
 	root := t.TempDir()
 	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, Shell: "/bin/sh", RunID: "run-arguments", ThreadID: "thread-arguments", ToolAllowlist: []string{"subagent_manage"}})
 	r.ensureSkillManager().userHome = root
-	surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, FlowerPermissionFullAccess)
+	surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, FlowerPermissionFullAccess)
 	if err != nil {
 		t.Fatal(err)
 	}

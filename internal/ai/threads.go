@@ -588,7 +588,7 @@ func (s *Service) threadSettingsForRead(ctx context.Context, meta *session.Meta,
 		if projectScoped && projectScope.Owner != meta.PersonalOwner() {
 			return nil, sql.ErrNoRows
 		}
-		lookup := func(id string) (ProjectThreadBinding, bool, error) {
+		lookup := func(id string) (projects.ThreadBinding, bool, error) {
 			if projectScoped {
 				return s.projectThreads.Thread(ctx, meta.PersonalOwner(), id)
 			}
@@ -777,7 +777,7 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	}
 	ids := make([]identity.ThreadID, 0, len(list))
 	settings := make(map[identity.ThreadID]*threadstore.ThreadSettings, len(list))
-	projectRoles := map[string]ProjectThreadBinding{}
+	projectRoles := map[string]projects.ThreadBinding{}
 	for index := range list {
 		id := identity.ThreadID(list[index].ThreadID)
 		ids = append(ids, id)

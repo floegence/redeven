@@ -122,7 +122,7 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		return nil, err
 	}
 	surfaceConfig.childLimit = childLimit
-	initialSurface, err := r.buildRunToolSurface(surfaceConfig, permission)
+	initialSurface, err := r.buildRunToolSurface(ctx, surfaceConfig, permission)
 	if err != nil {
 		return nil, r.failRun("Failed to initialize run tool surface", err)
 	}
@@ -247,11 +247,7 @@ func buildFloretThreadAgent(
 		flruntime.WithAgentThreadTitleMode(flruntime.ThreadTitleModeProvider),
 		flruntime.WithAgentLoopLimits(flruntime.LoopLimits{NoProgressLimit: 2, DuplicateToolLimit: 3}),
 	}
-	coordinator, err := r.projectCoordinator(context.Background())
-	if err != nil {
-		return nil, err
-	}
-	if !coordinator && r.allowsBuiltinCapability("goal_manage") {
+	if surface.snapshot.role == nil && r.allowsBuiltinCapability("goal_manage") {
 		agentOptions = append(agentOptions, flruntime.WithAgentGoals())
 	}
 	return flruntime.NewAgent(

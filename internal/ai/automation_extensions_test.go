@@ -79,7 +79,7 @@ func TestWorkflowExtensionsStayWithTheirOwnerAfterRestart(t *testing.T) {
 			r := newRun(runOptions{AgentHomeDir: opts.AgentHomeDir, SessionMeta: meta, ThreadID: thread, SkillManager: skills, MCPManager: connections})
 			r.host.automation = store
 			r.host.authorityThreadID = thread
-			surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, FlowerPermissionFullAccess)
+			surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, FlowerPermissionFullAccess)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -12,6 +12,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/projects"
+	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/storagecontract"
 	"github.com/google/uuid"
 )
@@ -65,17 +66,62 @@ type rediWorkerThread struct {
 	agent   *flruntime.Agent
 }
 
-func (r *run) openRediWorkerThread(ctx context.Context, binding ProjectThreadBinding, item projects.WorkItem, scope nativeWorkerScope, model, work string) (*rediWorkerThread, error) {
+// Keep the released JSON field order, reference casing and empty collections
+// stable. A new conversation can continue the same item. Adding a display
+// field to projects.ThreadBinding must never change this persisted identity.
+type workerGrantRef struct {
+	ID       string
+	Revision int64
+}
+type workerRoleIdentity struct {
+	Delivery    bool
+	Manager     bool
+	Disabled    bool
+	WorkItemID  string
+	ProjectID   string
+	RoleID      string
+	RoleName    string
+	RoleSoul    string
+	RoleVersion int64
+	RoleSkills  []string
+	RoleMCP     []workerGrantRef
+	RolePlugins []workerGrantRef
+	RoleWorkers []string
+	ThreadID    string
+	Archived    bool
+	Namespace   string
+	Environment string
+	Actor       string
+}
+
+func workerConversationKey(owner session.PersonalDataOwner, b projects.ThreadBinding, item projects.WorkItem, scope nativeWorkerScope, model string) (flruntime.RequestKey, error) {
+	role := workerRoleIdentity{
+		Delivery: b.Delivery, Manager: b.Manager, Disabled: b.Disabled, WorkItemID: b.WorkItemID, ProjectID: b.ProjectID, RoleID: b.RoleID, RoleName: b.RoleName, RoleSoul: b.RoleSoul, RoleVersion: b.RoleVersion,
+		RoleSkills: append([]string(nil), b.RoleSkills...), RoleMCP: make([]workerGrantRef, len(b.RoleMCP)), RolePlugins: make([]workerGrantRef, len(b.RolePlugins)), RoleWorkers: append([]string(nil), b.RoleWorkers...),
+		Archived: b.Archived, Namespace: b.Namespace, Environment: b.Environment, Actor: b.Actor,
+	}
+	for i, ref := range b.RoleMCP {
+		role.RoleMCP[i] = workerGrantRef(ref)
+	}
+	for i, ref := range b.RolePlugins {
+		role.RolePlugins[i] = workerGrantRef(ref)
+	}
+	signature, err := json.Marshal([]any{owner, role, item.RepositoryID, item.Generation, scope, model})
+	if err != nil {
+		return "", err
+	}
+	return flruntime.RequestKey(fmt.Sprintf("worker-%x", sha256.Sum256(signature))), nil
+}
+
+func (r *run) openRediWorkerThread(ctx context.Context, binding projects.ThreadBinding, item projects.WorkItem, scope nativeWorkerScope, model, work string) (*rediWorkerThread, error) {
 	path, err := rediWorkerStore(r.stateDir, binding.ProjectID, item.ID)
 	if err != nil {
 		return nil, err
 	}
-	binding.ThreadID = "" // resuming the same work item in a new role chat is allowed
-	signature, err := json.Marshal([]any{r.sessionMeta.PersonalOwner(), binding, item.RepositoryID, item.Generation, scope, model})
+	key, err := workerConversationKey(r.sessionMeta.PersonalOwner(), binding, item, scope, model)
 	if err != nil {
 		return nil, err
 	}
-	key := flruntime.RequestKey(fmt.Sprintf("worker-%x", sha256.Sum256(signature)))
 	host, err := openFloretHost(ctx, path, nil, r.log, flruntime.Open)
 	if err != nil {
 		return nil, err

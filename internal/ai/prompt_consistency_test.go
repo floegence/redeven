@@ -37,7 +37,7 @@ func TestFlowerPromptMatchesSelectedToolSurface(t *testing.T) {
 					if restricted {
 						r.toolAllowlist = map[string]struct{}{"image_read": {}}
 					}
-					surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, permission)
+					surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, permission)
 					if err != nil {
 						t.Fatal(err)
 					}

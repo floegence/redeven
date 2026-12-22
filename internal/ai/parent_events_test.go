@@ -59,7 +59,7 @@ func TestFlowerParentEventReportToolAndNaturalProviderDelivery(t *testing.T) {
 			depth = 1
 		}
 		r := newRun(runOptions{ThreadID: req.ThreadID.String(), TurnID: req.TurnID.String(), AgentHomeDir: t.TempDir(), SubagentDepth: depth, FloretThreadRuntime: threads, SessionMeta: &session.Meta{CanRead: true}})
-		surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, FlowerPermissionReadonly)
+		surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, FlowerPermissionReadonly)
 		if err != nil {
 			return nil, err
 		}

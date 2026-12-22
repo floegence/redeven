@@ -19,12 +19,12 @@ func (r *run) canCreateRoleAutomation() bool {
 
 func (r *run) createRoleAutomation(ctx context.Context, toolID string, args map[string]any) (map[string]any, error) {
 	snapshot, approved := toolAuthorizationSnapshotFromContext(ctx)
-	auth, authorized := coordinationAuthorization(ctx, toolID, "project_automation_create")
+	auth, authorized := floretToolExecutionAuthorizationFromContext(ctx, toolID, "project_automation_create")
 	if !r.canCreateRoleAutomation() || !approved || snapshot.PermissionType != FlowerPermissionFullAccess || !authorized || auth.effectAttemptID == "" || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow {
 		return nil, automation.ErrUnauthorized
 	}
 	work, err := r.resolveFlowerWork(ctx)
-	if err != nil || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != r.threadID {
+	if err != nil || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != r.threadID || !work.Profile.AllowsTool("project_automation_create") || !r.allowsBuiltinCapability("project_automation_create") {
 		return nil, ErrProjectThreadScope
 	}
 	personal := r.sessionMeta.PersonalOwner()

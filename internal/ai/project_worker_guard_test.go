@@ -20,10 +20,10 @@ import (
 
 type workerGuardDirectory struct {
 	ProjectThreadDirectory
-	binding ProjectThreadBinding
+	binding projects.ThreadBinding
 }
 
-func (d workerGuardDirectory) Thread(context.Context, session.PersonalDataOwner, string) (ProjectThreadBinding, bool, error) {
+func (d workerGuardDirectory) Thread(context.Context, session.PersonalDataOwner, string) (projects.ThreadBinding, bool, error) {
 	return d.binding, true, nil
 }
 func (d workerGuardDirectory) ProjectRepository(context.Context, session.PersonalDataOwner, string, string) (bool, error) {
@@ -43,7 +43,7 @@ func TestProjectWorkerDelegationFailsClosedBeforeStarting(t *testing.T) {
 			r.host.authorityThreadID = r.threadID
 			r.threadRuntime = workerGuardRuntime{}
 			r.host.workerAgents = newWorkerAgentManager(t.Context(), nil)
-			binding := ProjectThreadBinding{ProjectID: "project", ThreadID: "source", RoleID: "role", RoleVersion: 1, RoleWorkers: []string{"claude_code"}}
+			binding := projects.ThreadBinding{ProjectID: "project", ThreadID: "source", RoleID: "role", RoleVersion: 1, RoleWorkers: []string{"claude_code"}}
 			permission := FlowerPermissionFullAccess
 			effect := "effect"
 			worker := "claude_code"
@@ -82,13 +82,13 @@ func TestProjectWorkerDelegationFailsClosedBeforeStarting(t *testing.T) {
 			if err := r.observeFloretCanonicalIdentity("run", "source", "turn"); err != nil {
 				t.Fatal(err)
 			}
-			snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(permission, filterToolsByNames(builtInToolDefinitions(), []string{"worker_agent_delegate"}), nil))
+			snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(permission, filterToolsByNames(builtInToolDefinitions(), []string{"worker_continue"}), nil))
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx := contextWithToolAuthorizationSnapshot(t.Context(), snapshot)
-			ctx = contextWithFloretToolExecutionAuthorization(ctx, "call", "worker_agent_delegate", effect, snapshot, ApprovalDecisionAllow, true, nil)
-			if _, err := r.delegateProjectWorker(ctx, "call", map[string]any{"repository_id": repoID, "worker_agent_id": worker, "task": "review"}); err == nil || !strings.Contains(err.Error(), want) {
+			ctx = contextWithFloretToolExecutionAuthorization(ctx, "call", "worker_continue", effect, snapshot, ApprovalDecisionAllow, true, nil)
+			if _, err := r.delegateProjectWorker(ctx, "call", "worker_continue", map[string]any{"repository_id": repoID, "worker_agent_id": worker, "task": "review"}); err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("want rejection %q, got %v", want, err)
 			}
 		})
@@ -144,11 +144,11 @@ func TestProjectWorkerReportCannotControlProcesses(t *testing.T) {
 	meta := testSendTurnMeta()
 	r.sessionMeta, r.endpointID, r.host.authorityThreadID = meta, meta.EndpointID, r.threadID
 	r.host.workerAgents = newWorkerAgentManager(t.Context(), nil)
-	r.host.projectThreads = workerGuardDirectory{binding: ProjectThreadBinding{ProjectID: "project", ThreadID: "source", RoleID: "role", RoleVersion: 1}}
+	r.host.projectThreads = workerGuardDirectory{binding: projects.ThreadBinding{ProjectID: "project", ThreadID: "source", RoleID: "role", RoleVersion: 1}}
 	for _, tc := range []struct{ tool, action, authorized, want string }{
-		{"worker_agent_report", "cancel", "worker_agent_report", "unsupported Worker report action"},
-		{"worker_agent_manage", "cancel", "worker_agent_report", "authorized role invocation"},
-		{"worker_agent_manage", "cancel", "worker_agent_manage", "full-access role"},
+		{"worker_result", "cancel", "worker_result", "unsupported Worker report action"},
+		{"worker_control", "cancel", "worker_result", "authorized role invocation"},
+		{"worker_control", "cancel", "worker_control", "full-access role"},
 	} {
 		snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(FlowerPermissionReadonly, filterToolsByNames(builtInToolDefinitions(), []string{tc.authorized}), nil))
 		if err != nil {

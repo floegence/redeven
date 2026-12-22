@@ -21,12 +21,12 @@ import (
 )
 
 type delayedProjectDirectory struct {
-	projectThreadDirectoryTestAdapter
+	ProjectThreadDirectory
 	delay atomic.Bool
 	reads atomic.Int64
 }
 
-func (directory *delayedProjectDirectory) ThreadAssignments(ctx context.Context, ids []string) (map[string]ProjectThreadBinding, error) {
+func (directory *delayedProjectDirectory) ThreadAssignments(ctx context.Context, ids []string) (map[string]projects.ThreadBinding, error) {
 	if directory.delay.Load() {
 		directory.reads.Add(1)
 		select {
@@ -35,7 +35,7 @@ func (directory *delayedProjectDirectory) ThreadAssignments(ctx context.Context,
 		case <-time.After(4 * time.Millisecond):
 		}
 	}
-	return directory.projectThreadDirectoryTestAdapter.ThreadAssignments(ctx, ids)
+	return directory.ProjectThreadDirectory.ThreadAssignments(ctx, ids)
 }
 
 func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
@@ -47,7 +47,7 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	directory := &delayedProjectDirectory{projectThreadDirectoryTestAdapter: projectThreadDirectoryTestAdapter{store: store}}
+	directory := &delayedProjectDirectory{ProjectThreadDirectory: store}
 	workflows, err := automation.Open(filepath.Join(t.TempDir(), "automation.sqlite"))
 	if err != nil {
 		t.Fatal(err)

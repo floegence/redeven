@@ -10,6 +10,7 @@ import (
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/plugincreation"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -93,7 +94,7 @@ func (s *Service) ordinaryThreadSettings(ctx context.Context, list []threadstore
 		ids = append(ids, item.ThreadID)
 	}
 	managed := make(map[string]bool)
-	projectThreads := make(map[string]ProjectThreadBinding)
+	projectThreads := make(map[string]projects.ThreadBinding)
 	if s.projectThreads != nil {
 		var err error
 		projectThreads, err = s.projectThreads.ThreadAssignments(ctx, ids)

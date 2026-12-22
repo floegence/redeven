@@ -9,6 +9,7 @@ import (
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	aitools "github.com/floegence/redeven/internal/ai/tools"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -548,10 +549,10 @@ func filePresentDefinition(managed bool) ToolDef {
 }
 
 func builtInToolDefinitions() []ToolDef {
-	return builtInToolDefinitionsForWorkspace(false)
+	return builtInToolDefinitionsForWorkspace(false, nil, false)
 }
 
-func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
+func builtInToolDefinitionsForWorkspace(managedOutputs bool, role *projects.ThreadBinding, canDelegate bool) []ToolDef {
 	toSchema := toolSchemaRaw
 	targetIDProperty := map[string]any{"type": "string", "description": "Used only when this thread explicitly routes tools to a target executor; otherwise execution is local."}
 	withTargetID := func(properties map[string]any) map[string]any {
@@ -776,59 +777,6 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 			Priority:         100,
 		},
 		{
-			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment. An authorized Redi Worker can use the assigned workspace and sandboxed commands when repository_id is supplied. It can also use explicitly selected sources (UTF-8 documents or uploads, 96 KiB combined), web and selected extensions. Approved copies exclude additional inputs. Without a repository, name an authorized CLI explicitly for a standalone task in a new temporary directory; otherwise use an authorized Redi Worker. A CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admitting all requested independent assignments. Review the asynchronous result; never automatically replay an interrupted assignment.",
-			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"worker_agent_id": workerSelectionSchema(),
-				"materials":       map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "sha256": map[string]any{"type": "string"}}, "required": []string{"id", "sha256"}, "additionalProperties": false}},
-				"resource_ids":    map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "string"}},
-				"use_web":         map[string]any{"type": "boolean"}, "extensions": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 16, "description": "Only the exact Worker capability keys needed for this assignment. Omit for no extensions."},
-				"work_item_id":         map[string]any{"type": "string", "description": "Exact linked work item ID, never infer from message order."},
-				"previous_run_id":      map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
-				"returned_sha256":      map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},
-				"repository_id":        map[string]any{"type": "string", "description": "Choose one authorized repository ID from the project worker repositories in your context. Do not supply a path."},
-				"verification_command": map[string]any{"type": "string", "minLength": 1, "maxLength": 8192, "description": "Required only for an approved delivery copy. Choose an offline regression check for the acceptance criteria. Redeven runs it once on a fresh copy with the proposed patch. It must leave the patch unchanged."},
-				"task":                 map[string]any{"type": "string", "minLength": 1, "maxLength": 24576, "description": "Bounded task instructions for this Worker."},
-			}, "required": []string{"work_item_id", "task"}, "additionalProperties": false}),
-			Mutating:     true,
-			Visibility:   ToolVisibilityStandard,
-			Capabilities: []ToolCapabilityClass{ToolCapabilityDelegation, ToolCapabilityMutation, ToolCapabilityOpenWorld},
-			Source:       "builtin",
-			Namespace:    "builtin.project_worker",
-			Priority:     100,
-		},
-		{
-			Name:        "worker_agent_manage",
-			Description: "Open an independent work item (goal and acceptance_criteria; optional repository_id). Multiple items can run concurrently. List this role's work with action=list and offset, then follow an existing ordinary item by work_item_id without copying another conversation or granting permissions. Never follow internal executions. Use note with work_id and note for a user supplement to a running ordinary item. It is saved for review only, not delivered to the live process. Cancel a run by work_id. To accept provide evidence and the reviewed and acknowledged completed work_id; for a coordination parent with verified children supply work_item_id instead. Never substitute a role response for a Worker report.",
-			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"action":       map[string]any{"type": "string", "enum": []string{"open", "list", "follow", "note", "cancel", "accept"}},
-				"note":         map[string]any{"type": "string", "minLength": 1, "maxLength": 512},
-				"work_item_id": map[string]any{"type": "string"}, "offset": map[string]any{"type": "integer", "minimum": 0},
-				"repository_id": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string", "maxLength": 512}, "acceptance_criteria": map[string]any{"type": "string", "maxLength": 2048}, "evidence": map[string]any{"type": "string", "maxLength": 2048},
-				"work_id": map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
-			}, "required": []string{"action"}, "additionalProperties": false}),
-			Mutating:     true,
-			Visibility:   ToolVisibilityStandard,
-			Capabilities: []ToolCapabilityClass{ToolCapabilityDelegation, ToolCapabilityMutation},
-			Source:       "builtin",
-			Namespace:    "builtin.project_worker",
-			Priority:     100,
-		},
-		{
-			Name:        "worker_agent_report",
-			Description: "Only after a terminal notice, read retained Worker output (after_seq defaults to zero). Never poll. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
-			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"action":    map[string]any{"type": "string", "enum": []string{"read_output"}},
-				"after_seq": map[string]any{"type": "integer", "minimum": 0},
-				"work_id":   map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
-			}, "required": []string{"action", "work_id"}, "additionalProperties": false}),
-			Visibility:   ToolVisibilitySharedReadonly,
-			Capabilities: []ToolCapabilityClass{ToolCapabilityInteraction},
-			Source:       "builtin",
-			Namespace:    "builtin.project_worker",
-			Priority:     100,
-		},
-		{
 			Name:         "subagent_manage",
 			Description:  "Manage direct child threads; inherited history does not transfer ownership. spawn requires task_name, task_description and message (task instructions and execution authorization). context_mode: mission_only (default) or full_history. send_input requires target and message: steers an active child or starts a new turn when idle, including after completion. close requires target; close_all cancels all unfinished direct children of the current parent thread, including earlier turns. Neither deletes threads or history; later send_input can continue them. accepted/accepted_count confirms cancellation admission; stopped/stopped_count (also closed/closed_count) confirms settled execution, not rollback of child effects. Already-terminal children are not counted. status/inspect require target or ids (deduplicated union, target first); await and wait require ids. Fields apply only to their documented actions; omit all others. status returns metadata. Do independent work first. When only child results remain, await the remaining ids once (until: all by default, or any). Do not poll or end the answer while waiting. Use bounded wait for a real timed decision; it also returns on child events. await/wait/inspect include available complete reports in handoffs[].content and failures in items[].failure.",
 			InputSchema:  toSchema(subagentsToolInputSchema()),
@@ -845,7 +793,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 	defs = append(defs, sharedTerminalDefinitions()...)
 	defs = append(defs, builtInPluginAuthorToolDefinitions()...)
 	defs = append(defs, builtInAutomationToolDefinitions()...)
-	defs = append(defs, projectToolDefinitions()...)
+	defs = append(defs, projectToolDefinitions(role, canDelegate)...)
 	defs = append(defs, documentToolDefinitions()...)
 	defs = append(defs, builtInThreadQueryToolDefinitions()...)
 	defs = append(defs, builtInParentEventToolDefinitions()...)
@@ -891,21 +839,19 @@ func builtInModelCapabilityDefinitions() []ToolDef {
 	return out
 }
 
-func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[string]webToolBinding) error {
+func registerWorkTools(reg *InMemoryToolRegistry, r *run, snapshot workSnapshot, permission FlowerPermissionType, webBindings ...map[string]webToolBinding) error {
 	if reg == nil {
 		return fmt.Errorf("nil tool registry")
 	}
-	work, err := r.resolveFlowerWork(context.Background())
-	if err != nil {
-		return err
-	}
+	work := snapshot.work
 	computerEnabled := r == nil || r.cfg.IsComputerUseEnabled()
 	if r != nil && r.host.computerUseEnabled != nil {
 		computerEnabled = r.host.computerUseEnabled()
 	}
 	managedOutputs := r != nil && r.isolatedAutomation && r.scope.PathContext().DefaultRootID == automationAttemptRoot
 	docsEnabled := work == nil && r.documentAccess(context.Background())
-	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs) {
+	canDelegate := snapshot.canDelegateWorker(r, permission)
+	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs, snapshot.role, canDelegate) {
 		if def.Namespace == "builtin.docs" && !docsEnabled {
 			continue
 		}
@@ -966,11 +912,11 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		if def.Name == "project_automation_create" && (r == nil || !r.canCreateRoleAutomation() || work == nil || work.Binding.Kind != "project.role") {
 			continue
 		}
-		if def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "worker_agent_report" {
+		if def.Namespace == "builtin.project_worker" {
 			if r == nil || work == nil || work.Binding.Kind != "project.role" || r.host.workerAgents == nil || r.sessionMeta == nil || !r.sessionMeta.CanRead {
 				continue
 			}
-			if r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || !r.workerInteractionAllowed() || (def.Name != "worker_agent_report" && !session.AllowsProcessLaunch(r.sessionMeta)) || (def.Name == "worker_agent_delegate" && r.toolTargetPolicy.requiresExplicitTarget()) {
+			if r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || !r.workerInteractionAllowed() || (def.Name != "worker_result" && !session.AllowsProcessLaunch(r.sessionMeta)) || ((def.Name == "worker_start" || def.Name == "worker_continue") && r.toolTargetPolicy.requiresExplicitTarget()) {
 				continue
 			}
 		}

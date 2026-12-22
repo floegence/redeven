@@ -1,7 +1,9 @@
 package ai
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -11,21 +13,24 @@ import (
 
 func TestRoleRouterOnlyOffersAdmittedFunctions(t *testing.T) {
 	for _, scenario := range []struct {
-		ops, expected []string
-		general       bool
+		expected []string
+		general  bool
 	}{
-		{[]string{"worker_agent_report"}, []string{"worker_result"}, false},
-		{[]string{"worker_agent_delegate", "worker_agent_manage"}, []string{"worker_continue", "worker_control"}, false},
-		{[]string{"worker_agent_delegate", "worker_agent_manage"}, []string{"worker_continue", "worker_control", "worker_start", "work_lookup"}, true},
-		{[]string{"project_assign", "project_resources"}, []string{"role_delegate", "capability_lookup"}, true},
+		{[]string{"worker_continue", "worker_control", "worker_result"}, false},
+		{[]string{"worker_continue", "worker_control", "worker_result", "worker_start", "work_lookup"}, true},
 	} {
-		binding := ProjectThreadBinding{Manager: true}
+		binding := projects.ThreadBinding{Manager: true}
 		if !scenario.general {
 			binding.WorkItemID = "bound"
 		}
-		surface, err := coordinatorSurface(filterToolsByNames(builtInToolDefinitions(), scenario.ops), binding)
-		if err != nil || len(surface) != len(scenario.expected) {
-			t.Fatalf("got %d tools for %v, error %v", len(surface), scenario, err)
+		var surface []ToolDef
+		for _, tool := range projectToolDefinitions(&binding, true) {
+			if tool.Namespace == "builtin.project_worker" {
+				surface = append(surface, tool)
+			}
+		}
+		if len(surface) != len(scenario.expected) {
+			t.Fatalf("got %d tools for %v", len(surface), scenario)
 		}
 		seen := map[string]bool{}
 		for _, def := range surface {
@@ -58,8 +63,40 @@ func TestRoleRouterOnlyOffersAdmittedFunctions(t *testing.T) {
 			}
 		}
 	}
-	if _, err := coordinatorSurface([]ToolDef{{Name: "file_read"}}, ProjectThreadBinding{}); err == nil {
-		t.Fatal("execution capability admitted")
+	for _, tool := range builtInToolDefinitions() {
+		if slices.Contains([]string{"worker_agent_delegate", "worker_agent_manage", "worker_agent_report", "project_assign", "project_resources"}, tool.Name) {
+			t.Fatalf("historical operation %s is callable", tool.Name)
+		}
+	}
+}
+
+func TestRoleRouterHistoricalToolCeilings(t *testing.T) {
+	root := t.TempDir()
+	for _, tc := range []struct{ prior, want []string }{
+		{[]string{"worker_agent_delegate"}, []string{"worker_continue"}},
+		{[]string{"worker_agent_manage"}, []string{"work_lookup", "worker_control"}},
+		{[]string{"worker_agent_delegate", "worker_agent_manage"}, []string{"work_lookup", "worker_continue", "worker_control", "worker_start"}},
+		{[]string{"worker_agent_report"}, []string{"worker_result"}},
+		{[]string{"project_assign", "project_resources"}, []string{"capability_lookup", "role_delegate"}},
+		{[]string{"worker_start"}, []string{"worker_start"}},
+	} {
+		r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root, ThreadID: "role", ToolAllowlist: tc.prior})
+		if actual := slices.Sorted(maps.Keys(r.toolAllowlist)); !slices.Equal(actual, tc.want) {
+			t.Fatalf("allowlist %v became %v, want %v", tc.prior, actual, tc.want)
+		}
+	}
+}
+
+func TestRoleRouterRejectsMixedDispatchFields(t *testing.T) {
+	for _, tc := range []struct{ name, field string }{
+		{"worker_start", "work_item_id"}, {"worker_start", "previous_run_id"},
+		{"worker_start", "verification_command"}, {"worker_start", "returned_sha256"},
+		{"worker_continue", "goal"}, {"worker_continue", "acceptance_criteria"},
+		{"worker_agent_delegate", "task"},
+	} {
+		if _, _, _, err := decodeWorkerDispatch(tc.name, map[string]any{tc.field: "unexpected"}); err == nil {
+			t.Fatalf("%s accepted %s", tc.name, tc.field)
+		}
 	}
 }
 
@@ -74,25 +111,22 @@ func TestRoleRouterIndexExcludesBodies(t *testing.T) {
 
 func TestRoleRouterScopesPromptsAndWorkerInputs(t *testing.T) {
 	for _, scenario := range []struct {
-		binding  ProjectThreadBinding
+		binding  projects.ThreadBinding
 		recovery bool
 		phrase   string
 		excluded []string
 	}{
-		{ProjectThreadBinding{Manager: true, RoleWorkers: []string{"redi"}}, false, "manage this project", []string{"verification_command", "returned_sha256"}},
-		{ProjectThreadBinding{RoleWorkers: []string{"pi"}}, false, "specialist role", []string{"verification_command", "returned_sha256", "extensions", "materials", "resource_ids", "use_web"}},
-		{ProjectThreadBinding{Delivery: true, WorkItemID: "bound"}, false, "reviewed development item", []string{"worker_start", "work_lookup", "extensions", "materials", "resource_ids", "use_web"}},
-		{ProjectThreadBinding{WorkItemID: "bound"}, false, "internal assignment", []string{"worker_start", "work_lookup", "verification_command"}},
-		{ProjectThreadBinding{}, true, "Report recovery only", []string{"worker_start", "worker_continue", "worker_control", "work_lookup", "extensions", "project_manage"}},
+		{projects.ThreadBinding{Manager: true, RoleWorkers: []string{"redi"}}, false, "manage this project", []string{"verification_command", "returned_sha256"}},
+		{projects.ThreadBinding{RoleWorkers: []string{"pi"}}, false, "specialist role", []string{"verification_command", "returned_sha256", "extensions", "materials", "resource_ids", "use_web"}},
+		{projects.ThreadBinding{Delivery: true, WorkItemID: "bound"}, false, "reviewed development item", []string{"worker_start", "work_lookup", "extensions", "materials", "resource_ids", "use_web"}},
+		{projects.ThreadBinding{WorkItemID: "bound"}, false, "internal assignment", []string{"worker_start", "work_lookup", "verification_command"}},
+		{projects.ThreadBinding{}, true, "Report recovery only", []string{"worker_start", "worker_continue", "worker_control", "work_lookup", "extensions", "project_manage"}},
 	} {
-		ops := []string{"worker_agent_report"}
+		ops := []string{"worker_result"}
 		if !scenario.recovery {
-			ops = append(ops, "worker_agent_delegate", "worker_agent_manage")
+			ops = append(ops, "worker_start", "worker_continue", "worker_control", "work_lookup")
 		}
-		surface, err := coordinatorSurface(filterToolsByNames(builtInToolDefinitions(), ops), scenario.binding)
-		if err != nil {
-			t.Fatal(err)
-		}
+		surface := filterToolsByNames(projectToolDefinitions(&scenario.binding, true), ops)
 		prompt := coordinatorPrompt(scenario.binding, surface, false, scenario.recovery)
 		if strings.Count(prompt, coordinatorPolicy) != 1 || !strings.Contains(prompt, scenario.phrase) {
 			t.Fatal(prompt)
@@ -108,4 +142,12 @@ func TestRoleRouterScopesPromptsAndWorkerInputs(t *testing.T) {
 			}
 		}
 	}
+}
+
+func registerBuiltInTools(reg *InMemoryToolRegistry, r *run) error {
+	snapshot, err := r.resolveWorkSnapshot(context.Background())
+	if err != nil {
+		return err
+	}
+	return registerWorkTools(reg, r, snapshot, FlowerPermissionFullAccess)
 }

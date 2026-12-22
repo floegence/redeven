@@ -9,7 +9,7 @@ func TestFlowerIdentityStaysStableWhenRuntimeFactsChange(t *testing.T) {
 	root := t.TempDir()
 	r := newRun(runOptions{WorkingDir: root, AgentHomeDir: root})
 	for i, permission := range []FlowerPermissionType{FlowerPermissionApprovalRequired, FlowerPermissionReadonly} {
-		surface, err := r.buildRunToolSurface(runToolSurfaceConfig{}, permission)
+		surface, err := r.buildRunToolSurface(t.Context(), runToolSurfaceConfig{}, permission)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -198,7 +198,7 @@ func TestDocumentToolAuthority(t *testing.T) {
 			r.endpointID = meta.EndpointID
 			r.host.authorityThreadID = r.threadID
 			r.host.documents = docs
-			r.host.projectThreads = projectThreadDirectoryTestAdapter{store: store}
+			r.host.projectThreads = store
 			if err := r.observeFloretCanonicalIdentity("run", r.threadID, "turn"); err != nil {
 				t.Fatal(err)
 			}
