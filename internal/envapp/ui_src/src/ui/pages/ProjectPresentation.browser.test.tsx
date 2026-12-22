@@ -469,6 +469,30 @@ it('switches chat and Worker models from the composer without losing the draft o
   await capture(host);
 });
 
+it('changes the execution model from composer overflow on a phone', async () => {
+  await page.viewport(360,780);
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const host = mount(true);
+  await expect.poll(()=>!!host.querySelector('.flower-composer-more-button')).toBe(true);
+  const more = page.getByRole('button',{name:'更多输入选项'});
+  await more.click();
+  const worker = page.getByRole('combobox',{name:'Codex · 执行模型'});
+  await expect.element(worker).toBeVisible();
+  await worker.click();
+  await page.getByRole('option',{name:'fixture-b'}).click();
+  await expect.poll(()=>fixture.project.revision).toBe(2);
+  if (more.element().getAttribute('aria-expanded')!=='true') await more.click();
+  await expect.element(worker).toHaveTextContent('fixture-b');
+  expect(worker.element().getBoundingClientRect().right).toBeLessThanOrEqual(360);
+  await capture(document.body);
+  await worker.click();
+  await page.getByRole('option',{name:'更换 Worker Agent'}).click();
+  await expect.element(page.getByRole('dialog',{name:'编辑角色'})).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  expect(fixture.launches).toHaveLength(0);
+});
+
 it('keeps a legacy role unbound until a single Agent and its model are confirmed', async () => {
   await page.viewport(1400,950);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');

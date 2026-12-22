@@ -71,9 +71,9 @@ Use in-place dialogs even from archived Projects. Deduplicate submits, switch on
 
 Managers delegate directly or through specialists using their own [Worker settings](project-worker-routing.md). Separate chat and Worker models. Explain CLI accounts, tools, native permissions, network and access beyond the starting directory in settings, role selection, review, renewal and channel grants. Redeven never approves on the user's behalf.
 
-List Redi first, then all supported CLIs once. Separate installation from role access. Expand a Worker to edit versioned role grants immediately, even to revoke missing tools. Preserve other capabilities and routing drafts. New grants affect new conversations. Search models on demand, support Claude aliases, retry and reset to default. Redi can follow the role model. Show the actual model and steps on work. Keep choices through shell discovery and surface errors.
+Show a row per role in Settings with its chat model, agent and execution model. Edit in the role profile. Offer Redi, the supported CLIs and explicit removal. Clear incompatible model choices on agent change. New grants apply to new conversations. Load models on demand and allow retry and Claude aliases. Preserve saved choices on discovery failure. Present run limits separately.
 
-Separate defaults, inheritance and limits. Show Environment-wide load, tie order and how preferences break ties. Mark fixed choices and incompatible roles. Warn before clearing overrides; restore them on cancel. Link to role access. For routing instructions show eligible Workers, length and who chooses during the turn. Preserve drafts across modes, discard on cancel. Settings makes no inference requests.
+In ordinary conversations, change the role model for the next message and the Worker model for new tasks from the composer. Retain drafts, history, focus, active work and global preferences. Compact layouts use the composer overflow. Show the pinned models in review and results. Settings makes no inference requests.
 
 For infrastructure offer provider credentials, SSH import/manual entry, database URIs, SQLite picker and instructions alone. Suggest a first-line name; keep optional metadata collapsed. Keep expanded guides stable during catalog loads. Clear credentials on driver change, confirm SSH fingerprints before authentication, require [verification](project-sources.md#verified-connections), support reuse, recheck and confirmed removal.
 
@@ -86,5 +86,5 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 # Evidence
 
 - `EnvProjectsPage.browser.test.tsx` covers drafts, concurrent runs, cancellation and focus.
-- `ProjectPresentation.browser.test.tsx` covers routing, themes, responsive layout, reduced motion, history, live steps, scroll control and report fidelity.
+- `ProjectPresentation.browser.test.tsx` covers independent role models, draft continuity, themes, responsive layout, reduced motion, history, live steps, scroll control and report fidelity.
 - `checkProjectWorkspace.mjs` exercises the authenticated Runtime, first turn, panel continuity and parallel Worker review.

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
+import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js';
 import { Pencil, Settings } from '@floegence/floe-webapp-core/icons';
 import { useNotification } from '@floegence/floe-webapp-core';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -6,7 +6,6 @@ import { useEnvContext } from './EnvContext';
 import { Button, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { fetchSessionJSON } from '../services/sessionHTTP';
-
 
 type Ref = { id: string; revision: number };
 export type RoleExtensions = Partial<{ skills: string[]; mcp_connections: Ref[]; agent_plugins: Ref[]; worker_agents: string[] }>;
@@ -36,7 +35,6 @@ export const extensionGroups = [
   { key: 'agent_plugins', label: 'projectRole.plugins', tab: 'plugins' },
 ] as const;
 
-
 export async function catalog(group: Group, project: string, signal: AbortSignal): Promise<Choice[]> {
   const options = { signal };
   const api = '/_redeven_proxy/api/ai';
@@ -57,7 +55,7 @@ export async function catalog(group: Group, project: string, signal: AbortSignal
   }
 }
 
-export function ProjectRoleExtensions(props: { project: string; value: RoleExtensions; change: (patch: RoleExtensions) => void; shared?: RoleExtensions; before?: import('solid-js').JSX.Element; only?: ExtensionGroup; disabled?: boolean }) {
+export function ProjectRoleExtensions(props: { project: string; value: RoleExtensions; change: (patch: RoleExtensions) => void; shared?: RoleExtensions; before?: JSX.Element; only?: ExtensionGroup; disabled?: boolean }) {
   const i18n = useI18n();
   return <div class="pr-capabilities">{props.before}<For each={extensionGroups.filter(group => !props.only || group.key === props.only)}>{group => {
     const [available, setAvailable] = createSignal<Choice[]>();

@@ -1118,6 +1118,13 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		input.Title = strings.TrimSpace(input.Title)
 		input.ModelID = strings.TrimSpace(input.ModelID)
+		if input.WorkItemID == "" && role.Models.Chat != "" {
+			if input.ModelID != "" && input.ModelID != role.Models.Chat {
+				writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role model changed; refresh before sending"})
+				return true
+			}
+			input.ModelID = role.Models.Chat
+		}
 		input.PermissionType = strings.TrimSpace(input.PermissionType)
 		intent, err := json.Marshal(struct {
 			ProjectID      string `json:"project_id"`
@@ -1159,7 +1166,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			}
 			if existing != "" {
 				view, err := service.GetThreadSummary(ctx, meta, existing)
-				if err != nil || view == nil || workingDir != "" && view.WorkingDir != workingDir || input.PermissionType != "" && view.PermissionType != input.PermissionType || input.ModelID != "" && view.ModelID != input.ModelID {
+				if err != nil || view == nil || workingDir != "" && view.WorkingDir != workingDir || input.PermissionType != "" && view.PermissionType != input.PermissionType || role.Models.Chat == "" && input.ModelID != "" && view.ModelID != input.ModelID {
 					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
 					return true
 				}

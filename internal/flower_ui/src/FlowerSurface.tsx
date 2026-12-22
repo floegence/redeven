@@ -663,7 +663,7 @@ export type FlowerEmbeddedConversation = Readonly<{
     editable: boolean;
     select: (model: string, previous: string) => Promise<void>;
   }>;
-  companionControl?: Readonly<{ label: string; render: (measure: boolean) => JSX.Element }>;
+  companionControl?: Readonly<{ label: string; containsPopup?: (node: Node | null) => boolean; render: (measure: boolean) => JSX.Element }>;
   scope: string;
   renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
@@ -4247,18 +4247,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!composerMoreOpen()) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = composedEventTarget(event) as Node | null;
-      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
+      if (props.embeddedConversation?.companionControl?.containsPopup?.(target) || composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (permissionMenuOpen() || modelMenuOpen() || (reasoningMenuRef?.isConnected && !reasoningMenuRef.inert)) return;
+      if (props.embeddedConversation?.companionControl?.containsPopup?.(composedEventTarget(event) as Node | null) || permissionMenuOpen() || modelMenuOpen() || (reasoningMenuRef?.isConnected && !reasoningMenuRef.inert)) return;
       event.preventDefault();
       closeComposerMore(true);
     };
     const onFocusIn = (event: FocusEvent) => {
       const target = composedEventTarget(event) as Node | null;
-      if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
+      if (props.embeddedConversation?.companionControl?.containsPopup?.(target) || composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
       closeComposerMore(false);
     };
     document.addEventListener('pointerdown', onPointerDown, true);

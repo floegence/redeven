@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project message channels
 tags: [projects, flower, permissions, channels]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -37,7 +37,7 @@ After platform authentication claim one reply as unknown before sending. Save ex
 
 ## Unattended development
 
-Only local Environment owners with interactive read/write/execute may authorize managed channels. For routing instructions preview eligible Workers and require owner choice before confirmation. Pin account, senders, registered checkout and commit, Redi profile, execution policy revision including Worker model, and CLI version. Explain local CLI account and native permissions including possible network and external writes. Require native_permissions=true.
+Only local Environment owners with interactive read/write/execute may authorize managed channels. Preview the recipient’s single configured Worker and both models before confirmation. Pin account, senders, registered checkout and commit, Redi profile, execution policy revision including Worker model, and CLI version. Explain local CLI account and native permissions including possible network and external writes. Require native_permissions=true.
 
 Only a fresh leading mention followed by `/develop <task>` qualifies. Exclude automatic Q&A. Schema 18 reserves once before inference. Cap each Project at five reservations per rolling day and two concurrent jobs subject to tighter execution limits. Stop after 30 minutes or at expiry. Renewal excludes old or unclaimed messages.
 

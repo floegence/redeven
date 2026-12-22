@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 var schema = func() map[string]string {
@@ -65,6 +66,7 @@ func createRoleModels(tx *sql.Tx) error {
 func (p ExecutionPolicy) RoleRevision(role string) int64 {
 	return max(p.Revision, p.bindings[role].Revision)
 }
+
 func (p ExecutionPolicy) ChatModel(role, initial string) string {
 	if model := p.bindings[role].Chat; model != "" {
 		return model
@@ -84,7 +86,7 @@ func (p ExecutionPolicy) WorkerModel(role, agent, chat string) string {
 }
 
 func validRoleChat(id string) bool {
-	return id == "" || len(id) <= 512 && strings.TrimSpace(id) == id && !strings.ContainsAny(id, "\r\n\x00")
+	return id == "" || len(id) <= 512 && strings.TrimSpace(id) == id && strings.IndexFunc(id, unicode.IsControl) < 0 && (ValidWorkerModel(NativeWorker, id) || strings.HasPrefix(id, "desktop:") && len(id) > len("desktop:"))
 }
 
 func saveRoleModels(ctx context.Context, tx *sql.Tx, project, role string, grants []string, change Change) error {

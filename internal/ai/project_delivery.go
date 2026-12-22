@@ -116,7 +116,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	var empty projects.WorkItem
 	request.Goal = strings.TrimSpace(request.Goal)
 	request.Criteria = strings.TrimSpace(request.Criteria)
-	if uuid.Validate(project) != nil || request.Source != "" && uuid.Validate(request.Source) != nil || uuid.Validate(request.RequestID) != nil || uuid.Validate(request.RoleID) != nil || uuid.Validate(request.Repository) != nil || request.Version < 1 || request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || len(request.Workers) < 1 || len(request.Workers) != 1 || strings.TrimSpace(request.ModelID) == "" {
+	if uuid.Validate(project) != nil || request.Source != "" && uuid.Validate(request.Source) != nil || uuid.Validate(request.RequestID) != nil || uuid.Validate(request.RoleID) != nil || uuid.Validate(request.Repository) != nil || request.Version < 1 || request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || len(request.Workers) != 1 || strings.TrimSpace(request.ModelID) == "" {
 		return empty, projects.ErrInvalid
 	}
 	s.mu.Lock()
@@ -174,7 +174,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	if index < 0 {
 		return empty, projects.ErrConflict
 	}
-	if len(request.Workers) != 1 || workspace.Roles[index].Models.Agent != request.Workers[0] || workspace.Execution.ChatModel(request.RoleID, request.ModelID) != request.ModelID {
+	if workspace.Roles[index].Models.Agent != request.Workers[0] || workspace.Execution.ChatModel(request.RoleID, request.ModelID) != request.ModelID {
 		return empty, projects.ErrConflict
 	}
 	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.RoleRevision(request.RoleID) || request.WorkerModel != workspace.Execution.WorkerModel(request.RoleID, request.Scope.Worker, request.ModelID)) {

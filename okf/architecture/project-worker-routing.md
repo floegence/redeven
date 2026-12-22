@@ -7,13 +7,13 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-The delegating role determines which authorized Worker handles new work. The Project can select a model per Worker independently of the role’s Redi model. [Development](project-worker-development.md) uses the selected Worker in one authorized working tree. The role chooses an independent check for an approved copy.
+Each Project role owns a chat model, one optional Worker agent and its execution model. Two roles can use the same agent with different models. [Development](project-worker-development.md) uses the selected Worker in one authorized working tree. The role chooses an independent check for an approved copy.
 
 # Contract
 
 ## Built-in Redi Worker
 
-Redi is enabled by default for every role, including roles without a bound directory. New managers also start with the five CLI entries. Use one versioned list, `worker_agents`. An explicit selection replaces the list, including an empty selection. Omitting it on edit preserves the current list. A manager cannot restore Redi access the user has removed from an existing role.
+New roles start with Redi. A versioned `worker_agents` grant contains one agent or an explicit empty list for a role without delegation. Omitting it on edit preserves grants. A manager cannot restore Redi access revoked by the user.
 
 Schema 24 adds `redi` once to every version of roles that have never listed it, including versions pinned by existing conversations. Preserve all choices for roles with recorded Redi access so a later revocation survives the upgrade. Leave CLI grants, routing and models unchanged. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
 
@@ -25,17 +25,15 @@ Use [private Worker threads](project-workspaces.md#redi-membership). Supply the 
 
 ## Selection
 
-The schema 15 execution policy stores a Project default and optional role overrides. A Project lock is absolute. An allowed explicit Worker takes precedence over load ranking. Without an explicit choice, resolve the authorized development adapters and installed CLI identities for this repository. For the stored `auto` policy choose the fewest active Worker runs across all Projects on this runtime. Exclude waiting tickets. Break ties in the stable order Codex, OpenCode, Pi, Claude Code, Antigravity CLI, Redi. The `prefer` policy breaks minimum-load ties in favor of one Worker. A fixed selection never switches. Check the independent offline verifier separately for reviewed deliveries. A failed verifier never disqualifies a direct Worker or model query.
+Schema 29 adds one `project_role_models` row per Project and role. Upgrade a permitted fixed choice or a sole grant with its old model. Preserve historical versions. Leave revoked, conflicting and ambiguous choices unbound until confirmed. The Project retains concurrency, daily limits and any legacy fixed lock until explicitly unlocked. Retired preferences and routing instructions cannot select a Worker.
 
-An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. A PATH lookup alone cannot identify shell functions or aliases. Defer availability checks to dispatch. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice. Another request in the same role conversation can make its own choice.
+Save chat and execution models through `roles` with the Project and selection revisions. Model edits preserve the role version and conversation. Changing grants creates a new role version. Intersect the live selection with the pinned and current grants. The resulting single agent is the only dispatch target. Explicit agent IDs must match. A missing or unavailable Worker blocks dispatch. Context preparation reads role facts without CLI discovery or inference.
 
-The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_start`, `worker_continue` or `project_prepare_delivery`. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted.
-
-Pin the chosen ID and version at proposal creation for instruction routing. Recheck the version and policy on review. Polling, approval and dispatch of reviewed work keep the pin. A follow-up retains the acknowledged attempt's Worker and rejects a conflicting ID. Recheck the policy revision at reservation for direct work.
+Ordinary input asserts the displayed role model. Before selection, use the existing thread or initial composer model. Resolve the recipient's chat model for a new specialist assignment or reviewed delivery. Persist the admitted model and reasoning with execution authority. Recheck the authorized target before dispatch, including after queue waits. Queued work retains its admitted selection. Review and unattended grants check the newer of the Project policy and recipient model revisions. A follow-up retains the acknowledged attempt's Worker and model.
 
 ## Model discovery and binding
 
-An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this Worker. For external Workers use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification.
+An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this grant. The sibling `model-options` route allows previewing a supported agent before saving a grant under the same owner, scope and permission checks. For external Workers use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification.
 
 - Redi uses the authenticated Environment model directory. An empty choice follows the role at first direct dispatch or review. Pin the resolved ID on the work item for continuation. Resolve an explicit selection through the normal Redi provider and credential path.
 - Codex uses [App Server](https://developers.openai.com/codex/app-server/#list-models-modellist) over stdio. Initialize, follow `model/list` cursors and use visible model slugs. Pass the selected ID to `exec --model`.
@@ -44,7 +42,7 @@ An interactive owner with read, write and execute access requests `POST /_redeve
 - [Antigravity CLI](https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent) lists one slug and display label per row with `agy models`. Pass the exact slug via `--model`. The Environment shell resolves the command. Leave provider selection and authentication to the CLI. Never infer sign-in from failure, inspect private settings or retry a different entry point.
 - [Claude Code](https://code.claude.com/docs/en/model-config) uses the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript#query-object) `supportedModels()` method. The Environment asset build bundles the pinned SDK for Node.js into the Runtime. Run it on Node.js from PATH with native settings sources, empty streaming input and no persisted session. Use the SDK spawnClaudeCodeProcess hook to start the configured claude command through the same shell as delegation. Close after reading `ModelInfo.value`. Send no user turn. Discovery failure leaves existing selections intact. Pass a selected identifier or explicit alias via `--model` to the native CLI. Aliases resolve at launch.
 
-Store explicit choices in `worker_models`. Review the exact `worker_model` separately from Redi’s `model_id`. Schema 21 adds one optional model record per item, bound transactionally at approval or the first direct reservation. A missing record on previously admitted work preserves the CLI default. An unattended grant derives the selected Worker model from the same checked policy revision. A continuation or renewal keeps the original choice. Validate the identifier and dispatch it directly to the selected CLI. The catalog is for discovery only. Let the CLI determine availability. No local allowlist, automatic substitution or retry on rejection.
+Review the exact `worker_model` separately from Redi’s `model_id`. Schema 21 adds one optional model record per item, bound transactionally at approval or the first direct reservation. A missing record on previously admitted work preserves the CLI default. An unattended grant derives the selected Worker model from the same checked policy revision. A continuation or renewal keeps the original choice. Validate the identifier and dispatch it directly to the selected CLI. The catalog is for discovery only. Let the CLI determine availability. No local allowlist, automatic substitution or retry on rejection.
 
 ## Return and recovery
 
@@ -54,8 +52,6 @@ For a failed Project return, offer to summarize saved results with the current m
 
 # Boundaries
 
-A routing description guides selection only. It grants no permissions and triggers no separate model request.
-
 Never expose credentials, provider metadata or raw CLI errors. Listing models makes no inference request and cannot prove entitlement, remaining quota or the actual model behind a default.
 
 # Evidence
@@ -64,6 +60,6 @@ TestProjectWorkerReturnModel checks retained reasoning. TestHostWorkMissingSelec
 
 TestRediWorkerDefaultUpgrade, TestRediWorkerAccess, TestRediWorkerRepository, TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
 
-TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectRoleWorkerRoutingContext, TestProjectDelegationChoice and TestProjectPolicyRoutingInstruction check live inheritance, grant narrowing, explicit choices and continuity.
+TestRoleModelMigrationV28, TestRoleModelIsolation, TestProjectRoleModelsHTTP, TestProjectExecutionQueue and TestProjectDelegationChoice cover legacy selection, independent role choices, stale edits, admission and continuity.
 
-`TestWorkerAntigravityCatalog` and `TestWorkerModelProtocols` cover pagination, hidden models, exact IDs and invocation arguments. `TestInstalledWorkerModelCatalog` and `TestInstalledClaudeModelCatalog` check discovery against installed CLIs without inference. `TestInstalledAntigravityModelCatalog` compares IDs against the configured command with `REDEVEN_TEST_AGY_MODELS=1` and reports counts only. `TestWorkerCatalogTrustsOfficialVisibleModels` covers newly published IDs without compatibility probes. Installed role continuity tests check the requested model on every round. `TestProjectDeliveryScopeMigrationAndEvidence` and `TestProjectWorkItemConcurrentContinuation` check binding and retention across policy changes.
+`TestWorkerAntigravityCatalog` and `TestWorkerModelProtocols` cover pagination, hidden models, exact IDs and invocation arguments. `TestInstalledWorkerModelCatalog` and `TestInstalledClaudeModelCatalog` check discovery against installed CLIs without inference. `TestInstalledAntigravityModelCatalog` compares IDs against the configured command with `REDEVEN_TEST_AGY_MODELS=1` and reports counts only. `TestWorkerCatalogTrustsOfficialVisibleModels` covers newly published IDs without compatibility probes. TestInstalledCodexRoleModelIsolation verifies two roles using one installed CLI send distinct model IDs to a loopback provider. Installed role continuity tests check the requested model on every round. `TestProjectDeliveryScopeMigrationAndEvidence` and `TestProjectWorkItemConcurrentContinuation` check binding and retention across policy changes.

@@ -19,6 +19,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/floegence/redeven/internal/projects"
+	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
 )
 
 type installedWorkerModel struct {
@@ -436,6 +440,76 @@ func installedModelCLI(t *testing.T, id string) workerAgentCLI {
 		t.Fatal(err)
 	}
 	return cli
+}
+
+// Exercise the real CLI against a local provider. Observe the model at the
+// request boundary independently of whether a task needs a command or edit.
+func TestInstalledCodexRoleModelIsolation(t *testing.T) {
+	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != "codex" {
+		t.Skip("requires an installed Codex CLI")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	seen := make(chan string, 2)
+	configureInstalledWorker(t, "codex", "read_only", func(w http.ResponseWriter, req *http.Request, body map[string]any) {
+		select {
+		case seen <- fmt.Sprint(body["model"]):
+		default:
+			t.Error("unexpected model request")
+		}
+		writeWorkerModelReply(w, req.URL.Path, "Role model verified")
+	})
+	store, err := projects.Open(filepath.Join(t.TempDir(), "roles.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "one"}
+	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli := installedModelCLI(t, "codex")
+	catalog, err := workerModels(ctx, cli, t.TempDir(), "")
+	if err != nil || len(catalog) < 2 {
+		t.Fatal("need two advertised models", err)
+	}
+	for i, model := range catalog[:2] {
+		_, err = store.Apply(ctx, owner, project, "roles", "", projects.Change{Name: fmt.Sprintf("Role %d", i), Soul: "Review work.", RequestID: uuid.NewString(), Revision: int64(i + 1), WorkerAgents: []string{"codex"}, Models: &projects.RoleModels{Agent: "codex", Worker: model}})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil || len(ws.Roles) != 3 {
+		t.Fatal(err)
+	}
+	for i, role := range ws.Roles[1:] {
+		route, err := store.WorkerRoute(ctx, owner, project, role.ID, role.WorkerAgents)
+		if err != nil || route.Agent != "codex" {
+			t.Fatal(route, err)
+		}
+		args, err := workerModelInvocation(cli, route.Model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		workerTestGit(t, dir, "init")
+		cmd := workerCommandProcess(ctx, route.Agent, args, dir, os.Environ())
+		cmd.Stdin = strings.NewReader("Bounded fixture assignment: report the result.")
+		output, err := cmd.Output()
+		if err != nil || !strings.Contains(string(output), "Role model verified") {
+			t.Fatal("CLI response missing", err)
+		}
+		select {
+		case got := <-seen:
+			if got != catalog[i] {
+				t.Fatalf("role %d sent %s, expected %s", i, got, catalog[i])
+			}
+		default:
+			t.Fatal("missing provider request")
+		}
+	}
 }
 
 func TestInstalledWorkerModelCatalog(t *testing.T) {

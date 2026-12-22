@@ -85,7 +85,7 @@ func (store *Store) RoleVersion(ctx context.Context, owner session.PersonalDataO
 	}
 	var role Role
 	var skills, connections, plugins, workers string
-	err := store.db.QueryRowContext(ctx, `SELECT v.id,v.name,v.soul,v.version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,t.manager,t.disabled,t.avatar FROM projects p JOIN project_role_versions v ON v.project_id=p.id JOIN project_role_extensions e ON e.project_id=v.project_id AND e.role_id=v.id AND e.version=v.version JOIN project_team t ON t.project_id=p.id AND t.role_id=v.id WHERE `+owned+` AND p.id=? AND v.id=? AND v.version=?`, owner.Namespace, owner.Environment, owner.User, projectID, roleID, version).Scan(&role.ID, &role.Name, &role.Soul, &role.Version, &skills, &connections, &plugins, &workers, &role.Manager, &role.Disabled, &role.Avatar)
+	err := store.db.QueryRowContext(ctx, `SELECT v.id,v.name,v.soul,v.version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,t.manager,t.disabled,t.avatar,b.chat,b.agent,b.model,b.revision FROM projects p JOIN project_role_versions v ON v.project_id=p.id JOIN project_role_extensions e ON e.project_id=v.project_id AND e.role_id=v.id AND e.version=v.version JOIN project_team t ON t.project_id=p.id AND t.role_id=v.id JOIN project_role_models b ON b.project_id=t.project_id AND b.role_id=t.role_id WHERE `+owned+` AND p.id=? AND v.id=? AND v.version=?`, owner.Namespace, owner.Environment, owner.User, projectID, roleID, version).Scan(&role.ID, &role.Name, &role.Soul, &role.Version, &skills, &connections, &plugins, &workers, &role.Manager, &role.Disabled, &role.Avatar, &role.Models.Chat, &role.Models.Agent, &role.Models.Worker, &role.Models.Revision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Role{}, ErrMissing
 	}

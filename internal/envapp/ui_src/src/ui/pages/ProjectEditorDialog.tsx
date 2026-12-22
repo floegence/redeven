@@ -36,8 +36,11 @@ export function ProjectEditorDialog(props: {
   const [content, setContent] = createSignal(target.kind === 'project' ? target.description : target.kind === 'role' ? target.role?.soul ?? '' : '');
   type Patch=RoleExtensions & {models?:RoleModels};
   const [patch, setPatch] = createSignal<Patch>({});
-  const settings=()=>patch().models??roleModels(role);
-  const agentChanged=()=>settings().worker_agent_id!==roleModels(role).worker_agent_id;
+  const initial = roleModels(role);
+  const unavailableDefault = !role && props.lockedAgent && props.lockedAgent!=='redi';
+  const settings = () => patch().models ?? (unavailableDefault ? {...initial,worker_agent_id:''} : initial);
+  const unbound = () => !!role?.worker_agents?.length && !initial.worker_agent_id && !patch().worker_agents;
+  const agentChanged=()=>settings().worker_agent_id!==initial.worker_agent_id;
   const creatingRole = target.kind === 'role' && !role;
   const [template, setTemplate] = createSignal<RoleTemplateID>('blank');
   const drafts = new Map<RoleTemplateID, Omit<RoleTemplate, 'id'> & { patch: Patch }>();
@@ -115,8 +118,8 @@ export function ProjectEditorDialog(props: {
           <Show when={role && !role.manager}><div class="pr-choice"><label for={`${formID}-disabled`}>{i18n.t('projectManager.disable')}</label><Checkbox id={`${formID}-disabled`} checked={disabled()} onChange={setDisabled} /></div></Show>
         </div>
         {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...target.role, ...patch()}}
-          before={<RoleModelFields project={target.projectID} value={settings()} original={role?.models} current={props.currentModel} locked={props.lockedAgent} disabled={props.busy||props.canConfigure===false}
-            change={models=>setPatch(current=>({...current,models}))}/>} change={delta => setPatch(current => ({...current, ...delta}))} />}
+          before={<RoleModelFields project={target.projectID} value={settings()} original={role?.models} unbound={unbound()} current={props.currentModel} locked={props.lockedAgent} disabled={props.busy||props.canConfigure===false}
+            change={(models,grant)=>setPatch(current=>({...current,models,...(grant && unbound() ? {worker_agents:models.worker_agent_id?[models.worker_agent_id]:[]}:{})}))}/>} change={delta => setPatch(current => ({...current, ...delta}))} />}
       </fieldset>
       <Show when={props.failed}><p role="alert" class="mt-3 text-xs text-destructive">{i18n.t('projects.writeFailed')}</p></Show>
     </form>

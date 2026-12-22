@@ -815,6 +815,9 @@
 .pr-agent-option,.pr-model-id { font-size: var(--floe-type-supporting); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .pr-agent-option > :first-child { flex: none; }
 .pr-model-id small { display: block; }
+.pr-quick-options { min-inline-size: min(17rem, calc(100vw - 24px)); }
+.flower-composer-more-panel .pr-quick-model [role=combobox] { padding-inline-end: 6px; min-height: 36px; height: auto; }
+.flower-composer-more-panel .pr-quick-model [role=combobox] > span { white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .pr-quick-model,.pr-worker-measure,.pr-bind-worker { display: inline-flex; align-items: center; max-width: 178px; min-width: 0; font-size: var(--floe-type-supporting); }
 .pr-worker-measure { padding-inline: 33px 28px; box-sizing: border-box; }
 .pr-quick-model [role=combobox],.pr-bind-worker { width: auto; max-width: 100%; height: 30px; border: 0; background: transparent; box-shadow: none; color: var(--floe-ink-soft); font-size: inherit; }

@@ -45,7 +45,7 @@ Only a full-access role root with Environment read/write/execute and a Floret-au
 
 Reserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission and a timeout.
 
-On macOS and Linux, built-in Redi, Codex, OpenCode, Pi, Claude Code and Antigravity CLI participate in [Worker routing](project-worker-routing.md). The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
+On macOS and Linux, built-in Redi, Codex, OpenCode, Pi, Claude Code and Antigravity CLI are available for [per-role Worker selection](project-worker-routing.md). The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
 
 GET `/projects/{project}/work-items/{item}/runs` requires read, explicit Project scope and membership. Return newest first with model and admitted Redi tool names (schema 23). X-Redeven-Run-Revision waits up to ten seconds for progress or output. PID describes a live CLI only. Append /{run}/{afterSeq} for retained output on the bound thread. Recheck run and item. Inspection never invokes a role or changes review or receipt.
 

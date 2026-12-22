@@ -139,7 +139,6 @@ var resourceOwnerPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,63}$`)
 var resourceIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$`)
 var roleExtensionIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\\-]*$`)
 var roleMCPIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,47}$`)
-var workerAgentPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
 var schemaV1 = map[string]string{
 	"project_materials":      materialsSchema,
@@ -507,21 +506,8 @@ func normalizeRoleExtensions(change *Change) error {
 		}
 		sort.Slice(change.AgentPlugins, func(i, j int) bool { return change.AgentPlugins[i].ID < change.AgentPlugins[j].ID })
 	}
-	if change.WorkerAgents != nil {
-		if len(change.WorkerAgents) > 1 {
-			return ErrInvalid
-		}
-		seen := make(map[string]struct{}, len(change.WorkerAgents))
-		for _, agent := range change.WorkerAgents {
-			if !workerAgentPattern.MatchString(agent) || !slices.Contains(DevelopmentWorkers(), agent) {
-				return ErrInvalid
-			}
-			if _, exists := seen[agent]; exists {
-				return ErrInvalid
-			}
-			seen[agent] = struct{}{}
-		}
-		sort.Strings(change.WorkerAgents)
+	if len(change.WorkerAgents) > 1 || len(change.WorkerAgents) == 1 && !slices.Contains(DevelopmentWorkers(), change.WorkerAgents[0]) {
+		return ErrInvalid
 	}
 	return nil
 }
@@ -819,6 +805,7 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 			}
 			project.Name, project.Description = change.Name, change.Description
 		case "roles":
+			grants := change.WorkerAgents
 			if change.Models != nil && change.Greeting == nil && change.Name == "" && change.Soul == "" && change.WorkerAgents == nil && change.Skills == nil && change.AgentPlugins == nil && change.MCPConnections == nil && change.Avatar == nil && change.Disabled == nil {
 				if err = roleEnabled(ctx, tx, projectID, objectID); err != nil {
 					return "", err
@@ -920,7 +907,11 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 			}
 			_, err = tx.ExecContext(ctx, `INSERT INTO project_role_extensions(project_id,role_id,version,skills,mcp_connections,agent_plugins,worker_agents) VALUES(?,?,?,?,?,?,?)`, projectID, objectID, version+1, string(skillJSON), string(connectionJSON), string(pluginJSON), string(workerJSON))
 			if err == nil {
-				err = saveRoleModels(ctx, tx, projectID, objectID, change.WorkerAgents, change)
+				// Copying legacy grants into a new profile version does not confirm a Worker.
+				if version == 0 {
+					grants = change.WorkerAgents
+				}
+				err = saveRoleModels(ctx, tx, projectID, objectID, grants, change)
 			}
 		case "repositories", "clone":
 			if change.Name == "" || !validRepoPath(change.Path) || action == "repositories" && objectID != "" {

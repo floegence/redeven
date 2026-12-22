@@ -21,7 +21,7 @@ import { automationText } from '../automation/messages';
 import { ProjectRunActivity, ProjectWorkerMark, ProjectWorkerStatusIcon, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { createFlowerComposerDraftCoordinator, type FlowerConversationParts, type FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
-import { collaboration, handoffText, workProgress } from '../i18n/locales/projectExecution';
+import { collaboration, handoffText, projectExecution, roleModelText, workProgress } from '../i18n/locales/projectExecution';
 import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import { useEnvContext } from './EnvContext';
@@ -38,7 +38,6 @@ import { ProjectDeliveryDialog, type DeliveryBrief, type WorkItem } from './Proj
 import { ProjectDeliveryReview, ProjectEvidence } from './ProjectDeliveryReview';
 import { ProjectChannels } from './ProjectChannels';
 import { WorkerModelSelect, roleModels, type RoleModels } from './ProjectWorkerCatalog';
-import { roleModelText } from '../i18n/locales/projectExecution';
 import { ProjectExecution, type ExecutionPolicy } from './ProjectExecution';
 import { CopyButton } from './settings/SettingsPrimitives';
 import { ProjectEmpty, ProjectSelect, ProjectStart, ProjectOverview, projectFeatures, type Feature, type Project } from './ProjectChrome';
@@ -329,6 +328,7 @@ function ProjectFlowerConversation(props: {
   terminalTarget?: TerminalTarget;
   openProjectTerminal: (sessionID: string) => Promise<void>;
   onManagerScene: (scene: RediScene) => void;
+  onCurrentModel: (model?:string) => void;
   sidebar: ReturnType<typeof createProjectSidebar>;
   revealPanel: () => JSX.Element;
   active: boolean;
@@ -432,6 +432,8 @@ function ProjectFlowerConversation(props: {
     return scene === 'done' && celebrating() ? 'done' : 'idle';
   });
   createEffect(() => props.onManagerScene(managerScene()));
+  createEffect(() => props.onCurrentModel(props.item ? undefined : activeParts()?.modelID?.()));
+  onCleanup(() => props.onCurrentModel(undefined));
   onCleanup(() => props.onManagerScene('idle'));
   function compose(prompt?: string) {
     setSuggestion({scope:embedded.scope,nonce:++suggestionID,prompt:hasDraft() ? undefined : prompt});
@@ -471,46 +473,107 @@ function ProjectFlowerConversation(props: {
       {setup}
     </section>;
   };
-  const modelCopy=()=>roleModelText[i18n.locale()];
-  const choices=()=>roleModels(props.role);
-  const [message,setMessage]=createSignal('');
-  let noticeTimer:number|undefined;
-  function clearNotice(){window.clearTimeout(noticeTimer);setMessage('');}
-  createEffect(on(scope,clearNotice));
-  onCleanup(()=>window.clearTimeout(noticeTimer));
-  async function saveChoice(next:RoleModels, label:string){
-    const source=scope(),role=props.role;
-    if (!role||!props.configure||props.saving||props.readOnly||props.item) return false;
-    const saved=await props.saveModels(role.id,next);
-    if(mounted && source===scope() && saved){
-      clearNotice();setMessage(label);noticeTimer=window.setTimeout(clearNotice,2400);
+  const modelCopy = () => roleModelText[i18n.locale()];
+  const choices = () => roleModels(props.role);
+  const [message, setMessage] = createSignal('');
+  let noticeTimer: number | undefined;
+  function clearNotice() {
+    window.clearTimeout(noticeTimer);
+    setMessage('');
+  }
+  createEffect(on(scope, clearNotice));
+  onCleanup(() => window.clearTimeout(noticeTimer));
+  async function saveChoice(next: RoleModels, label: string) {
+    const source = scope(),
+      role = props.role;
+    if (!role || !props.configure || props.saving || props.readOnly || props.item) return false;
+    const saved = await props.saveModels(role.id, next);
+    if (mounted && source === scope() && saved) {
+      clearNotice();
+      setMessage(label);
+      noticeTimer = window.setTimeout(clearNotice, 2400);
     }
     return saved;
   }
-  const preference={
-    get id(){return props.item?'':choices().chat_model_id;},
-    get editable(){return !props.item && props.configure && !props.readOnly && !props.saving;},
-    async select(model:string,previous:string){
-      const current=choices();
-      const worker=current.worker_agent_id==='redi'&&!current.worker_model?previous||model:current.worker_model;
-      if(!await saveChoice({...current,chat_model_id:model,worker_model:worker},model+' · '+modelCopy().message))throw new Error(i18n.t('projects.writeFailed'));
+  const preference = {
+    get id() {
+      return props.item ? '' : choices().chat_model_id;
+    },
+    get editable() {
+      return !props.item && props.configure && !props.readOnly && !props.saving;
+    },
+    async select(model: string, previous: string) {
+      const current = choices();
+      const worker =
+        current.worker_agent_id === 'redi' && !current.worker_model ? previous || model : current.worker_model;
+      if (
+        !(await saveChoice(
+          { ...current, chat_model_id: model, worker_model: worker },
+          model + ' · ' + modelCopy().message,
+        ))
+      )
+        throw new Error(i18n.t('projects.writeFailed'));
     },
   };
-  const companion={
-    get label(){return modelCopy().worker;},
-    render(measure:boolean){
-      const agent=()=>choices().worker_agent_id;
-      const edit=(trigger:HTMLButtonElement)=>{if(props.role)props.editRole(props.role.id,trigger);};
-      if(measure)return <span class="pr-worker-measure" aria-hidden="true">{agent()?projectWorkerName(agent())+' · '+choices().worker_model:modelCopy().select}</span>;
-      return <Show when={agent()} keyed fallback={<button type="button" class="pr-bind-worker" disabled={props.saving} onClick={event=>edit(event.currentTarget)}><Cpu size={13}/>{modelCopy().select}</button>}>
-        {id=><WorkerModelSelect project={props.projectID} disabled={props.saving} available worker={id} model={choices().worker_model}
-          initial={choices().chat_model_id||activeParts()?.modelID?.()} quick={edit}
-          change={model=>void saveChoice({...choices(),worker_model:model},modelCopy().tasks)}/>}
-      </Show>;
+  const modelPopup = 'pr-quick-options-' + createUniqueId();
+  const companion = {
+    containsPopup: (node: Node | null) =>
+      !!node && document.getElementsByClassName(modelPopup)[0]?.contains(node) === true,
+    get label() {
+      return modelCopy().worker;
+    },
+    render(measure: boolean) {
+      const agent = () => choices().worker_agent_id;
+      const edit = (trigger: HTMLButtonElement) => {
+        if (props.role) props.editRole(props.role.id, trigger);
+      };
+      const initial = () => choices().chat_model_id || activeParts()?.modelID?.();
+      if (measure)
+        return (
+          <span class="pr-worker-measure" aria-hidden="true">
+            {agent()
+              ? projectWorkerName(agent()) +
+                ' · ' +
+                (choices().worker_model ||
+                  (agent() === 'redi' ? initial() : projectExecution[i18n.locale()].agentDefault))
+              : modelCopy().select}
+          </span>
+        );
+      return (
+        <Show
+          when={agent()}
+          keyed
+          fallback={
+            <button
+              type="button"
+              class="pr-bind-worker"
+              disabled={props.saving}
+              onClick={(event) => edit(event.currentTarget)}
+            >
+              <Cpu size={13} />
+              {modelCopy().select}
+            </button>
+          }
+        >
+          {(id) => (
+            <WorkerModelSelect
+              project={props.projectID}
+              disabled={props.saving}
+              available
+              worker={id}
+              model={choices().worker_model}
+              initial={initial()}
+              quick={edit}
+              popupClass={modelPopup}
+              change={(model) => void saveChoice({ ...choices(), worker_model: model }, modelCopy().tasks)}
+            />
+          )}
+        </Show>
+      );
     },
   };
   const embedded: FlowerEmbeddedConversation = {
-    modelPreference:preference,
+    modelPreference: preference,
     get companionControl(){return !props.item && props.configure && !props.readOnly ? companion : undefined;},
     controlledThread: true,
     renderTurnAttachment: createWorkerHandoffs({
@@ -613,6 +676,7 @@ export default function EnvProjectsPage() {
   const [threads, setThreads] = createSignal<ProjectThread[]>([]);
   const [roleID, setRoleID] = createSignal('');
   const [managerScene, setManagerScene] = createSignal<RediScene>('idle');
+  const [currentModel, setCurrentModel] = createSignal<string>();
   const [roleThreadID, setRoleThreadID] = createSignal('');
   const [homes, setHomes] = createSignal<Record<string,string>>();
   const [separate, setSeparate] = createSignal(false);
@@ -1501,7 +1565,7 @@ export default function EnvProjectsPage() {
                     if (!canExecute()) throw new Error(i18n.t('terminalPlacement.unavailable'));
                     revealTerminal({session});
                   }}
-                  onManagerScene={setManagerScene} projectID={detail().project.id} projectName={detail().project.name}
+                  onManagerScene={setManagerScene} onCurrentModel={setCurrentModel} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={selectWork}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}
@@ -1674,7 +1738,7 @@ export default function EnvProjectsPage() {
       project={active.project} revision={workspace()?.project.revision ?? 0} canExecute={canExecute()} refresh={() => refresh(value => value + 1)}
       openTerminal={openTerminal} registered={id => !!readyWorkspace()?.repositories.some(repo => repo.id === id)}
       save={(action, fields, method) => source() === active && active.project === selected() && allowed() ? mutate(action,fields,method,active.project) : Promise.resolve(false)} />}</Show>
-    <Show when={editor()} keyed>{target => <ProjectEditorDialog target={target} canConfigure={canExecute()} lockedAgent={workspace()?.execution?.default.mode==='fixed'?workspace()?.execution?.default.worker:undefined} shared={workspace()?.extensions} open={editorOpen()} busy={saving()} failed={writeError()}
+    <Show when={editor()} keyed>{target => <ProjectEditorDialog target={target} currentModel={target.kind==='role' && target.role?.id===roleID()?currentModel():undefined} canConfigure={canExecute()} lockedAgent={workspace()?.execution?.default.mode==='fixed'?workspace()?.execution?.default.worker:undefined} shared={workspace()?.extensions} open={editorOpen()} busy={saving()} failed={writeError()}
       close={() => { if (!saving()) {setEditorOpen(false); setWriteError(false);} }} dismissed={() => { if (editor() === target && !editorOpen()) setEditor(undefined); }}
       save={(action, fields, method) => editor() === target && editorOpen() && editorAllowed(target) ? mutate(action, fields, method,target.kind === 'create' ? '' : target.projectID) : Promise.resolve(false)} />}</Show>
   </div>;

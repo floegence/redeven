@@ -163,6 +163,70 @@ func TestProjectConnectionAPIBoundaries(t *testing.T) {
 	}
 }
 
+func TestProjectRoleModelsHTTP(t *testing.T) {
+	ctx := t.Context()
+	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	meta := session.Meta{NamespacePublicID: "team", EndpointID: "env", UserPublicID: "owner", CanRead: true, CanWrite: true, CanExecute: true}
+	owner := meta.PersonalOwner()
+	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := ws.Roles[0]
+	path := projectPath + "/" + project
+	models := projects.RoleModels{Chat: "local/chat", Agent: "redi", Worker: "local/execution"}
+	body, err := json.Marshal(projects.Change{Revision: 1, Models: &models, RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		scope   string
+		execute bool
+		status  int
+	}{{"", true, 403}, {uuid.NewString(), true, 403}, {project, false, 403}, {project, true, 200}, {project, true, 200}} {
+		meta.CanExecute = tc.execute
+		server, origin := newFSFileTestServer(t, t.TempDir(), meta, nil)
+		server.projects = store
+		request := httptest.NewRequest("PATCH", path+"/roles/"+role.ID, bytes.NewReader(body))
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set(projectScopeHeader, tc.scope)
+		res := httptest.NewRecorder()
+		server.serveHTTP(res, request)
+		server.Close()
+		if res.Code != tc.status {
+			t.Fatalf("role mutation: %v got %d %s", tc, res.Code, res.Body)
+		}
+	}
+	models.Revision = 2
+	loaded, err := store.RoleVersion(ctx, owner, project, role.ID, 1)
+	if err != nil || loaded.Models != models {
+		t.Fatal(loaded.Models, err)
+	}
+	ws, err = store.Workspace(ctx, owner, project)
+	if err != nil || ws.Project.Revision != 2 || ws.Roles[0].Version != 1 || ws.Roles[0].Models != models {
+		t.Fatal(ws, err)
+	}
+	server, origin := newFSFileTestServer(t, t.TempDir(), meta, nil)
+	defer server.Close()
+	server.projects = store
+	provider := &controlledAIServiceProvider{}
+	server.aiProvider = provider
+	create := fmt.Sprintf(`{"role_id":%q,"role_version":1,"primary":true,"client_request_id":%q,"model_id":"local/stale"}`, role.ID, uuid.NewString())
+	res := performFSAPIRequest(server, "POST", path+"/flower/threads", origin, create)
+	if res.Code != 409 || provider.acquires != 0 {
+		t.Fatal("stale role model reached Redi", res.Code, res.Body)
+	}
+}
+
 func TestProjectDeliveryRequiresExplicitScopeAndExecution(t *testing.T) {
 	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
 	if err != nil {
@@ -184,6 +248,9 @@ func TestProjectDeliveryRequiresExplicitScopeAndExecution(t *testing.T) {
 		{"POST", "workers/unapproved/models", project, true, 403},
 		{"POST", "workers/codex/models", project, true, 403},
 		{"POST", "workers/codex/model-options", project, true, 503},
+		{"POST", "workers/codex/model-options", project, false, 403},
+		{"POST", "workers/codex/model-options", uuid.NewString(), true, 403},
+		{"POST", "workers/unapproved/model-options", project, true, 403},
 		{"POST", "workers/antigravity/models", "", true, 403},
 		{"POST", "workers/claude_code/models", project, false, 403},
 		{"POST", "workers/antigravity/model-options", project, true, 503},

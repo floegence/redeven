@@ -26,7 +26,7 @@ Verify both v12 retained-output projections on continuation. Only verified range
 
 v7.109.1 accepts interleaved late host-work receipts under verified original execution identity. Reject other foreign entries, missing members and invalid ancestry.
 
-Automatic returns use dispatch receipts. User sends assert persisted model. Coordinators never replay computer primitives. [Report recovery](../architecture/project-worker-routing.md#return-and-recovery) reauthorizes selected model without resending input.
+Automatic returns use dispatch receipts. User sends assert the persisted thread model or the configured Project role model. Role input freezes that selection with reasoning before admission. Coordinators never replay computer primitives. [Report recovery](../architecture/project-worker-routing.md#return-and-recovery) reauthorizes selected model without resending input.
 
 ## Automatic display preparation
 Track public readiness per thread. Reuse anchors on restart. Index hidden Activity at detail read only. Isolate failures and avoid global sweeps.
