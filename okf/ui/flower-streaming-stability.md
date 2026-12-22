@@ -15,6 +15,8 @@ Revalidate references on definition change/removal. Keep all disclosure owners, 
 
 ## Shared conversation presentation
 
+First Send keeps the same editor and one visible user message through the [outbox handoff](../../internal/flower_ui/src/FlowerSurface.tsx). [Terminal bindings](flower-terminal-activity.md#shared-shell-controls) can precede admission. Let the matching receipt or confirmed current transfer selection, including later edits. Keep the accepted composer visible while the first detail loads. Retain the destination guard for navigation and pending decisions.
+
 [ThreadCache](../../internal/flower_ui/src/threadCache.ts) schedules admitted openings/updates including buffered successors. One [session](../../internal/flower_ui/src/flowerReadingSession.ts) per authorized reader coalesces leaves. Reopening cancels stale work. Keep backoff across deltas. Retry transient history reads under existing signal, never commands. Resample all open pages together with fresh cursors after failure. Surface denial/invalid data immediately.
 
 Missing nodes/invalid cursors fail their leaf until new demand. For [quiet/overtaken failures](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx), require pre-navigation tool identity, terminal duration and answer to match reopening in main, private and SubAgent views. [Commit tests](../../internal/flower_ui/src/flowerReadingSession.client.test.ts) check child failure, replacement, cancellation and denial.

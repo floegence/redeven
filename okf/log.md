@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Keep [first-send presentation](ui/flower-streaming-stability.md#shared-conversation-presentation) stable through early terminal bindings and delayed thread detail.
 - Open [pending requests](architecture/project-questions.md) on their own execution, simplify [Worker status](architecture/project-interaction.md) and fold live progress above its result.
 - Keep Projects chat available during decisions. Define [role questions and Worker reports](architecture/project-questions.md), recover answers and surface project-wide [Worker status](architecture/project-interaction.md).
 - Preserve [terminal text and frozen frame coverage](ai/terminal-tool-runtime.md#shared-interactive-shells) across dense styles. Label incomplete [Activity observations](ui/flower-terminal-activity.md#shared-shell-controls).
