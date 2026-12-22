@@ -113,10 +113,21 @@ export function createFlowerScrollTailController(
     top: number; width: number; originalBottom: number;
     visible?: { element: HTMLElement; offset: number };
   } | undefined;
-  let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
+  let retainedTail: { content: HTMLElement; minimum: string; retry?: { viewportWidth: number; scrollHeight: number } } | undefined;
   const releaseTailExtent = () => {
-    retainedTail?.content.style.removeProperty('min-block-size');
+    if (retainedTail) retainedTail.content.style.minBlockSize = retainedTail.minimum;
     retainedTail = undefined;
+  };
+  const retainExtent = (content: HTMLElement, retry?: { viewportWidth: number; scrollHeight: number }) => {
+    // A retry can take over during a publication. Measure the protected
+    // range without first letting the browser clamp to a partial result.
+    if (retainedTail && retainedTail.content !== content) releaseTailExtent();
+    const minimum = retainedTail?.minimum ?? content.style.minBlockSize;
+    const height = content.getBoundingClientRect().height;
+    if (!height) return;
+    content.style.minBlockSize = height + 'px';
+    retainedTail = { content, minimum, retry };
+    return retainedTail;
   };
   // Only the part of an upward wheel clamped by the loaded history edge.
   // Prepending restores the anchor first, then spends this input distance.
@@ -375,7 +386,7 @@ export function createFlowerScrollTailController(
     downwardInspection = undefined;
     intent.read();
     setStreamingTailSpace(0);
-    if (retainedTail && node) {
+    if (retainedTail?.retry && node) {
       const top = node.scrollTop;
       captureReadingAnchor();
       releaseTailExtent();
@@ -450,7 +461,10 @@ export function createFlowerScrollTailController(
         node.scrollHeight - node.clientHeight, userScroll.direction, userScroll.upwardPixels);
       if (!travel) {
         // A real wheel step may still follow the native clamp.
-        if (scrollTop < userScroll.top && userScroll.direction <= 0) userScroll.top = scrollTop;
+        if (scrollTop < userScroll.top && userScroll.direction <= 0) {
+          userScroll.top = scrollTop;
+          knownScrollTop = scrollTop;
+        }
         return;
       }
       userScroll.pending = false;
@@ -458,18 +472,18 @@ export function createFlowerScrollTailController(
       // Only the step from the reachable edge belongs to the reader, even
       // if the clamp and the wheel arrived as one native scroll event.
       userScroll.top = scrollTop - travel;
-      knownScrollTop = userScroll.top;
+      knownScrollTop = scrollTop;
       const current = gesture();
       if (current) current.scrolled = true;
       const snapshot = userScroll.snapshot;
       const inspectingDown = userScroll.direction > 0 && followingLatest() ? disclosureHold()?.title : undefined;
       interruptForReading();
       downwardInspection = inspectingDown;
-      if (snapshot) anchor = snapshot;
-      else {
-        knownScrollTop = scrollTop;
-        captureReadingAnchor();
-      }
+      if (snapshot) {
+        anchor = snapshot;
+        advanceReadingAnchor(travel);
+      } else captureReadingAnchor();
+      return;
     }
     // Only confirmed travel may advance a reading anchor. A clamp during
     // replacement must leave the wheel eligible for no-movement expiry.
@@ -604,7 +618,12 @@ export function createFlowerScrollTailController(
     if (notify) layoutNotificationPending = false;
     const target = node;
     if (!target) return;
-    if (retainedTail && (target.clientWidth !== retainedTail.viewportWidth || target.scrollHeight > retainedTail.scrollHeight)) releaseTailExtent();
+    if (retainedTail) {
+      const { retry } = retainedTail;
+      if (retry ? target.clientWidth !== retry.viewportWidth || target.scrollHeight > retry.scrollHeight : !userScroll) {
+        releaseTailExtent();
+      }
+    }
     if (options.preparing?.()) { clearAutomaticFold(); setReadingTailSpace(0); }
     if (gesture() && !gesture()!.target.isConnected) finishGesture();
     const held = disclosureHold();
@@ -625,7 +644,7 @@ export function createFlowerScrollTailController(
       }
     }
     if (downwardInspection && !target.contains(downwardInspection)) downwardInspection = undefined;
-    const scrollTop = target.scrollTop;
+    let scrollTop = target.scrollTop;
     if (!measuredViewport) { knownScrollTop = scrollTop; measuredViewport = true; }
     acceptNativeReadingScroll(scrollTop);
     if (userScroll?.pending && canTrackTail()) {
@@ -633,6 +652,19 @@ export function createFlowerScrollTailController(
       // new offset. Keep the in-flight animation and its pending destination.
       scheduleLayout();
       return;
+    }
+    // Sample native travel while the previous range still exists. An early
+    // pass waiting for input must leave the range intact for the next pass.
+    if (retainedTail && !retainedTail.retry) {
+      releaseTailExtent();
+      const releasedTop = target.scrollTop;
+      if (releasedTop < scrollTop) {
+        // This synchronous clamp is layout, even before scrollend. A later
+        // scroll event must not move the same paragraph a second time.
+        knownScrollTop = releasedTop;
+        if (userScroll) userScroll.top = Math.min(userScroll.top, releasedTop);
+      }
+      scrollTop = releasedTop;
     }
     let scrollHeight = target.scrollHeight;
     const viewportHeight = target.clientHeight;
@@ -947,10 +979,9 @@ export function createFlowerScrollTailController(
     const measured = measuredViewport;
     if (!measuredViewport) { knownScrollTop = inputTop; measuredViewport = true; }
     const notifyIntent = () => { if (direction) options.onScrollIntent?.(direction < 0 ? 'before' : 'after'); };
-    // A downward gesture can overtake paced output. Keep following from
-    // the position reached by the native scroll.
-    if (direction > 0 && canTrackTail() && (growthScroll || smoothScroll || options.liveContentGrowing?.())
-      && (options.canFollowLatest?.() ?? true)) {
+    // Downward input agrees with the current destination, including when
+    // the final publication has already cleared the live status.
+    if (direction > 0 && canTrackTail() && (options.canFollowLatest?.() ?? true)) {
       notifyIntent();
       return;
     }
@@ -1115,7 +1146,7 @@ export function createFlowerScrollTailController(
     if (nextY === undefined) return;
     const direction = touchY === undefined ? 0 : touchY - nextY;
     touchY = nextY;
-    if (ownsScrollInput(event.target, direction)) startUserScroll(direction);
+    if (direction && ownsScrollInput(event.target, direction)) startUserScroll(direction);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !(event.target instanceof Element)) return;
@@ -1186,7 +1217,11 @@ export function createFlowerScrollTailController(
         }
       }
     }
-    if ((jumped || direction && !followingLatest()) && !pendingHistoryWheel) captureReadingAnchor();
+    // A scroll event can see partially replaced rows. Until layout has
+    // compensated them, the advanced pre-publication anchor owns the offset.
+    if ((jumped || direction && !followingLatest()) && !pendingHistoryWheel && !(publicationPending && anchor?.reading)) {
+      captureReadingAnchor();
+    }
     if (readingTailSpace || height !== knownScrollHeight || viewportHeight !== knownViewportHeight) scheduleLayout();
     // Scroll events report geometry; only a verified user scroll may resume.
     updateTailDistance(remaining);
@@ -1226,10 +1261,16 @@ export function createFlowerScrollTailController(
   };
   const preserveLayoutAnchor = (title?: HTMLElement) => {
     if (!node || title && !node.contains(title)) return;
-    if (untrack(followingLatest)) {
-      // Even a same-size replacement needs a pass. ResizeObserver may see
-      // no change at all, leaving an old clamp or a stale input constraint.
+    // Native wheel travel may already be visible before scroll dispatch.
+    // Consume it before taking a snapshot that includes the same movement.
+    if (userScroll?.pending && !userScroll.snapshot) acceptNativeReadingScroll(node.scrollTop);
+    if (!publicationPending) {
+      // Keep the existing range reachable until the completed batch is
+      // measured. A temporary clamp and a scrollbar drag can otherwise
+      // produce identical offsets. Never shorten an active retry hold.
       publicationPending = true;
+      const content = node.firstElementChild;
+      if (!retainedTail && knownScrollTop > 0 && content && content instanceof HTMLElement) retainExtent(content);
       scheduleLayout();
     }
     if (canTrackTail()) {
@@ -1511,10 +1552,8 @@ export function createFlowerScrollTailController(
     retainTailExtent: () => {
       const content = node?.firstElementChild;
       if (!node || !canTrackTail() || !(content instanceof HTMLElement) || !node.scrollTop) return;
-      releaseTailExtent();
-      const retention = { content, viewportWidth: node.clientWidth, scrollHeight: node.scrollHeight };
-      retainedTail = retention;
-      content.style.minBlockSize = `${content.getBoundingClientRect().height}px`;
+      const retention = retainExtent(content, { viewportWidth: node.clientWidth, scrollHeight: node.scrollHeight });
+      if (!retention) return;
       return () => { if (retainedTail === retention) releaseTailExtent(); };
     },
     activateReading: (title) => {

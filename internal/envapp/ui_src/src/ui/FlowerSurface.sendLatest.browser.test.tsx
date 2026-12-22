@@ -168,7 +168,7 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
   };
 }
 
-it.each(['unattended', 'away', 'noise', 'expanded', 'read', 'return'])('keeps the reading destination across compaction and thread switches (%s)', async mode => {
+it.each(['unattended', 'away', 'noise', 'press', 'expanded', 'read', 'return'])('keeps the reading destination across compaction and thread switches (%s)', async mode => {
   const f = await mountSendHistory('compaction');
   const view = f.viewport;
   const gap = () => view().scrollHeight - view().clientHeight - view().scrollTop;
@@ -189,28 +189,40 @@ it.each(['unattended', 'away', 'noise', 'expanded', 'read', 'return'])('keeps th
   await f.send(); f.admit();
   const turn = () => view().querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   await waitFor(() => !!turn() && gap() <= 1, 3000);
-  if (mode === 'noise' || mode === 'expanded') {
+  if (mode === 'noise' || mode === 'press' || mode === 'expanded') {
     await userEvent.click(turn());
     await waitFor(() => !!view().querySelector('[data-flower-activity-item-id="third"]'), 3000);
     await waitFor(() => !view().querySelector('[data-motion="opening"]'), 3000);
-    await follow();
+    // Sample only after the last rounded pixel of the opening motion.
+    await waitFor(() => gap() === 0 && !latest(), 3000);
   }
   const top = view().scrollTop;
-  // The direct tool rows become a folded sequence and a divider. Sample
-  // the browser's real clamp before the next layout and scroll callbacks.
-  let clamped: number | undefined;
+  // Sample the position while the tool rows become a sequence and divider,
+  // before the next layout and scroll callbacks.
+  let during: number | undefined;
   const observe = new MutationObserver(() => {
     if (!view().querySelector('[data-flower-compaction-status="compacting"]')) return;
     observe.disconnect();
-    clamped = view().scrollTop;
+    during = view().scrollTop;
     view().dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaX: 40, deltaY: -0.05 }));
   });
   if (mode === 'noise') observe.observe(view(), { childList: true, subtree: true });
   if (mode === 'read' || mode === 'return') f.scroll(view().scrollTop - 180, -180);
   if (mode === 'return') f.scroll(view().scrollHeight, 500);
-  try { await f.advance('running'); await divider('compacting'); }
+  try {
+    if (mode === 'press') {
+      let pressed = false;
+      view().addEventListener('pointerdown', event => {
+        pressed = event.isTrusted && event.target === view();
+        void f.advance('running');
+      }, { once: true });
+      await userEvent.click(view(), { position: { x: 8, y: 25 }, delay: 100 });
+      expect(pressed).toBe(true);
+    } else await f.advance('running');
+    await divider('compacting');
+  }
   finally { observe.disconnect(); }
-  if (mode === 'noise') expect(clamped).toBeLessThan(top);
+  if (mode === 'noise') expect(during).toBe(top);
   // Navigate without first requiring the outgoing reader to settle.
   await back();
   await divider('compacting');

@@ -1529,6 +1529,35 @@ it('releases the final retained gap without another resize or user input', () =>
 });
 
 describe('wheel input during live replacement', () => {
+  it('keeps a pending edit return across repeated wheel noise after a measured clamp', () => {
+    const { controller, raf } = createController();
+    const m = createViewport(1000);
+    controller.bind(m.viewport); raf.flushAll();
+    const ticket = controller.deferReturn();
+    const wheel = () => controller.onWheel({ target: m.viewport, deltaY: -0.05 } as unknown as WheelEvent);
+    wheel(); controller.preserveLayoutAnchor();
+    m.setScrollHeight(900); m.setScrollTop(800); m.setScrollHeight(1000);
+    controller.flushLayout(false); wheel(); raf.flushAll();
+    expect(ticket.current()).toBe(true);
+    controller.scrollToBottom({}, ticket.current);
+    expect(m.scrollTop()).toBe(900);
+    expect(controller.userInterruptionRevision()).toBe(0);
+    controller.dispose();
+  });
+
+  it.each([false, true])('does not pause on a downward wheel during an append (live: %s)', live => {
+    const raf = createRafHarness();
+    const c = createFlowerScrollTailController({ ...raf, liveContentGrowing: () => live, reducedMotionPreferred: () => true });
+    const m = createViewport(1000);
+    c.bind(m.viewport); raf.flushAll();
+    c.preserveLayoutAnchor(); m.setScrollHeight(1100);
+    c.onWheel({ target: m.viewport, deltaY: 0.05 } as unknown as WheelEvent);
+    c.flushLayout(false); raf.flushAll();
+    expect(c.userInterruptionRevision()).toBe(0);
+    expect(m.scrollTop()).toBe(1000);
+    c.dispose();
+  });
+
   it('settles an equal-size replacement without a resize or input and then accepts native momentum', () => {
     const { controller, raf } = createController();
     const m = createViewport(1000);

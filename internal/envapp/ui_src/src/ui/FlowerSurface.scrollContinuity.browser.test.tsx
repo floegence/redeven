@@ -157,20 +157,20 @@ it.each(transcripts)('follows the first overflow and releases live output to a r
     await expect.poll(gap).toBe(0);
     expect(scroll.userInterruptionRevision()).toBe(revision);
 
-    // Replace rows at capture time to force a native clamp before the wheel
-    // listener. The layout has its original height by the time input is read.
+    // The old scroll range must survive even a forced layout after removal
+    // and before the wheel listener sees the replacement.
     const before = viewport.scrollTop;
-    let clamped: number | undefined;
+    let during: number | undefined;
     viewport.addEventListener('wheel', event => {
       if (!event.isTrusted) return;
       scroll.preserveLayoutAnchor();
       const last = content.lastChild!;
       last.remove();
-      clamped = viewport.scrollTop;
+      during = viewport.scrollTop;
       content.append(last);
     }, { capture: true, once: true });
     await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -0.05, preserveScroll: true });
-    expect(clamped).toBeLessThan(before);
+    expect(during).toBe(before);
     content.append('\nResumed output'.repeat(6));
     await expect.poll(gap).toBe(0);
     expect(scroll.userInterruptionRevision()).toBe(revision);
@@ -192,6 +192,142 @@ it.each(transcripts)('follows the first overflow and releases live output to a r
     viewport.removeEventListener('scroll', scroll.onScroll);
     scroll.dispose(); dispose(); viewport.remove();
   }
+});
+
+it.each([
+  ['pointer', 0, 24], ['wheel first', -0.05, 1], ['replacement first', -0.05, 1],
+  ['wheel first', -2, 50], ['replacement first', -2, 50], ['reading', 0, 50],
+] as const)('protects the painted range through replacement (%s, delta %d, contraction %d)', async (order, delta, drop) => {
+  const viewport = document.createElement('div');
+  viewport.className = 'flower-chat-transcript';
+  viewport.dataset.inputReplacement = '';
+  viewport.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:340px;display:block;padding:0';
+  const content = document.createElement('div');
+  content.style.cssText = 'height:1000px;width:100px;min-block-size:20px';
+  const row = document.createElement('p');
+  row.style.cssText = 'position:relative;top:660px;margin:0;height:20px';
+  content.append(row); viewport.append(content); document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, liveContentGrowing: () => true, reducedMotionPreferred: () => true,
+  }) }));
+  const regionSelector = '[data-input-replacement]';
+  const native = commands as unknown as {
+    clickVisibleControl: (selector: string, input: 'mouse') => Promise<void>;
+    wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown>;
+  };
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  try {
+    scroll.bind(viewport); scroll.flushLayout();
+    viewport.addEventListener('pointerdown', scroll.onPointerDown);
+    viewport.addEventListener('scroll', scroll.onScroll);
+    viewport.addEventListener('wheel', scroll.onWheel);
+    await frame(); await frame();
+    if (order === 'reading') {
+      scroll.stopFollowing(); viewport.scrollTop -= 20; scroll.onScroll();
+    }
+    const top = viewport.scrollTop, revision = scroll.userInterruptionRevision();
+    let during: number | undefined;
+    const replace = () => {
+      if (order === 'pointer' || order === 'wheel first') {
+        // A pre-paint pass while native input is unresolved can fall between
+        // publishing the process and publishing its children.
+        scroll.preserveLayoutAnchor(row);
+        scroll.flushLayout(false);
+      }
+      scroll.preserveLayoutAnchor(row);
+      content.style.height = 1000 - drop + 'px';
+      during = viewport.scrollTop;
+      content.style.height = '1000px';
+    };
+    if (order === 'reading') replace();
+    else {
+      viewport.addEventListener(order === 'pointer' ? 'pointerdown' : 'wheel', event => {
+        if (event.isTrusted && event.target === viewport) replace();
+      }, { capture: order === 'replacement first', once: true });
+      if (order === 'pointer') await native.clickVisibleControl(regionSelector, 'mouse');
+      else await native.wheelScrollRegion({ regionSelector, deltaY: delta, preserveScroll: true });
+    }
+    await frame(); await frame(); await frame();
+    expect(during).toBe(top);
+    expect(content.style.minBlockSize).toBe('20px');
+    const reading = order === 'reading' || delta === -2;
+    expect(scroll.followingLatest()).toBe(!reading);
+    expect(scroll.userInterruptionRevision()).toBe(revision + (delta === -2 ? 1 : 0));
+    content.style.height = '1200px'; scroll.flushLayout(); await frame();
+    expect(viewport.scrollTop).toBe(reading ? top + delta : 860);
+    expect(scroll.showLatest()).toBe(reading);
+  } finally { scroll.dispose(); dispose(); viewport.remove(); }
+});
+
+it.each([
+  ['scroll first', 0], ['layout first', 0], ['before scroll', 0], ['before scrollend', 80],
+  ['scroll first', 10], ['layout first', 10], ['before scroll', 10], ['before scrollend', 10],
+] as const)('counts travel once when publication ends shorter (%s, %d px removed above)', (order, above) => {
+  const viewport = document.createElement('div');
+  viewport.className = 'flower-chat-transcript';
+  viewport.style.cssText = 'position:fixed;inset:0 auto auto 0;width:500px;height:340px;display:block;padding:0';
+  const content = document.createElement('div');
+  content.style.height = '1000px';
+  const row = document.createElement('p');
+  row.dataset.flowerMessageId = 'reading';
+  row.style.cssText = 'position:relative;top:660px;margin:0;height:40px';
+  row.dataset.flowerReadingNode = '';
+  row.textContent = 'This paragraph must move down by exactly the distance read.';
+  content.append(row); viewport.append(content); document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, reducedMotionPreferred: () => true,
+  }) }));
+  const offset = () => row.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  try {
+    scroll.bind(viewport); scroll.flushLayout();
+    expect(offset()).toBe(0);
+    scroll.onWheel({ target: viewport, deltaY: -20 } as unknown as WheelEvent);
+    const alreadyMoved = order === 'before scrollend';
+    if (alreadyMoved || order === 'before scroll') viewport.scrollTop = 640;
+    if (alreadyMoved) scroll.onScroll();
+    scroll.preserveLayoutAnchor(row);
+    content.style.height = '900px';
+    row.style.top = 660 - above + 'px';
+    if (!alreadyMoved && order !== 'before scroll') viewport.scrollTop = 640;
+    if (order === 'scroll first') scroll.onScroll();
+    scroll.flushLayout(false);
+    scroll.onScroll(); scroll.flushLayout(false);
+    expect(scroll.followingLatest()).toBe(false);
+    expect(offset()).toBe(20);
+    content.style.height = '1200px'; scroll.flushLayout();
+    expect(offset()).toBe(20);
+    expect(scroll.showLatest()).toBe(true);
+  } finally { scroll.dispose(); dispose(); viewport.remove(); }
+});
+
+it.each(['release', 'growth', 'rebind', 'dispose', 'overlap'])('retains the retry range across publications until %s', action => {
+  const viewport = document.createElement('div');
+  viewport.className = 'flower-chat-transcript';
+  viewport.style.cssText = 'position:fixed;inset:0 auto auto 0;width:500px;height:340px;display:block;padding:0';
+  const content = document.createElement('div');
+  content.style.cssText = 'height:1000px;min-block-size:20px';
+  viewport.append(content); document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, reducedMotionPreferred: () => true,
+  }) }));
+  try {
+    scroll.bind(viewport); scroll.flushLayout();
+    expect(viewport.scrollTop).toBe(660);
+    if (action === 'overlap') {
+      scroll.preserveLayoutAnchor();
+      content.style.height = '820px';
+    }
+    const release = scroll.retainTailExtent()!;
+    scroll.preserveLayoutAnchor();
+    content.style.height = '820px'; scroll.flushLayout();
+    expect(viewport.scrollTop).toBe(660);
+    if (action === 'release' || action === 'overlap') release();
+    if (action === 'growth') { content.style.height = '1050px'; scroll.flushLayout(); }
+    if (action === 'rebind') scroll.bind(undefined);
+    if (action === 'dispose') scroll.dispose();
+    expect(content.style.minBlockSize).toBe('20px');
+    release();
+  } finally { scroll.dispose(); dispose(); viewport.remove(); }
 });
 
 it.each(transcripts)('holds the streaming tail through a 20px contraction in %s', async className => {
