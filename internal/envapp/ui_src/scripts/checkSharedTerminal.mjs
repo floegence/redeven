@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readlink, rm, symlink, unlink, writeFile } from 'node:fs/promises';
-import { sharedModelServer, configureSharedModel } from './sharedTerminalModel.mjs';
+import { sharedModelServer, configureSharedModel, sampleSplitSend } from './sharedTerminalModel.mjs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -474,8 +474,11 @@ async function verifyNewConversation(panel) {
   await editor.click();
   await setPaneWidth(panel, '140px');
   await expect(panel.getByRole('navigation', { name: 'Terminal panes' })).toBeVisible();
+  const finishSend = await sampleSplitSend(chat, text);
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'fresh terminal admission');
+  report.firstSend = await finishSend();
+  report.checks.push('first split send keeps one visible message and the original editor on every frame');
   report.mentions = compareTerminalReferences([sentText]);
   assert(!modelState.pending.context.includes('split-ready'));
   report.checks.push('final Responses request contains the complete preview verbatim exactly once');
@@ -665,11 +668,14 @@ async function verifyNewConversation(panel) {
   // Switching drafts cannot undo an explicit stop in the original conversation.
   await expect(option).not.toBeChecked();
   await status.click();
-  await editor.fill('Continue without the screen.');
+  const followUp = 'Continue without the screen.';
+  await editor.fill(followUp);
+  const finishFollowUp = await sampleSplitSend(chat, followUp);
   modelState.finished = false;
   modelState.pending = null;
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'plain message');
+  report.followUpSend = await finishFollowUp();
   const { current } = await api('/_redeven_proxy/api/ai/threads/' + first.thread_id);
   assert(current.turn_id && current.turn_id !== first.turn_id && current.activity !== 'idle');
   assert(!(await check()));

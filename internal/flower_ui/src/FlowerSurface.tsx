@@ -2031,13 +2031,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     && liveSyncState().status !== 'reconnecting'
   ));
   const waitingForDecision = (status?: FlowerThreadSnapshot['status']) => status === 'waiting_user' || status === 'waiting_approval';
-  const composerAwaitingDecision = createMemo(() => {
-    if (selectedThreadTailPreparing() && loadingComposerChoices()) return true;
-    const awaitingBaseline = selectedThreadTailPreparing() && !selectedThreadTailReveal()?.baselineReady;
-    if (threadLoadError() || (!selectedThreadDetailPending() && !awaitingBaseline)) return false;
-    const status = selectedThreadSummary()?.status;
-    return !status || waitingForDecision(status) || waitingForDecision(selectedThread()?.status);
-  });
   const selectedThreadHasContent = createMemo(() => {
     mainReading.revision();
     if (mainReading.current()?.document.rows(readingRoot).length) return true;
@@ -2560,6 +2553,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const acceptedComposerSettings = createMemo(() => selectedThreadID() && !selectedThreadSettings()
     ? visibleTransportOutbox().find(entry => entry.delivery === 'accepted' && entry.provisionalThreadSettings)?.provisionalThreadSettings
     : undefined);
+  const composerAwaitingDecision = createMemo(() => {
+    if (selectedThreadTailPreparing() && loadingComposerChoices()) return true;
+    const awaitingBaseline = selectedThreadTailPreparing() && !selectedThreadTailReveal()?.baselineReady;
+    if (threadLoadError() || (!selectedThreadDetailPending() && !awaitingBaseline)) return false;
+    const status = selectedThreadSummary()?.status;
+    if (waitingForDecision(status) || waitingForDecision(selectedThread()?.status)) return true;
+    // A launch receipt binds the existing editor to its new thread before the
+    // first summary arrives. Only navigation needs to hide an unknown destination.
+    return !status && (selectedThreadTailPreparing() || !acceptedComposerSettings());
+  });
   const displayedPermissionType = createMemo(() => composerPermissionType() ?? selectedThreadSettings()?.permission_type ?? acceptedComposerSettings()?.permission_type);
   const permissionIcon = (permission: FlowerPermissionType) => permission === 'full_access' && props.embeddedConversation?.fullAccessScope ? ShieldCheck : FLOWER_PERMISSION_ICONS[permission];
   const permissionCopyFor = (permission: FlowerPermissionType) => permission === 'full_access' && props.embeddedConversation?.fullAccessScope || copy().settings.permissionTypes[permission];
@@ -18279,7 +18282,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         {embedded => embedded().render({ conversation: embedded().decisionOnly ? isolatedDecisions() : conversationPanel(),
           composer: embedded().decisionOnly ? null : composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
           statusToggle, actionOverlays: <><Show when={terminalPane()}>{threadStatusCard()}</Show>{subagentDropdown()}</>, get trailingActions() { return props.headerTrailingActions; },
-          threadID: selectedThreadID, threadTitle: selectedThreadTitle, sending: () => draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerDraftOperation().sessionKey).value),
+          threadID: selectedThreadID, threadTitle: selectedThreadTitle,
+          // A terminal binding may arrive before the launch receipt. The outbox
+          // still owns this draft until it transfers the selection and preview.
+          sending: () => composerSendPreparing() || !!selectedComposerPendingSend()
+            || draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerDraftOperation().sessionKey).value),
           focusComposer: requestComposerFocus, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
           modelID: () => anyModelReady() && !selectedModelNeedsAttention() ? selectedComposerModelID() : '',
           hasConversationContent: selectedThreadHasContent,

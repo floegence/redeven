@@ -4,10 +4,74 @@ import './flower-feature.css';
 import { createSignal } from 'solid-js';
 import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import type { FlowerAttachmentCapability, FlowerSurfaceAdapter, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerAttachmentCapability, FlowerSurfaceAdapter, FlowerThreadView, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, settingsSnapshot, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+it.each(['split', 'full'] as const)('keeps a %s first send visible until delayed thread detail arrives', async mode => {
+  await page.viewport(1280, 900);
+  const prompt = 'Inspect the terminal';
+  const followUp = 'Keep my edits';
+  const [id, bind] = createSignal('');
+  const receipt = deferred<FlowerTurnLaunchReceipt>();
+  const detail = deferred<FlowerThreadView>();
+  const launch = vi.fn((_input: Parameters<FlowerSurfaceAdapter['launchTurn']>[0]) => receipt.promise);
+  const load = vi.fn(() => detail.promise);
+  let sending: (() => boolean) | undefined;
+  const host = renderSurfaceWithAdapterProps({ ...adapter(), launchTurn: launch, loadThread: load }, {
+    engaged: true, transcriptVisible: true,
+    embeddedConversation: mode === 'split' ? {
+      controlledThread: true, ordinaryDraft: true, scope: 'split-send',
+      get threadID() { return id(); },
+      onAccepted: result => bind(result.thread_id),
+      terminal: { sourceID: 'source', attached: true, capture: () => undefined, render: () => null },
+      render: parts => {
+        sending = parts.sending;
+        return <>{parts.conversation}{parts.composer}</>;
+      },
+    } : undefined,
+  });
+  host.style.cssText = 'width:100%;height:800px';
+  await waitFor(() => Boolean(host.querySelector('.flower-composer textarea:enabled')));
+  const editor = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  const type = (text: string) => {
+    editor.value = text;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const check = () => {
+    expect(host.querySelector('.flower-composer textarea')).toBe(editor);
+    expect(editor.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(editor.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(editor);
+    expect(host.querySelector<HTMLElement>('.flower-chat-transcript')!.innerText).toContain(prompt);
+  };
+  editor.focus();
+  type(prompt);
+  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await waitFor(() => launch.mock.calls.length === 1);
+  const request = launch.mock.calls[0]![0].client_request_id;
+  const threadID = 'new-' + mode;
+  // Terminal binding notifications can beat the matching chat response.
+  if (mode === 'split') expect(sending?.()).toBe(true);
+  await frame(); check();
+  type(followUp);
+  receipt.resolve({ client_request_id: request, thread_id: threadID });
+  await waitFor(() => load.mock.calls.length > 0);
+  for (let tick = 0; tick < 4; tick++) { await frame(); check(); }
+  expect(editor.value).toBe(followUp);
+  if (mode === 'split') {
+    expect(id()).toBe(threadID);
+    expect(sending?.()).toBe(false);
+  }
+  detail.resolve(liveBootstrap(thread({ thread_id: threadID, messages: [{
+    id: 'user:' + request, role: 'user', turn_id: 'turn', status: 'complete', content: prompt, created_at_ms: 1,
+  }] }), 1));
+  await waitFor(() => !host.querySelector('[data-flower-pending-message]'));
+  await frame(); check();
+  expect(editor.value).toBe(followUp);
+  expect(launch).toHaveBeenCalledTimes(1);
+});
 
 it.each(['full', 'companion'] as const)('resizes the %s editor from its current height without moving the footer', async presentation => {
   await page.viewport(1280, 900);

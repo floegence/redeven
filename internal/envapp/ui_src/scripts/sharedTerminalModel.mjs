@@ -4,6 +4,47 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'node:http';
 
+// Capture every rendering opportunity during draft admission, including the
+// interval before the provider sees a request and the first history read.
+export async function sampleSplitSend(chat, text) {
+  const sample = await chat.evaluateHandle((pane, prompt) => {
+    const win = pane.ownerDocument.defaultView;
+    const editor = pane.querySelector('.flower-composer textarea');
+    const layout = pane.querySelector('.flower-embedded-layout');
+    const result = { frames: 0, missing: 0, replaced: 0, gap: 0, duplicates: 0, messages: 0 };
+    const visible = (node) => node?.isConnected && node.clientHeight > 0 && node.clientWidth > 0 &&
+      node.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true });
+    let raf;
+    const tick = () => {
+      result.frames++;
+      const field = pane.querySelector('.flower-composer textarea');
+      if (!visible(field) || field.closest('[inert]')) result.missing++;
+      if (field !== editor || !layout?.isConnected) result.replaced++;
+      const messages = [...pane.querySelectorAll('[data-flower-message-role="user"]')]
+        .filter((row) => row.textContent.includes(prompt) && visible(row));
+      if (messages.length > 1) result.duplicates++;
+      if (messages.length) result.messages++;
+      else if (field?.value !== prompt || result.messages) result.gap++;
+      raf = win.requestAnimationFrame(tick);
+    };
+    raf = win.requestAnimationFrame(tick);
+    return () => {
+      win.cancelAnimationFrame(raf);
+      return result;
+    };
+  }, text);
+  return async () => {
+    const data = await sample.evaluate(async (stop) => {
+      for (let i = 0; i < 12; i++) await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+      return stop();
+    });
+    await sample.dispose();
+    assert(data.frames >= 12 && data.messages && !data.missing && !data.replaced && !data.gap && !data.duplicates,
+      'Split send lost composer or message continuity: ' + JSON.stringify(data));
+    return data;
+  };
+}
+
 // Inspect the final Responses request, including strict provider schemas.
 function assertTerminalTools(tools, report) {
   const terminal = tools.filter((tool) => /^(terminal|floeterm)_/.test(tool.name));
@@ -1278,8 +1319,11 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   );
   state.finished = false;
   state.pending = null;
+  const finishSend = await sampleSplitSend(chat, 'Read the existing terminal from this split.');
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 5000 });
   const first = await until('first split request', () => state.pending);
+  report.firstSend = await finishSend();
+  report.checks.push('first split send keeps one visible message and the original editor on every frame');
   assert(first.context.includes('terminal_ref=' + id + ' input=true history=false'));
   assert(first.context.includes('Read the existing terminal from this split.'));
   assert(first.context.includes('FINISHED-5491-'));
