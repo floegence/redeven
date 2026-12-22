@@ -1,6 +1,7 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { ResourceIcon } from './ResourceIcon';
-import { AtSign, Check, LockKeyhole, PenLine, Sparkles, X } from 'lucide-solid';
+import { AtSign, Check, LockKeyhole, PenLine, X } from 'lucide-solid';
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -346,7 +347,7 @@ export function JointDialog(props: {
                             disabled={tooLong() || !message().trim() || sources().length < 2 || !!pending()}
                             onClick={() => void run('generate')}
                           >
-                            <Sparkles size={14} />
+                            <RediIcon size={16} scene="working" />
                             {targets().length ? t('jointDraft') + ' · ' + targets().length : t('sendQuestion')}
                           </Button>
                         </div>

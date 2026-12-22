@@ -1,7 +1,8 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { createMemo, createSignal, For, Index, Show, onCleanup } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { ResourceIcon } from './ResourceIcon';
-import { ArrowLeft, ArrowRight, FolderClosed, Sparkles, Link2, Plus, X } from 'lucide-solid';
+import { ArrowLeft, ArrowRight, FolderClosed, Link2, Plus, X } from 'lucide-solid';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { extent, address, type Worksheet } from './workbook';
@@ -580,7 +581,7 @@ export default function BoardSetup(props: {
               <Show when={canAsk() && !old}>
                 <label class="board-prompt">
                   <span>
-                    <Sparkles size={15} />
+                    <RediIcon size={20} />
                     {t('sheetBoardGenerate')}
                   </span>
                   <textarea

@@ -1,3 +1,4 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 import {
   FileText,
@@ -7,7 +8,6 @@ import {
   History,
   MessageSquarePlus,
   ScanLine,
-  Sparkles,
   Square,
   X,
 } from 'lucide-solid';
@@ -258,7 +258,7 @@ export function SheetRedi(props: {
   return (
     <aside class="docs-redi sheets-redi" hidden={!props.open} aria-label={t('redi')}>
       <header>
-        <Sparkles size={16} />
+        <RediIcon size={20} />
         <strong>{t('redi')}</strong>
         <span class="docs-space" />
         <button
@@ -401,7 +401,7 @@ export function SheetRedi(props: {
                     whenReady();
                   }}
                 >
-                  <Sparkles size={14} />
+                  <RediIcon size={16} scene="working" />
                   {t(ideas[i()])}
                 </button>
               )}
@@ -606,7 +606,7 @@ export function SheetRedi(props: {
             </>
           }
         >
-          <div class="docs-compose">
+          <div class="docs-compose" data-floe-input-surface="" data-floe-surface="inset">
             <textarea
               ref={input}
               rows={3}

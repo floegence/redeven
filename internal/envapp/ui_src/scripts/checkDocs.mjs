@@ -422,6 +422,171 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function writingDesk() {
+  const page = await signIn();
+  const main = page.locator('.docs-page > main');
+  const open = main.locator('.docs-ask');
+  const library = button(main, 'Document library');
+  const side = page.locator('.docs-page .docs-redi');
+  const body = editor(page);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await createResource(page, 'New document');
+  await documentAction(page, 'Markdown');
+  await page
+    .locator('.docs-source')
+    .fill(
+      '# Product launch\n\n## Goals\n\nDefine our launch audience and agree on the success metrics.\n\n## Timeline\n\nReview the beta on Friday.\n\n## Next steps\n\n- Invite the pilot group\n- Collect feedback',
+    );
+  await saved(page);
+  await button(main, 'Visual editor').click();
+  await expect(body.locator('h2')).toHaveCount(3);
+  const shot = async (name) =>
+    page.screenshot({ path: path.join(reports, 'desk-' + name + '.png'), animations: 'disabled' });
+  const motion = async (trigger) => {
+    await main.evaluate((n) => {
+      const box = n.getBoundingClientRect();
+      n.dataset.startX = String(box.left);
+      n.dataset.startWidth = String(box.width);
+    });
+    await trigger.click();
+    return main.evaluate(async (n) => {
+      const start = [Number(n.dataset.startX), Number(n.dataset.startWidth)];
+      const samples = [];
+      for (let i = 0; i < 30; i++) {
+        await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+        const box = n.getBoundingClientRect();
+        samples.push([box.left, box.width]);
+        if (
+          i > 2 &&
+          !n.parentElement
+            .getAnimations({ subtree: true })
+            .some((a) => a.effect?.getTiming().iterations === 1 && a.playState === 'running')
+        )
+          break;
+      }
+      const end = samples.at(-1);
+      return {
+        start,
+        end,
+        intermediate: samples.some((sample) =>
+          sample.some((v, i) => Math.abs(v - start[i]) > 1 && Math.abs(v - end[i]) > 1),
+        ),
+      };
+    });
+  };
+  result.deskMotion = [await motion(library), await motion(library), await motion(open)];
+  await expect(side).toBeVisible();
+  await shot('redi');
+  result.deskMotion.push(await motion(button(side, 'Close')));
+  await expect(side).not.toBeVisible();
+  assert.ok(
+    result.deskMotion.every((sample) => sample.intermediate),
+    JSON.stringify(result.deskMotion),
+  );
+  await expect(open.locator('.redeven-redi-icon')).toBeVisible();
+  await library.evaluate(async (node) => {
+    node.click();
+    await new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)));
+    node.click();
+  });
+  await expect(library).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.docs-page > aside')).toBeInViewport({ ratio: 0.99 });
+  const handle = page.locator('.docs-block-action');
+  const menu = page.locator('.docs-block-menu');
+  const paragraph = body.locator('p').filter({ hasText: 'Review the beta' });
+  await button(main, 'Outline').click();
+  await expect(main.locator('.docs-outline')).toBeVisible();
+  await shot('outline');
+  await paragraph.hover();
+  await handle.click();
+  await expect(button(menu, 'Paragraph')).toHaveAttribute('aria-pressed', 'true');
+  await shot('block');
+  await button(menu, 'Heading 3').click();
+  await expect(body.locator('h3')).toHaveText('Review the beta on Friday.');
+  await button(main, 'Undo').click();
+  await expect(paragraph).toBeVisible();
+  await paragraph.click();
+  await page.keyboard.press('Alt+F9');
+  await expect(button(menu, 'Edit with Redi')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(body).toBeFocused();
+  const onBlock = async (label) => {
+    await paragraph.hover();
+    await handle.click();
+    await button(menu, label).click();
+  };
+  await onBlock('Duplicate block');
+  await expect(paragraph).toHaveCount(2);
+  await paragraph.last().hover();
+  await handle.click();
+  await button(menu, 'Delete block').click();
+  await expect(paragraph).toHaveCount(1);
+  await onBlock('Insert below');
+  await page.keyboard.insertText('Save the date.');
+  await expect(body.locator('p').filter({ hasText: 'Save the date.' })).toHaveCount(1);
+  await saved(page);
+  await button(main.locator('.docs-outline'), 'Close').click();
+  await expect(main.locator('.docs-outline')).toHaveCount(0);
+  await onBlock('Add comment');
+  const discussion = page.locator('.docs-discussions');
+  await expect(discussion.locator('.docs-anchor')).toHaveText('Review the beta on Friday.');
+  await button(discussion, 'Close').click();
+  await expect(discussion).toHaveCount(0);
+  await onBlock('Edit with Redi');
+  await expect(side.locator('.docs-passage')).toHaveText('Review the beta on Friday.');
+  const input = side.locator('textarea');
+  await input.fill('Suggest a clearer deadline.');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+  await shot('selection');
+  await input.press('Escape');
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(input).toHaveValue('Suggest a clearer deadline.');
+  await page.setViewportSize({ width: 390, height: 820 });
+  await expect(side).toBeInViewport({ ratio: 0.98 });
+  await shot('compact');
+  await input.press('Escape');
+  await expect(side).not.toBeVisible();
+  await expect(body).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await expect(page.locator('.docs-page > aside')).toBeInViewport();
+  assert.equal((await motion(library)).intermediate, false);
+  assert.equal((await motion(open)).intermediate, false);
+  await expect(input).toBeFocused();
+  await button(side, 'Ask').click();
+  await input.fill('When is the beta review?');
+  await input.press('Enter');
+  await expect(side.locator('.docs-answer strong')).toHaveText('Friday');
+  await expect(side.locator('.docs-answer img')).toHaveCount(0);
+  await shot('answer');
+  await page.evaluate(() => globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await page.reload();
+  await navigate(page, '文档');
+  await expect(paragraph).toBeVisible();
+  await button(main, '文档大纲').click();
+  await paragraph.hover();
+  await handle.click();
+  await expect(button(menu, '在下方插入')).toBeVisible();
+  await shot('zh');
+  await button(menu, '与 Redi 协作').click();
+  await expect(input).toBeFocused();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1550, height: 940 });
+  await expect(side.locator('.docs-passage')).toHaveText('Review the beta on Friday.');
+  await shot('zh-redi');
+  await input.press('Escape');
+  await expect(side).not.toBeVisible();
+  await body.locator('h2').first().hover();
+  await handle.click();
+  await button(menu, '与 Redi 协作').click();
+  await expect(side.locator('.docs-passage')).toHaveText('Goals');
+  result.checks.push(
+    'Block formatting, undo, keyboard return, insertion, duplication, deletion, exact Redi selection, reduced motion and compact handoff',
+  );
+  await page.close();
+  result.checks.push('Animated library and Redi opening and closing, native Redi identity');
+}
 async function writingFocus(page) {
   const body = editor(page);
   const title = page.locator('.docs-title');
@@ -2706,6 +2871,8 @@ const provider = createServer(async (req, res) => {
     else if (messages.includes('Rewrite both paragraphs')) reply = 'Revised first.\n\nMiddle stays.\n\nRevised last.';
     else if (messages.includes('Prefer refined')) reply = 'refined';
     else if (messages.includes('Improve the adjective')) reply = 'careful';
+    else if (messages.includes('When is the beta review?'))
+      reply = 'The review is on **Friday**.\n\n- Send the invitation\n- Collect feedback';
     else if (messages.includes('Which word is selected?')) reply = 'The selected word is original.';
     else if (messages.includes('Pause this response')) return;
   }
@@ -2848,6 +3015,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await writingDesk();
   await libraryTree();
   await workspacePolish();
   await businessAnalysis();

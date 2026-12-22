@@ -143,6 +143,7 @@ await session.run(async () => {
   });
   await button(page.locator('.docs-selection'), 'Polish').click();
   const side = page.locator('.docs-redi');
+  await side.locator('header .redeven-redi-icon').waitFor();
   await side.locator('.docs-passage').waitFor();
   assert.equal((await side.locator('.docs-passage').innerText()).trim(), 'Desktop');
   assert.match(await side.locator('textarea').inputValue(), /Polish/);
@@ -193,6 +194,12 @@ await session.run(async () => {
   await button(page, 'Outline').click();
   await page.locator('.docs-outline').waitFor();
   await button(page, 'Outline').click();
+  await page.locator('.docs-outline').waitFor({ state: 'hidden' });
+  await body.locator('p').hover();
+  await button(page, 'Block actions').click();
+  await button(page.locator('.docs-block-menu'), 'Insert below').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.docs-block-menu').waitFor({ state: 'hidden' });
   report.checks.push('Desktop favorites and outline');
   const search = library.locator('.docs-search input');
   await search.fill('from desktop');
@@ -250,7 +257,8 @@ await session.run(async () => {
   await page.locator('.docs-status').filter({ hasText: /^Saved$/ }).waitFor();
   await page.locator('.docs-row').filter({ hasText: 'Desktop notes' }).click();
   await body.filter({ hasText: 'From Desktop' }).waitFor();
-  await button(page.locator('.docs-page > aside'), 'Sheets').click();
+  await library.locator('.docs-type').click();
+  await button(page.locator('.docs-command-panel'), 'Sheets').click();
   await page.locator('.docs-row').filter({ hasText: 'Desktop workbook' }).click();
   await total.click();
   assert.equal(await formula.inputValue(), '=A1*2');

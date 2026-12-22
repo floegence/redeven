@@ -1,3 +1,4 @@
+import { BlockMenu, type BlockStyle } from './BlockMenu';
 import { ActionStrip, type ToolAction } from './ActionStrip';
 import {
   Editor,
@@ -69,6 +70,8 @@ export function RichEditor(props: {
   mention: (insert: InsertLink) => void;
   editable: boolean;
   label: (key: Label) => string;
+  redi?: () => void;
+  comment?: () => void;
   change: (markdown: string, heading: () => string) => void;
   bind: (
     capture?: (whole?: boolean, range?: Span) => EditTarget,
@@ -247,6 +250,7 @@ export function RichEditor(props: {
         if (destroyed) return;
         const { $from } = state.selection;
         setActive([
+          ...($from.parent.type.name === 'heading' ? ['heading' + $from.parent.attrs.level] : []),
           ...$from.marks().map((mark) => mark.type.name),
           ...Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1).type.name),
         ]);
@@ -279,6 +283,9 @@ export function RichEditor(props: {
     return {
       range: whole || from === to ? undefined : { start: from, end: to },
       selection: whole || from === to ? undefined : editor.action(getMarkdown({ from, to })),
+      // A slice starting inside a heading or list acquires Markdown delimiters.
+      // Quote the visible prose while keeping the exact markup for review.
+      excerpt: whole || from === to ? undefined : doc.textBetween(from, to, '\n', (node) => node.attrs.alt || ''),
       replace(markdown) {
         if (destroyed || v.state.doc !== doc || !props.editable) return false;
         if (whole || from === to) editor.action(replaceAll(markdown));
@@ -337,9 +344,7 @@ export function RichEditor(props: {
               if (destroyed || !props.editable || doc !== v.state.doc || !selection.eq(v.state.selection)) return;
               v.focus();
               if (key === 'literalSlash') v.dispatch(v.state.tr.insertText('/'));
-              else if (key === 'heading1' || key === 'heading2' || key === 'heading3')
-                editor.action(callCommand(wrapInHeadingCommand.key, Number(key.at(-1))));
-              else tools.find(([label]) => label === key)?.[2]();
+              else format(key);
             };
           },
           (node) => {
@@ -393,7 +398,7 @@ export function RichEditor(props: {
     ['undo', Undo2, () => editor.action(callCommand(undoCommand.key))],
     ['redo', Redo2, () => editor.action(callCommand(redoCommand.key))],
     ['plain', Pilcrow, () => editor.action(callCommand(turnIntoTextCommand.key))],
-    ['heading', Heading2, () => editor.action(callCommand(wrapInHeadingCommand.key, 2)), 'heading'],
+    ['heading', Heading2, () => editor.action(callCommand(wrapInHeadingCommand.key, 2)), 'heading2'],
     ['bold', Bold, () => editor.action(callCommand(toggleStrongCommand.key)), 'strong'],
     ['italic', Italic, () => editor.action(callCommand(toggleEmphasisCommand.key)), 'emphasis'],
     ['list', List, () => editor.action(callCommand(toggleBulletListCommand.key)), 'bullet_list'],
@@ -405,6 +410,11 @@ export function RichEditor(props: {
     ['mention', AtSign, () => view() && mention(view()!)],
     ['insertImage', ImagePlus, () => image.click()],
   ];
+  function format(key: BlockStyle | 'table' | 'codeBlock') {
+    if (key === 'heading1' || key === 'heading2' || key === 'heading3') {
+      editor.action(callCommand(wrapInHeadingCommand.key, Number(key.at(-1))));
+    } else tools.find(([label]) => label === key)?.[2]();
+  }
   const formatActions: ToolAction[] = tools.map(([label, Icon, execute, name]) => ({
     label,
     icon: () => <Icon size={16} />,
@@ -439,6 +449,18 @@ export function RichEditor(props: {
         <LiveSheets w={props.workspace} t={props.label} nodes={mounts()} />
       </Show>
       <div class="docs-body" data-hint={empty() && props.editable ? props.label('write') : undefined} ref={root} />
+      <Show keyed when={props.visible && props.editable && !props.workspace.remote() && view()}>
+        {(v) => (
+          <BlockMenu
+            view={v}
+            revision={stamp()}
+            t={props.label}
+            format={format}
+            redi={props.redi}
+            comment={props.comment}
+          />
+        )}
+      </Show>
     </>
   );
 }

@@ -1,10 +1,12 @@
 .docs-page {
   container: docs / inline-size;
+  position: relative;
+  --desk-ease: cubic-bezier(0.22, 0.75, 0.22, 1);
   display: flex;
   min-height: 0;
   height: 100%;
   width: 100%;
-  overflow: hidden;
+  overflow: clip;
   color: var(--foreground);
   background: var(--background);
   font-size: var(--floe-type-body);
@@ -27,13 +29,53 @@
   min-height: 0;
 }
 .docs-page > aside {
+  --dock-width: clamp(216px, 20cqw, 260px);
+  width: var(--dock-width);
   flex: none;
-  width: clamp(216px, 20cqw, 260px);
   background: var(--sidebar, var(--background));
   border-inline-end: 1px solid var(--floe-line);
 }
-.docs-page[data-collapsed='true'] > aside {
-  display: none;
+.docs-rail {
+  --dock-width: clamp(328px, 28cqw, 414px);
+  display: flex;
+  flex: none;
+  width: var(--dock-width);
+  min-height: 0;
+  background: var(--background);
+}
+.docs-page > .docs-rail > :is(.docs-discussions, .docs-redi) {
+  width: 100%;
+}
+/* The panels stay at reading width throughout travel. Only their share of
+   the available space changes, including when a transition is reversed. */
+.docs-page[data-library='false'] > aside,
+.docs-editor-region[data-outline='false'] > .docs-outline {
+  margin-inline-start: calc(-1 * var(--dock-width));
+  visibility: hidden;
+}
+.docs-page[data-writing='false'] > .docs-rail {
+  margin-inline-end: calc(-1 * var(--dock-width));
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-page > :is(aside, .docs-rail),
+  .docs-outline {
+    transition:
+      margin-inline-start 220ms var(--desk-ease),
+      margin-inline-end 220ms var(--desk-ease),
+      translate 220ms var(--desk-ease),
+      visibility 0s;
+  }
+  .docs-page[data-library='false'] > aside,
+  .docs-page[data-writing='false'] > .docs-rail,
+  .docs-editor-region[data-outline='false'] > .docs-outline {
+    transition-delay: 0s, 0s, 0s, 220ms;
+  }
+  @starting-style {
+    .docs-editor-region[data-outline='true'] > .docs-outline {
+      margin-inline-start: calc(-1 * var(--dock-width));
+    }
+  }
 }
 .docs-page > main {
   flex: 1;
@@ -176,9 +218,6 @@
   flex: none;
   color: var(--docs-quiet);
 }
-.docs-row .docs-spark {
-  color: var(--floe-accent-ink);
-}
 .docs-suggestion,
 .docs-version-pair {
   display: flex;
@@ -245,9 +284,71 @@
   overscroll-behavior: contain;
 }
 .docs-sheet {
-  width: min(100%, 880px);
+  width: min(100%, 900px);
   margin-inline: auto;
-  padding: 0 clamp(16px, 4cqw, 44px) 96px;
+  padding: 0 clamp(36px, 6cqw, 56px) 96px;
+}
+.docs-block-anchor {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+}
+.docs-block-anchor[data-open='true'] {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.docs-block-anchor > .inline-flex {
+  position: absolute;
+  inset-inline-end: 100%;
+  top: calc(var(--first-line) / 2 - 14px);
+  padding-inline-end: 5px;
+  pointer-events: auto;
+  scroll-margin-block: 54px;
+}
+.docs-block-action {
+  display: grid;
+  width: 26px;
+  height: 28px;
+  border-radius: 7px;
+  place-items: center;
+  color: var(--docs-quiet);
+}
+.docs-block-action:is(:hover, [aria-expanded='true']) {
+  color: var(--foreground);
+  background: var(--floe-state-hover);
+}
+@media (pointer: coarse) {
+  .docs-block-action {
+    width: 32px;
+    height: 36px;
+    margin-block: -4px;
+  }
+  .docs-block-anchor > .inline-flex {
+    padding-inline-end: 3px;
+  }
+}
+.docs-block-menu .docs-block-styles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 4px 0;
+}
+.docs-block-menu .docs-block-styles button {
+  justify-content: center;
+}
+.docs-block-menu .docs-block-styles button[aria-pressed='true'] svg {
+  color: var(--floe-accent-ink);
+}
+.docs-block-menu .docs-block-delete:enabled:hover {
+  color: var(--error);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-block-anchor,
+  .docs-block-action {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
 }
 .docs-title::placeholder,
 .docs-body[data-hint]::before {
@@ -260,14 +361,14 @@
   padding-block: 4px;
   background: var(--background);
   border-bottom: 1px solid var(--floe-line);
-  margin-block: 0 22px;
+  margin-block: 0 clamp(20px, 3.5cqw, 28px);
   gap: 2px;
 }
 .docs-body {
   position: relative;
   margin-top: 20px;
   font-size: 1rem;
-  line-height: 1.82;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .docs-body[data-hint]::before {
@@ -307,10 +408,10 @@
   margin-top: 0;
 }
 .docs-body h1 {
-  font-size: 1.7em;
+  font-size: clamp(1.7em, 4.1cqw, 2em);
 }
 .docs-body h2 {
-  font-size: 1.42em;
+  font-size: 1.38em;
 }
 .docs-body h3 {
   font-size: 1.2em;
@@ -496,9 +597,11 @@
   }
 }
 @container docs (max-width: 660px) {
-  .docs-page[data-detail='true'] > aside,
-  .docs-page[data-detail='false'] > main {
-    display: none;
+  .docs-page > aside {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 6;
+    --dock-width: 100%;
   }
   .docs-page[data-detail='false'] > aside :is(.docs-sidebar-compare, .docs-retry) {
     display: inline-flex;
@@ -562,12 +665,12 @@
 .docs-ideas svg {
   color: var(--floe-accent-ink);
 }
-.docs-redi-scope {
-  padding: 12px 14px 0;
+.docs-writing-chat .docs-redi-scope {
+  padding: 10px 14px 0;
 }
 .docs-redi-scope details {
   border-radius: var(--floe-radius-md);
-  background: var(--muted);
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
 }
 .docs-redi summary {
   cursor: pointer;
@@ -580,6 +683,10 @@
   gap: 6px;
   min-height: 32px;
   padding: 5px 10px;
+  border-radius: inherit;
+}
+.docs-redi-scope summary:hover {
+  background: var(--floe-state-hover);
 }
 .docs-redi-scope summary::-webkit-details-marker {
   display: none;
@@ -587,13 +694,105 @@
 .docs-redi-scope small {
   margin-inline-start: auto;
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 .docs-redi-scope details[open] svg {
   transform: rotate(180deg);
 }
-.docs-redi .docs-passage {
-  padding: 6px 12px 12px;
+.docs-writing-chat .docs-passage {
+  background: transparent;
+  padding: 2px 12px 10px;
   font-size: 0.82rem;
+  max-height: min(6.6em, 15dvh);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.docs-writing-chat .docs-ideas {
+  display: grid;
+  min-height: 100%;
+  max-width: 324px;
+  margin: auto;
+  align-content: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 4px;
+}
+.docs-writing-chat .docs-ideas > :is(svg, p) {
+  grid-column: 1/-1;
+  justify-self: center;
+  text-align: center;
+  text-wrap: balance;
+}
+.docs-writing-chat .docs-ideas p {
+  line-height: 1.5;
+  font-size: 1.03rem;
+  margin: 4px 0 12px;
+}
+.docs-writing-chat .docs-ideas button {
+  padding: 9px 12px;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: start;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  border-color: color-mix(in srgb, var(--floe-line) 55%, transparent);
+}
+.docs-writing-chat .docs-ideas button svg {
+  flex: none;
+}
+.docs-writing-chat .docs-ideas button:enabled:hover {
+  background: var(--floe-state-hover);
+  border-color: var(--floe-line);
+}
+.docs-writing-chat .docs-ideas button:enabled:active {
+  scale: 0.98;
+}
+.docs-writing-chat .docs-turns {
+  scrollbar-gutter: auto;
+}
+.docs-writing-chat .docs-redi-answer {
+  white-space: normal;
+  min-width: 0;
+}
+.docs-writing-chat .docs-user-turn {
+  border-radius: var(--floe-radius-panel);
+  background: var(--muted);
+}
+.docs-writing-chat .docs-compose-entry {
+  min-height: 3.2em;
+}
+.docs-writing-chat .docs-compose textarea {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  min-height: 1lh;
+  field-sizing: fixed;
+}
+.docs-writing-chat .docs-compose-controls {
+  gap: 3px;
+  margin-top: 8px;
+}
+.docs-writing-chat .docs-compose-controls button[aria-pressed] {
+  padding-inline: 7px;
+}
+.docs-writing-chat .docs-send svg {
+  width: 17px;
+  height: 17px;
+}
+.docs-writing-chat footer {
+  max-height: 52%;
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-writing-chat .docs-ideas button,
+  .docs-writing-chat .docs-compose-controls button {
+    transition:
+      background-color 130ms ease,
+      border-color 130ms ease,
+      scale 130ms ease;
+  }
+  .docs-redi-scope summary svg {
+    transition: transform 150ms ease;
+  }
 }
 .docs-turns {
   flex: 1;
@@ -643,14 +842,10 @@
   margin-bottom: 10px;
 }
 .docs-compose {
-  border: 1px solid var(--floe-line);
-  border-radius: 14px;
-  background: var(--background);
+  border: 1px solid var(--floe-field-edge);
+  border-radius: var(--floe-radius-panel);
+  background: var(--floe-field-fill);
   padding: 10px;
-}
-.docs-compose:focus-within {
-  border-color: var(--ring);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 13%, transparent);
 }
 .docs-compose textarea {
   display: block;
@@ -800,18 +995,23 @@
   color: var(--floe-accent-ink);
   padding: 4px;
 }
-@container docs (max-width:1080px) {
-  .docs-page[data-writing='true'] > aside {
-    display: none;
-  }
-}
 @container docs (max-width:800px) {
-  .docs-page[data-writing='true'] > main {
-    display: none;
+  .docs-rail {
+    position: absolute;
+    inset: 0 0 0 auto;
+    --dock-width: 100%;
+    z-index: 7;
   }
-  .docs-page[data-writing='true'] > .docs-redi {
-    width: 100%;
+  .docs-page > .docs-rail > :is(.docs-discussions, .docs-redi) {
     border: 0;
+  }
+  .docs-page > main[inert] {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .docs-page > main[inert] {
+      transition: visibility 0s 220ms;
+    }
   }
   .docs-selection button span {
     display: none;
@@ -1231,9 +1431,11 @@
   display: flex;
   flex-direction: column;
   flex: none;
-  width: clamp(170px, 23cqw, 248px);
+  --dock-width: clamp(168px, 20cqw, 232px);
+  width: var(--dock-width);
   background: var(--background);
-  border-inline-end: 1px solid var(--floe-line);
+  padding-top: 6px;
+  color: var(--docs-quiet);
   font-size: 0.83rem;
 }
 .docs-outline > div {
@@ -1259,7 +1461,7 @@
   width: 100%;
 }
 .docs-outline > div button[aria-current] {
-  color: var(--redeven-selection-ink);
+  color: var(--floe-accent-ink);
 }
 .docs-command {
   position: absolute;
@@ -1304,7 +1506,8 @@
     position: absolute;
     inset-block-start: 5px;
     inset-inline-start: 8px;
-    width: min(300px, 92%);
+    --dock-width: min(300px, 92%);
+    width: var(--dock-width);
     max-height: 76%;
     border-radius: 12px;
     border: 1px solid var(--floe-line);

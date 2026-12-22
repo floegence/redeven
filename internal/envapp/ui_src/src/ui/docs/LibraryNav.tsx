@@ -1,3 +1,4 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
 import {
   Archive,
@@ -10,7 +11,6 @@ import {
   ListFilter,
   Building2,
   Pin,
-  Sparkles,
   Star,
   Users,
 } from 'lucide-solid';
@@ -239,7 +239,9 @@ export function LibraryNav(props: {
                 <Users size={12} aria-label={t(row().owner ? 'members' : 'shared')} />
               </Show>
               <Show when={row().proposal_id}>
-                <Sparkles size={12} class="docs-spark" aria-label={t('review')} />
+                <span role="img" aria-label={t('review')}>
+                  <RediIcon size={16} still />
+                </span>
               </Show>
               <Show when={path()}>
                 {(name) => (

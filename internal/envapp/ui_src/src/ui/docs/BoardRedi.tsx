@@ -1,6 +1,7 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { createSignal, createMemo, createEffect, Show, For, onCleanup, onMount } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { Sparkles, ArrowUp, History, MessageSquarePlus, Check, Square } from 'lucide-solid';
+import { ArrowUp, History, MessageSquarePlus, Check, Square } from 'lucide-solid';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import type { DocsWorkspace, Label, Snapshot } from './workspace';
@@ -137,7 +138,7 @@ function Conversation(props: Props & { resume: boolean; restart: () => void }) {
       </div>
       <div class="bi-chat">
         <div class="docs-controls">
-          <Sparkles size={16} />
+          <RediIcon size={20} />
           <strong>{t('chats')}</strong>
           <span class="docs-space" />
           <button
@@ -179,7 +180,7 @@ function Conversation(props: Props & { resume: boolean; restart: () => void }) {
                 <>
                   <div class="bi-question">{v.request}</div>
                   <div class="bi-response">
-                    <Sparkles size={13} />
+                    <RediIcon size={16} scene="working" />
                     <div>
                       <b>
                         {t('sheetCard')} × {draft.cards.length} · {t('sheetSlicer')} × {draft.slicers.length}

@@ -1,8 +1,8 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { BoardPanel } from './BoardPanel';
 import { type JSX, createSignal, createMemo, For, Show, Index, createEffect, on } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
-  Sparkles,
   ArrowUpRight,
   Plus,
   Undo2,
@@ -453,7 +453,7 @@ export default function Dashboard(props: {
                         if ((await w.flush()) && enabled()) generate(true);
                       }}
                     >
-                      <Sparkles />
+                      <RediIcon size={20} />
                       <span>{t('sheetBoardGenerate')}</span>
                     </button>
                   </Show>

@@ -1,5 +1,5 @@
 import { createSignal, createEffect, For, onCleanup, onMount } from 'solid-js';
-import { X } from 'lucide-solid';
+import { ChevronsLeft } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import type { Label } from './workspace';
 import { sourceAnchor } from './textSurface';
@@ -8,6 +8,7 @@ import { sourceHeadings, type Heading } from './structure';
 export function Outline(props: {
   t: (key: Label) => string;
   markdown: string;
+  expanded: boolean;
   source: boolean;
   bound: boolean;
   jump: (node: HTMLElement) => void;
@@ -75,6 +76,20 @@ export function Outline(props: {
       document.removeEventListener('selectionchange', track);
     });
   });
+  createEffect(() => {
+    const index = active();
+    if (!props.expanded) return;
+    const frame = requestAnimationFrame(() => {
+      const list = root.querySelector('div');
+      const row = list?.children[index];
+      if (!list || !row) return;
+      const bounds = list.getBoundingClientRect(),
+        box = row.getBoundingClientRect();
+      if (box.top < bounds.top) list.scrollTop += box.top - bounds.top;
+      else if (box.bottom > bounds.bottom) list.scrollTop += box.bottom - bounds.bottom;
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   function jump(h: Heading, i: number) {
     const scroll = scroller();
     const input = source();
@@ -104,6 +119,7 @@ export function Outline(props: {
   return (
     <nav
       class="docs-outline"
+      inert={!props.expanded}
       ref={root}
       aria-label={t('outline')}
       onKeyDown={(e) => {
@@ -114,7 +130,7 @@ export function Outline(props: {
         <strong>{t('outline')}</strong>
         <span class="docs-space" />
         <button type="button" class="docs-icon" aria-label={i18n.t('common.actions.close')} onClick={props.close}>
-          <X />
+          <ChevronsLeft />
         </button>
       </header>
       <div>

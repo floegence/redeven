@@ -61,7 +61,7 @@ export type Summary = Placement & {
 };
 export type Snapshot = Summary & Content;
 export type Span = { start: number; end: number };
-export type EditTarget = { range?: Span; selection?: string; replace: (markdown: string) => boolean };
+export type EditTarget = { range?: Span; selection?: string; excerpt?: string; replace: (markdown: string) => boolean };
 const root = '/_redeven_proxy/api/docs';
 const same = (a: Content, b: Content) =>
   a.title === b.title && a.markdown === b.markdown && sameBook(a.workbook, b.workbook) && sameDesign(a.board, b.board);

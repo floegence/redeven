@@ -1,6 +1,14 @@
+import { FlowerMarkdownBlock } from '../../../../../flower_ui/src/chat/markdown/FlowerMarkdownBlock';
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
+import {
+  FlowerComposerTextarea,
+  submitComposerOnEnter,
+} from '../../../../../flower_ui/src/composer/FlowerComposerTextarea';
+import { FlowerStopIcon } from '../../../../../flower_ui/src/icons/FlowerStopIcon';
+import { ArrowUp } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
-  ArrowUp,
+  MessageCircle,
   AtSign,
   Check,
   ChevronDown,
@@ -9,8 +17,6 @@ import {
   ListCollapse,
   MessageSquarePlus,
   PenLine,
-  Sparkles,
-  Square,
   StretchHorizontal,
   WandSparkles,
   X,
@@ -36,6 +42,7 @@ export type { WritingSession } from './writing';
 export function RediSidebar(props: {
   session: WritingSession & { action?: WritingAction };
   open: boolean;
+  suspended: boolean;
   w: DocsWorkspace;
   t: (key: Label) => string;
   close: () => void;
@@ -176,8 +183,8 @@ export function RediSidebar(props: {
   );
   return (
     <section
-      class="docs-redi"
-      hidden={!props.open}
+      class="docs-redi docs-writing-chat"
+      hidden={props.suspended}
       aria-label={t('redi')}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.isComposing) {
@@ -188,8 +195,8 @@ export function RediSidebar(props: {
       }}
     >
       <header>
-        <Sparkles size={16} />
-        <strong>{t('redi')}</strong>
+        <RediIcon size={24} scene={pending() ? 'working' : 'idle'} still={!props.open} />
+        <strong>{i18n.t('shell.nav.flower')}</strong>
         <span class="docs-space" />
         <button
           type="button"
@@ -234,7 +241,7 @@ export function RediSidebar(props: {
           }}
         />
       </Show>
-      <Show when={history()}>
+      <Show when={history() && props.open}>
         <WritingHistory
           t={t}
           chat={chat}
@@ -256,7 +263,7 @@ export function RediSidebar(props: {
             <span>{t(thread().kind === 'body' ? 'whole' : 'selection')}</span>
             <small>#{thread().revision}</small>
           </summary>
-          <div class="docs-passage">{chat.passage()}</div>
+          <div class="docs-passage">{chat.attached()?.excerpt || chat.passage()}</div>
         </details>
       </div>
       <div class="docs-turns" ref={log} role="log" aria-label={t('redi')}>
@@ -283,6 +290,7 @@ export function RediSidebar(props: {
         </Show>
         <Show when={!chat.loading() && !turns().length && !pending()}>
           <div class="docs-ideas">
+            <RediIcon size={68} portrait scene={prompt() ? 'listen' : 'hello'} still={!props.open} />
             <p>{t('prompt')}</p>
             <For each={writingActions}>
               {([name, Icon, key]) => (
@@ -298,7 +306,23 @@ export function RediSidebar(props: {
           {(turn, index) => (
             <article>
               <div class="docs-user-turn">{turn.request}</div>
-              <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
+              <Show
+                when={!turn.ask}
+                fallback={
+                  <div class="docs-answer docs-redi-answer" dir="auto">
+                    <FlowerMarkdownBlock
+                      webLinksOnly
+                      mediaEnabled={false}
+                      codePreviews={false}
+                      htmlPreviews={false}
+                      userLineBreaks
+                      content={turn.reply}
+                      copyCodeLabel={i18n.t('chatChrome.copyCode')}
+                      codeCopiedLabel={i18n.t('chatChrome.copied')}
+                    />
+                  </div>
+                }
+              >
                 <Show
                   when={index() === lastEdit() && !applied() && (parts().length > 0 || !stale())}
                   fallback={
@@ -320,7 +344,7 @@ export function RediSidebar(props: {
           <article>
             <div class="docs-user-turn">{pending()}</div>
             <div class="docs-working" role="status">
-              <Sparkles size={14} />
+              <RediIcon size={16} scene="working" />
               {t('thinking')}
             </div>
           </article>
@@ -361,27 +385,28 @@ export function RediSidebar(props: {
             </Button>
           }
         >
-          <div class="docs-compose">
-            <textarea
-              ref={input}
-              rows={3}
-              maxLength={4096}
-              aria-label={t('prompt')}
-              placeholder={t(ask() ? 'question' : 'prompt')}
-              value={prompt()}
-              readOnly={!!pending() || chat.loading()}
-              onBeforeInput={(e) => mention(e as InputEvent)}
-              onInput={(e) => setPrompt(e.currentTarget.value)}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={() => setComposing(false)}
-              onKeyDown={(e) => {
-                mention(e);
-                if (e.key === 'Enter' && !e.isComposing && !composing() && !e.shiftKey && e.keyCode !== 229) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-            />
+          <div class="docs-compose" data-floe-input-surface="" data-floe-surface="inset">
+            <div class="docs-compose-entry">
+              <FlowerComposerTextarea
+                bindEditor={(node) => {
+                  input = node;
+                }}
+                rows={1}
+                maxLength={4096}
+                aria-label={t('prompt')}
+                placeholder={t(ask() ? 'question' : 'prompt')}
+                value={prompt()}
+                readOnly={!!pending() || chat.loading()}
+                onBeforeInput={(e) => mention(e as InputEvent)}
+                onInput={(e) => setPrompt(e.currentTarget.value)}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={() => setComposing(false)}
+                onEditorKeyDown={(e) => {
+                  mention(e);
+                  submitComposerOnEnter(e, () => void send());
+                }}
+              />
+            </div>
             <div class="docs-compose-controls">
               <button
                 type="button"
@@ -404,6 +429,7 @@ export function RediSidebar(props: {
                   focus();
                 }}
               >
+                <MessageCircle size={14} />
                 {t('askMode')}
               </button>
               <button
@@ -420,21 +446,29 @@ export function RediSidebar(props: {
               <Show
                 when={pending()}
                 fallback={
-                  <button
+                  <Button
+                    size="icon"
+                    variant="primary"
+                    icon={ArrowUp}
                     type="button"
-                    class="docs-send"
+                    class="docs-send rounded-full"
                     aria-label={t(ask() ? 'sendQuestion' : 'propose')}
                     title={t(ask() ? 'sendQuestion' : 'propose')}
                     disabled={!canSend()}
                     onClick={() => void send()}
-                  >
-                    <ArrowUp size={17} />
-                  </button>
+                  />
                 }
               >
-                <button type="button" class="docs-send" aria-label={t('stop')} title={t('stop')} onClick={stop}>
-                  <Square size={13} />
-                </button>
+                <Button
+                  size="icon"
+                  variant="primary"
+                  icon={FlowerStopIcon}
+                  type="button"
+                  class="docs-send rounded-full"
+                  aria-label={t('stop')}
+                  title={t('stop')}
+                  onClick={stop}
+                />
               </Show>
             </div>
           </div>

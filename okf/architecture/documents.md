@@ -23,6 +23,8 @@ Default private. GET `/library` lists visible items, folders, roles and unread c
 
 UUID, 240-character title, 512 KiB Markdown. While editing untitled text, follow the first nonempty top-level heading across autosaves. Manual naming or reopening a saved name ends tracking. Clearing the name re-enables it on the next edit. Never rename on read. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.
 
+Hover, tap or press Alt+F9 for the enclosing top-level block. Keep controls outside Milkdown. Discard stale targets on document changes. Run edit commands through undo history and scope Redi and comments to the chosen text. Side panels retain reading width through reversible transitions. Inert hidden panes release focus. Respect reduced motion.
+
 PUT verifies revision (0 creates), deduplicates latest retries and appends immutable edits/restores/archive changes atomically. Page 50 backwards exclusively. Archives read-only. Serialize [saves](document-collaboration.md#editing), defer IME, keep later edits and failed drafts, guard switches and unload. Refresh on entry/reconnect/invalidation.
 
 ## Dashboards
@@ -37,7 +39,7 @@ POST `/:id/dashboard` requires full permission. Send headers and request plus sa
 
 ## Redi
 
-Flush and bind revision/occurrence. Restore selection on matching editor, revision, offsets and text. GET `/:id/writing` pages 20 pairs per actor/item/thread. Full and edit rights permit POST `/:id/suggest` with 64 KiB selection/body, 4 KiB request and six untrusted exchanges (96 KiB), tool-free up to 90 seconds. Recheck access, revision and count before private append. Confirm deletion against count. Cancel restores prompts.
+Reuse Redi’s icon, composer input and web-only Markdown answers without automatic media or HTML previews. Closing the pane preserves the current prompt. Flush and bind revision/occurrence. Restore selection on matching editor, revision, offsets and text. GET `/:id/writing` pages 20 pairs per actor/item/thread. Full and edit rights permit POST `/:id/suggest` with 64 KiB selection/body, 4 KiB request and six untrusted exchanges (96 KiB), tool-free up to 90 seconds. Recheck access, revision and count before private append. Confirm deletion against count. Cancel restores prompts.
 
 ## Selective review
 

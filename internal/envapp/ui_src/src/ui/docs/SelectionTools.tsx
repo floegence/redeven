@@ -1,5 +1,6 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { createEffect, createSignal, For, Show, onCleanup } from 'solid-js';
-import { Sparkles, MessageSquarePlus } from 'lucide-solid';
+import { MessageSquarePlus } from 'lucide-solid';
 import { writingActions, type WritingAction } from './RediSidebar';
 import type { Label } from './workspace';
 import { sourceAnchor } from './textSurface';
@@ -152,7 +153,7 @@ export function SelectionTools(props: {
       </Show>
       <Show when={props.redi}>
         <button type="button" title={t('redi')} aria-label={t('redi')} onClick={() => launch()}>
-          <Sparkles size={16} />
+          <RediIcon size={20} />
         </button>
         <For each={writingActions}>
           {([name, Icon, key]) => (

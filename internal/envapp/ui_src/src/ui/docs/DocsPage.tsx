@@ -1,3 +1,4 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { Dynamic } from 'solid-js/web';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
@@ -27,7 +28,6 @@ import {
   RotateCcw,
   Share2,
   Table2,
-  Sparkles,
 } from 'lucide-solid';
 import {
   type Accessor,
@@ -85,6 +85,28 @@ import Dashboard from './Dashboard';
 import BoardSetup, { type Launch } from './BoardSetup';
 const SheetsEditor = lazy(() => import('./SheetsEditor'));
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
+// Hold the outgoing content only while its transition runs. Reversing it
+// cancels disposal without duplicating editor or conversation state.
+function retainForExit(open: Accessor<boolean>, node: () => Element | undefined | null) {
+  const [present, setPresent] = createSignal(false);
+  createEffect(
+    on(open, (value, previous) => {
+      if (value) return void setPresent(true);
+      if (!previous) return;
+      let cancelled = false;
+      const frame = requestAnimationFrame(async () => {
+        await Promise.allSettled((node()?.getAnimations() ?? []).map((animation) => animation.finished));
+        if (!cancelled) setPresent(false);
+      });
+      onCleanup(() => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+      });
+    }),
+  );
+  return present;
+}
+
 export default function DocsPage(props: { visible: boolean } & Navigation) {
   const env = useEnvContext();
   const i18n = useI18n();
@@ -254,10 +276,22 @@ export function DocsLibrary(
   const key = 'redeven.docs.current:' + props.scope;
   let container!: HTMLElement, main!: HTMLElement;
   const [compact, setCompact] = createSignal(false);
+  const [width, setWidth] = createSignal(Infinity);
+  const rightOpen = () => sidebar() || discussion.open();
+  const libraryOpen = () => (width() <= 660 ? !detail() : !collapsed() && !(rightOpen() && width() <= 1080));
+  const covered = () => (width() <= 660 && libraryOpen()) || (width() <= 800 && rightOpen());
+  let rail!: HTMLDivElement;
+  let region: HTMLDivElement | undefined;
+  const showDiscussion = retainForExit(discussion.open, () => rail);
+  const showOutline = retainForExit(outline, () => region?.querySelector('.docs-outline'));
   onMount(() => {
-    const measure = () => setCompact(main.clientWidth < 470);
+    const measure = () => {
+      setWidth(container.clientWidth);
+      setCompact(main.clientWidth < 470);
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(main);
+    observer.observe(container);
     measure();
     onCleanup(() => observer.disconnect());
   });
@@ -667,8 +701,15 @@ export function DocsLibrary(
   const resourceHeader = (doc: Accessor<Snapshot>, tools?: JSX.Element) => (
     <>
       <header data-dashboard={!!doc().dashboard} data-workbook={!!doc().spreadsheet || !!doc().dashboard}>
-        <button class="docs-icon" type="button" aria-label={t('access')} title={t('access')} onClick={toggleLibrary}>
-          <span class="docs-panel-control">{collapsed() ? <PanelLeft /> : <PanelLeftClose />}</span>
+        <button
+          class="docs-icon"
+          type="button"
+          aria-label={t('access')}
+          title={t('access')}
+          aria-expanded={libraryOpen()}
+          onClick={toggleLibrary}
+        >
+          <span class="docs-panel-control">{libraryOpen() ? <PanelLeftClose /> : <PanelLeft />}</span>
           <ArrowLeft class="docs-return" />
         </button>
         <ResourceIcon kind={resourceKind(doc())} size={22} />
@@ -778,7 +819,7 @@ export function DocsLibrary(
               title={t('redi')}
               onClick={() => void startWriting('header')}
             >
-              <Sparkles size={15} />
+              <RediIcon size={20} />
               <span>{t('redi')}</span>
             </button>
           </Show>
@@ -958,7 +999,7 @@ export function DocsLibrary(
       <Show when={!w.remote() && !w.failure() && !w.suggesting() && w.proposalID()}>
         {(id) => (
           <div class="docs-suggestion" role="status">
-            <Sparkles size={16} aria-hidden="true" />
+            <RediIcon size={16} />
             <span>{t('review')}</span>
             <Button
               size="sm"
@@ -979,8 +1020,8 @@ export function DocsLibrary(
       class="docs-page"
       aria-label={t('title')}
       data-detail={detail()}
-      data-collapsed={collapsed()}
-      data-writing={sidebar() || discussion.open()}
+      data-library={libraryOpen()}
+      data-writing={rightOpen()}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
           event.preventDefault();
@@ -988,7 +1029,7 @@ export function DocsLibrary(
         }
       }}
     >
-      <aside aria-label={t('access')}>
+      <aside aria-label={t('access')} inert={!libraryOpen()}>
         <header>
           <BookOpen size={18} />
           <strong>{t('title')}</strong>
@@ -1066,6 +1107,7 @@ export function DocsLibrary(
 
       <main
         ref={main}
+        inert={covered()}
         data-grid={!!w.head()?.spreadsheet || !!w.head()?.dashboard}
         onPointerDown={enterDetail}
         onFocusIn={enterDetail}
@@ -1161,10 +1203,11 @@ export function DocsLibrary(
                 <Show when={props.visible && w.editable() && !panel() && !w.composing()}>
                   <CommandMenu t={t} rich={() => commands?.()} source={(markdown) => w.update({ markdown })} />
                 </Show>
-                <div class="docs-editor-region">
-                  <Show when={outline()}>
+                <div ref={region} class="docs-editor-region" data-outline={outline()}>
+                  <Show when={showOutline()}>
                     <Outline
                       t={t}
+                      expanded={outline()}
                       source={source()}
                       markdown={w.draft().markdown}
                       bound={bound()}
@@ -1214,6 +1257,8 @@ export function DocsLibrary(
                               mention={(insert) => setLinks({ insert })}
                               editable={w.editable()}
                               label={t}
+                              redi={canAsk() ? () => void startWriting('selection') : undefined}
+                              comment={discussion.canPost() ? () => void discussion.start() : undefined}
                               change={(markdown, heading) => w.update({ markdown }, false, heading)}
                               failure={w.setFailure}
                               fallback={() => {
@@ -1246,21 +1291,24 @@ export function DocsLibrary(
           )}
         </Show>
       </main>
-      <Show when={discussion.open() && w.head() && !w.head()?.archived}>
-        <Discussions w={w} t={t} state={discussion} />
-      </Show>
-      <Show when={writing()} keyed>
-        {(session) => (
-          <RediSidebar
-            session={session}
-            w={w}
-            t={t}
-            open={expanded()}
-            close={hideSidebar}
-            restart={() => void startWriting('new')}
-          />
-        )}
-      </Show>
+      <div ref={rail} class="docs-rail" inert={!rightOpen()}>
+        <Show when={showDiscussion() && !sidebar() && w.head() && !w.head()?.archived}>
+          <Discussions w={w} t={t} state={discussion} />
+        </Show>
+        <Show when={writing()} keyed>
+          {(session) => (
+            <RediSidebar
+              session={session}
+              w={w}
+              t={t}
+              open={expanded()}
+              suspended={showDiscussion() && !sidebar()}
+              close={hideSidebar}
+              restart={() => void startWriting('new')}
+            />
+          )}
+        </Show>
+      </div>
       <Show when={revisions()} keyed>
         {(v) => (
           <Revisions

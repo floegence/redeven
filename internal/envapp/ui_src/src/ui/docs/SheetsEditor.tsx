@@ -1,3 +1,4 @@
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import {
   batch,
   createEffect,
@@ -29,7 +30,6 @@ import {
   FileDown,
   Grid2X2Plus,
   Search,
-  Sparkles,
   Bold,
   Download,
   FileUp,
@@ -1330,7 +1330,7 @@ export default function SheetsEditor(props: {
             disabled={!editable() || !!filter()}
             onClick={toggleChat}
           >
-            <Sparkles size={15} />
+            <RediIcon size={20} />
             <span>{t('redi')}</span>
           </button>
         </Show>,

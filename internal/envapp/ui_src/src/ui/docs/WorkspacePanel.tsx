@@ -7,6 +7,8 @@ export function WorkspacePanel(props: {
   panelClass?: string;
   end?: boolean;
   disabled?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  shortcut?: string;
   trigger: JSX.Element;
   class: string;
   children: (close: () => void) => JSX.Element;
@@ -20,6 +22,7 @@ export function WorkspacePanel(props: {
     <Popover
       onOpenChange={(visible) => {
         showing = visible;
+        props.onOpenChange?.(visible);
         if (visible) start((n) => n + 1);
       }}
       placement={props.end ? 'bottom-end' : 'bottom-start'}
@@ -31,6 +34,7 @@ export function WorkspacePanel(props: {
           ref={trigger}
           class={props.class}
           {...binding}
+          aria-keyshortcuts={props.shortcut}
           disabled={props.disabled}
           aria-label={props.label}
           title={props.title ?? props.label}
