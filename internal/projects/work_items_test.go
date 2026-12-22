@@ -172,8 +172,9 @@ func TestConversationParallelWork(t *testing.T) {
 	if pending, err := store.WorkerInbox(ctx, owner, project, role, "origin"); err != nil || len(pending) != 0 {
 		t.Fatal("final page did not acknowledge", pending, err)
 	}
-	if runs, err := store.WorkItems(ctx, owner, project); err != nil || len(runs) != 2 || runs[1].Status == "verified" || !runs[1].WorkerReviewed {
-		t.Fatal("receipt must review output without accepting work", runs, err)
+	design, err := store.ProjectWorkItem(ctx, owner, project, handoffs[0].WorkItemID)
+	if err != nil || design.LastRun != "design" || design.Status != "review" || !design.WorkerReviewed {
+		t.Fatal("receipt must review output without accepting work", design, err)
 	}
 	if err := store.AcceptWorkItem(ctx, owner, project, role, "origin", "design", "checked"); err != nil {
 		t.Fatal(err)
@@ -186,7 +187,7 @@ func TestConversationParallelWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := store.WorkItems(ctx, owner, project)
-	if err != nil || len(items) != 2 || items[1].Goal != "design" || items[1].Status != "verified" || items[1].LastWorker != "redi" || items[0].AcceptedThread != "" {
+	if err != nil || len(items) != 2 || items[1].ID != design.ID || items[1].Goal != "design" || items[1].Status != "verified" || items[1].LastWorker != "redi" || items[0].AcceptedThread != "" {
 		t.Fatalf("wrong result: %+v %v", items, err)
 	}
 	bindTestThread(t, ctx, store, owner, project, role, 1, "next")
@@ -216,6 +217,12 @@ func TestConversationParallelWork(t *testing.T) {
 	}
 	if _, err := store.ThreadWorker(ctx, owner, project, role, "next", "review"); !errors.Is(err, ErrMissing) {
 		t.Fatal("unrelated report", err)
+	}
+	if rows, err := store.WorkerHandoffs(ctx, owner, project, "next"); err != nil || len(rows) != 0 {
+		t.Fatal("following work must not move its handoff", rows, err)
+	}
+	if rows, err := store.WorkerHandoffs(ctx, owner, project, "origin"); err != nil || len(rows) != 2 || rows[0] != handoffs[0] {
+		t.Fatal("lost original handoff after restart", rows, err)
 	}
 }
 
