@@ -573,6 +573,9 @@ it.each([1280,320])('shares a pending question with its Worker and keeps chat av
   await page.getByRole('button',{name:'Worker status',exact:true}).click();
   const panel=page.getByRole('tabpanel');
   await expect.element(panel.getByText('Reply needed')).toBeVisible();
+  const pendingRow = panel.element().querySelector('.pr-worker-entry[data-waiting=true]')!;
+  expect.soft(pendingRow.querySelector('small')).toBeNull();
+  expect(pendingRow.querySelector('.pr-worker-phase svg')).not.toBeNull();
   await panel.getByText(first.goal,{exact:true}).click();
   await expect.element(panel.getByText('2 / 2')).toBeVisible();
   await panel.getByRole('button',{name:'Previous'}).click();

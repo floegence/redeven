@@ -107,7 +107,7 @@ import { retainEqualValue, retainKeyedItems } from './presentationIdentity';
 import { consumeFlowerComposerInput } from './composer/consumeFlowerComposerInput';
 import { WebSearchActivity } from './WebSearchActivity';
 import type { Accessor, Component, JSX } from 'solid-js';
-import { Dynamic } from 'solid-js/web';
+import { Dynamic, Portal } from 'solid-js/web';
 import { For, Match, Show, Suspense, Switch, useContext, batch, createComputed, createEffect, createMemo, createResource, createSelector, createSignal, createUniqueId, lazy, on, onCleanup, onMount, untrack } from 'solid-js';
 import { cn, useMobileLayout, useResizeObserver, createRetainedContent } from '@floegence/floe-webapp-core';
 import type { UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
@@ -667,6 +667,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
   /** Keep the chat editor mounted and use non-steering sends while decisions are pending. */
   decisionPlacement?: 'timeline' | 'composer';
+  /** A host may inspect this same live decision in a detail pane without a second responder. */
+  decisionTarget?: (thread: string, run: string) => HTMLElement | undefined;
   renderTimelineEnd?: (threadID: string) => JSX.Element;
   renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
@@ -16785,6 +16787,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   );
 
+  const timelineDecision = () => (
+    <div ref={timelineDecisionRef} class="flower-decision-surface flower-timeline-decision" data-flower-bottom-mode={decisionMode()}>
+      {decisionContent()}
+    </div>
+  );
   const decisionContent = () => (
     <Switch>
       <Match when={decisionMode() === 'approval'}>
@@ -17732,9 +17739,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               {threadLevelApprovalPanel()}
             </Show>
             <Show when={timelineDecisions() && decisionMode() !== 'chat'}>
-              <div ref={timelineDecisionRef} class="flower-decision-surface flower-timeline-decision" data-flower-bottom-mode={decisionMode()}>
-                {decisionContent()}
-              </div>
+              <Show when={props.embeddedConversation?.decisionTarget?.(selectedThreadID(), selectedThread()?.active_run_id ?? '')} keyed fallback={timelineDecision()}>
+                {target => <Portal mount={target}>{timelineDecision()}</Portal>}
+              </Show>
             </Show>
             {props.embeddedConversation?.renderTimelineEnd?.(selectedThreadID())}
           </div>

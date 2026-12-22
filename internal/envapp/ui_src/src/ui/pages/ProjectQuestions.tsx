@@ -16,7 +16,8 @@ type Question = {
   work_item_id?:string; related_work_id?:string; title:string; questions:Field[];
   state:'pending'|'saved'|'delivered'|'dismissed'|'expired'; reply?:Reply;
 };
-type Snapshot = { questions:Question[]; attention:ProjectThread[] | null };
+export type ProjectAttention = ProjectThread & { active_run_id?:string; work_id?:string; delivery_preview?:boolean };
+type Snapshot = { questions:Question[]; attention:ProjectAttention[] | null };
 type Draft = { page:number; answers:Answer[] };
 export type ProjectQuestions = ReturnType<typeof createProjectQuestions>;
 

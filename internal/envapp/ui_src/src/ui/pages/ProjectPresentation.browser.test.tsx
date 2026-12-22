@@ -52,7 +52,7 @@ function example(chinese: boolean) {
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,attempts,records,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
+  return {project,roles,works,task,summaries,branches,attempts,records,question,followup,conversation,launches,preparations,deliveries,attention:[] as object[],modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
     editor: undefined as {chat: string; worker: string; skills: string[]; saved?:string} | undefined,
     channelDevelopment: undefined as DevelopmentGrant | undefined,
     homes: undefined as Record<string,string> | undefined,
@@ -111,7 +111,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
   const approved={repository_id:'mobile',baseline:'b'.repeat(40),worker:'codex',worker_version:'codex-cli 0.172.0',model:'studio/reader',profile:'fixture',role_version:1,policy_revision:0};
   const release = bindSessionHTTP({fetch: async (input,init) => {
     const url = String(input).split('?')[0]; let data: unknown;
-    if (url.endsWith('/questions')) return Response.json({ok:true,data:{questions:[],attention:[]}});
+    if (url.endsWith('/questions')) return Response.json({ok:true,data:{questions:[],attention:fixture.attention}});
     if (url.startsWith(api + '/atlas/delivery-preview/')) return Response.json({ok:true,data:{preview:null}});
     const route = url.match(/\/atlas\/work-items\/([^/]+)\/runs(?:\/([^/]+)\/(\d+))?$/);
     const record = route && fixture.records.get(route[1]);
@@ -820,6 +820,8 @@ it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('follows li
   const runs = panel.getByRole('region',{name:'执行记录'});
   const progress = runs.getByRole('region',{name:'执行过程'});
   await expect.element(progress.getByText(active.output)).toBeVisible();
+  const liveSteps = progress.element();
+  const liveCommand = liveSteps.querySelectorAll('li')[4];
   expect(progress.element().querySelectorAll('li')).toHaveLength(5);
   expect(runs.element().textContent).not.toContain('legacy_tool');
   expect(runs.element().textContent).not.toContain('等待首次输出');
@@ -855,6 +857,9 @@ it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('follows li
   output.push('## 导航测试\n\n已通过 **12 项检查**。');
   Object.assign(record.runs[0], {ended_at_ms:Date.now(),status:'completed',progress:undefined});
   await expect.element(runs.getByRole('heading',{name:'导航测试'})).toBeVisible();
+  expect(progress.element()).toBe(liveSteps);
+  expect(progress.element().querySelectorAll('li')[4]).toBe(liveCommand);
+  expect(liveSteps.compareDocumentPosition(runs.element().querySelector('.pr-output')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await expect.element(progress.getByRole('button',{name:/执行过程/})).toHaveAttribute('aria-expanded','false');
   await progress.getByRole('button',{name:/执行过程/}).click();
   await progress.getByRole('button',{name:/pnpm test -- navigation/}).click();
@@ -918,9 +923,10 @@ it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('reads a hi
   await expect.element(runs.getByText('测试未通过。')).not.toBeInTheDocument();
   expect(runs.element().textContent).not.toContain('exit_code');
   expect(runs.element().querySelectorAll('.pr-command')).toHaveLength(3);
+  expect(runs.element().querySelector('.pr-commands')!.compareDocumentPosition(runs.getByRole('heading',{name:'导航检查'}).element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(runs.element().querySelector('.pr-command [data-error=true]')?.textContent).toContain('1');
   expect(runs.element().querySelector('.pr-command[open]')).toBeNull();
-  const code = runs.element().querySelector('pre')!;
+  const code = runs.element().querySelector('pre:has(code)')!;
   expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
   if (appearance === 'dark') expect(runs.element().getAnimations({subtree:true})).toHaveLength(0);
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
@@ -1202,8 +1208,16 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await page.elementLocator(toggle()).click();
   await expect.poll(() => toggle().ariaExpanded).toBe('false');
   await capture(host);
-  await choice.click();
-  const resume = host.querySelector<HTMLButtonElement>('.flower-composer-continue')!;
+  fixture.attention=[{thread_id:seed.thread_id,project_role_id:'role-0',title:'仓库选择',run_status:'waiting_user',active_run_id:execution.run_id}];
+  await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
+  const panel=page.getByRole('tabpanel');
+  await panel.getByText('仓库选择',{exact:true}).click();
+  expect.soft(panel.element().querySelector('.pr-worker-back')).not.toBeNull();
+  expect(panel.element().querySelector('.flower-input-request-surface')).not.toBeNull();
+  await panel.getByText(answer,{exact:true}).click();
+  expect(retainedEditor.value).toBe('Independent draft');
+  fixture.attention=[];
+  const resume = panel.element().querySelector<HTMLButtonElement>('.flower-composer-continue')!;
   await expect.element(page.elementLocator(resume)).toBeEnabled();
   await expect.poll(() => host.querySelector('[data-flower-composer-motion]')).toBeNull();
   resume.click();
@@ -1229,6 +1243,8 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await publish(4);
   await expect.element(page.getByText(result)).toBeVisible();
   await expect.poll(manager).toBe('done');
+  await expect.element(panel.getByRole('heading',{name:/全部 Worker/})).toBeVisible();
+  await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
   await capture(host);
   await expect.poll(manager, {timeout:3000}).toBe('idle');
   const draft = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.pr-composer textarea')!);

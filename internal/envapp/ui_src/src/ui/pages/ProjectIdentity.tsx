@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createMemo } from 'solid-js';
-import { CircleAlert, CircleHelp, CirclePause, CircleX, Clock, Inbox, Orbit } from 'lucide-solid';
+import { Circle, CircleAlert, CircleHelp, CirclePause, CircleX, Clock, Inbox, MessageCircleMore, Orbit, ShieldCheck } from 'lucide-solid';
 import { CheckCircle, Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
@@ -22,6 +22,9 @@ export function ProjectRunActivity() {
 
 export function ProjectWorkerStatusIcon(props: { state: string }) {
   return <Switch fallback={<CircleHelp size={14} />}>
+    <Match when={props.state === 'waiting_user'}><MessageCircleMore size={14}/></Match>
+    <Match when={props.state === 'waiting_approval'}><ShieldCheck size={14}/></Match>
+    <Match when={props.state === 'open'}><Circle size={13}/></Match>
     <Match when={props.state === 'running'}><ProjectRunActivity /></Match>
     <Match when={props.state === 'verified' || props.state === 'completed'}><CheckCircle size={14} /></Match>
     <Match when={props.state === 'review'}><Inbox size={14} /></Match>

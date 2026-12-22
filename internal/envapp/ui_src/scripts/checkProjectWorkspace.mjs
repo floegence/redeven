@@ -467,7 +467,20 @@ async function checkManagerReference() {
     assert.equal(channelRequests,1);
     await editor.fill(channelAnswer);
     await page.screenshot({path:path.join(reports,'manager-question.png')});
-    await decision.locator('.flower-input-request-submit').click();
+    await button(project(),'Worker status').click();
+    const waitingRow=activePanel().locator('.pr-request-link');
+    await expect(waitingRow).toContainText('New directory');
+    await waitingRow.click();
+    const pending=activePanel().locator('.flower-input-request-surface');
+    await expect(pending).toContainText(channelQuestion);
+    await expect(pending.getByRole('textbox')).toHaveValue(channelAnswer);
+    await expect(project().locator('.flower-input-request-surface')).toHaveCount(1);
+    await page.screenshot({path:path.join(reports,'worker-reply.png'),animations:'disabled'});
+    await button(activePanel(),'Workers').click();
+    await expect(editor).toHaveValue(channelAnswer);
+    await waitingRow.click();
+    await activePanel().locator('.flower-input-request-submit').click();
+    result.checks.push('Pending row opens and answers the original native request in detail with the draft retained across return');
     const alignment = await working.evaluate(async indicator => {
       const panel = indicator.closest('.pr-composer');
       const samples = [];
@@ -495,6 +508,8 @@ async function checkManagerReference() {
     await expect(working).toHaveCount(0);
     await expect(summary).toHaveAttribute('aria-expanded','false');
     await expect(response).toHaveCount(1);
+    await expect(activePanel().locator('.pr-worker-list')).toBeVisible();
+    await button(project(),'Worker status').click();
     await expect(response.locator('dd')).toHaveText([folder,audience,channelAnswer]);
     result.checks.push('Manager answers three questions with automatic advance, backtracking and inline editing, then confirms one complete tool response');
     const answerBounds = await response.boundingBox();
@@ -634,7 +649,12 @@ async function checkManagerReference() {
     await button(panel,'Workers').click();
     await expect(panel.locator('.pr-worker-entry')).toHaveCount(3);
     await expect(panel.locator('.pr-worker-entry .pr-running')).toHaveCount(2);
-    for (const member of team) await expect(panel.locator('.pr-worker-entry').filter({hasText:member.goal})).toContainText(member.name);
+    for (const member of team) {
+      const row=panel.locator('.pr-worker-entry').filter({hasText:member.goal});
+      await expect(row).toHaveAccessibleDescription(new RegExp(member.name));
+      await expect(row.locator('small')).toHaveCount(0);
+      await expect(row.locator('.pr-worker-phase[data-state="running"]')).toBeVisible();
+    }
     await page.screenshot({path:path.join(reports,'worker-status.png'),animations:'disabled'});
     await expect(conversations).not.toContainText(team[0].goal);
     const originalChat = await conversations.innerText();

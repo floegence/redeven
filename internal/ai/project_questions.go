@@ -82,11 +82,44 @@ func (s *Service) AnswerProjectQuestion(ctx context.Context, meta *session.Meta,
 // Publish routing hints only. Opening a hint reads the current native decision
 // from its own thread. A conversation with several tasks never guesses an item.
 type ProjectAttention struct {
-	Thread string `json:"thread_id"`
-	Role   string `json:"project_role_id"`
-	Title  string `json:"title"`
-	Item   string `json:"work_item_id,omitempty"`
-	State  string `json:"run_status"`
+	Thread  string `json:"thread_id"`
+	Role    string `json:"project_role_id"`
+	Title   string `json:"title"`
+	Item    string `json:"work_item_id,omitempty"`
+	State   string `json:"run_status"`
+	Run     string `json:"active_run_id,omitempty"`
+	Attempt string `json:"work_id,omitempty"`
+	Preview bool   `json:"delivery_preview,omitempty"`
+}
+
+// Never label a new question with the title of an earlier task in the same chat.
+func projectInputTitle(input *flruntime.InputPresentation) string {
+	if input == nil || len(input.Questions) == 0 || input.Questions[0].Secret {
+		return ""
+	}
+	first := input.Questions[0]
+	if title := strings.TrimSpace(first.Header); title != "" {
+		return title
+	}
+	return strings.TrimSpace(first.Prompt)
+}
+
+func (a *ProjectAttention) matchDispatch(turn string, rows []projects.WorkerHandoff) {
+	if a.Item != "" || turn == "" || a.Run == "" || a.Preview {
+		return
+	}
+	var match *projects.WorkerHandoff
+	for i := range rows {
+		if rows[i].TurnID == turn && rows[i].RunID == a.Run {
+			if match != nil {
+				return
+			}
+			match = &rows[i]
+		}
+	}
+	if match != nil {
+		a.Item, a.Attempt = match.WorkItemID, match.ID
+	}
 }
 
 func (s *Service) ProjectAttention(ctx context.Context, meta *session.Meta, project string) ([]ProjectAttention, error) {
@@ -115,17 +148,28 @@ func (s *Service) ProjectAttention(ctx context.Context, meta *session.Meta, proj
 				return nil, ErrProjectThreadScope
 			}
 			state := t.RunStatus
+			entry := ProjectAttention{Thread: t.ThreadID, Role: t.ProjectRoleID, Item: t.ProjectWorkItemID, Run: t.ActiveRunID}
 			switch {
+			case state == "waiting_user" || t.WaitingPrompt != nil:
+				state = "waiting_user"
+				entry.Title = t.projectInputTitle
 			case t.ApprovalPendingCount > 0 || t.ApprovalPending != nil && *t.ApprovalPending:
 				state = "waiting_approval"
-			case t.WaitingPrompt != nil:
-				state = "waiting_user"
 			case previews[t.ThreadID]:
+				entry.Preview = true
 				state = "waiting_approval"
 			case state != "waiting_user" && state != "waiting_approval":
 				continue
 			}
-			result = append(result, ProjectAttention{t.ThreadID, t.ProjectRoleID, t.Title, t.ProjectWorkItemID, state})
+			entry.State = state
+			if entry.Item == "" && !entry.Preview && entry.Run != "" && t.projectTurnID != "" && manager != nil && manager.store != nil {
+				rows, err := manager.store.WorkerHandoffs(ctx, meta.PersonalOwner(), project, t.ThreadID)
+				if err != nil {
+					return nil, err
+				}
+				entry.matchDispatch(t.projectTurnID, rows)
+			}
+			result = append(result, entry)
 		}
 		if page.NextCursor == "" {
 			return result, nil

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
@@ -53,8 +53,10 @@ function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<
         if (page.last_seq > cursor) buffered += page.chunks.map(chunk => chunk.text).join('');
         cursor = page.last_seq;
         if (!page.has_more) {
-          setActivity(reconcile(page.activity ?? {steps:[]}, {key:'seq'}));
-          publish();
+          batch(() => {
+            setActivity(reconcile(page.activity ?? {steps:[]}, {key:'seq'}));
+            publish();
+          });
         }
         setFailed(false);
         setPartial(page.sealed && !page.complete);
@@ -169,7 +171,7 @@ export function ProjectRuns(props: {
     <Show when={runID()} keyed>{id => {
       const run = () => byID().get(id)!;
       const path = base() + '/' + id + '/';
-      const version = createMemo(() => run().progress?.revision ?? run().status);
+      const version = createMemo(() => JSON.stringify([run().status,run().ended_at_ms,run().progress?.revision]));
       const { output, partial, failed, activity } = createRunOutput((cursor, signal) => read(path + cursor, signal), version, revision, ended);
       createEffect(() => {
         const update=props.update;
@@ -204,14 +206,14 @@ export function ProjectRuns(props: {
             <Show when={inDetails() && notice()}>{text => <div class="pr-run-note"><RunMarkdown text={text()}/></div>}</Show>
           </div>
         </details>
+        <Show when={activity.steps.length}>
+          <ProjectWorkerSteps activity={activity} ended={ended()} hasReport={!!output() && run().status === 'completed'} failure={props.status('failed')} />
+        </Show>
         <Show when={!inDetails() && (run().status !== 'completed' || output() !== undefined) && notice()}>{text =>
           <div class="pr-run-notice" data-state={run().status}><RunMarkdown text={text()} /></div>
         }</Show>
         <Show when={!activity.steps.length || !!output() || partial() || failed()}>
           <RunOutput text={output() ?? ''} loaded={output() !== undefined} ended={ended()} partial={partial()} failed={failed()} reload={reload} />
-        </Show>
-        <Show when={activity.steps.length}>
-          <ProjectWorkerSteps activity={activity} ended={ended()} hasReport={!!output() && run().status === 'completed'} failure={props.status('failed')} />
         </Show>
       </div>;
     }}</Show>
@@ -248,7 +250,6 @@ function RunOutput(props: {text: string; loaded: boolean; ended: boolean; partia
       <div class="pr-output-empty" role="status" data-waiting={!props.ended}>{!props.loaded ? i18n.t('shellBlock.loadingOutput') : props.ended ? labels().empty : labels().waiting}</div>
     </Show>}>
       <Show when={!raw()} fallback={<pre class="pr-output-raw" dir="auto" tabindex="0">{props.text}</pre>}>
-        <Show when={content().report}>{text => <RunMarkdown text={text()} live={!props.ended}/>}</Show>
         <Show when={content().commands.length}>
           <section class="pr-commands">
             <h4><Terminal size={14}/>{labels().commands}<span>{content().commands.length}</span></h4>
@@ -265,6 +266,7 @@ function RunOutput(props: {text: string; loaded: boolean; ended: boolean; partia
             </details>}</For>
           </section>
         </Show>
+        <Show when={content().report}>{text => <RunMarkdown text={text()} live={!props.ended}/>}</Show>
         <Show when={content().log}>{log => <pre class="pr-output-raw" dir="auto" tabindex="0">{log()}</pre>}</Show>
       </Show>
     </Show>

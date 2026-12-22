@@ -849,6 +849,10 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 			view.ProjectRoleID = binding.RoleID
 			view.ProjectRoleName = binding.RoleName
 			view.ProjectRoleVersion = binding.RoleVersion
+			if CanAccessProjectQuestions(viewer) {
+				view.projectTurnID = summary.TurnID.String()
+				view.projectInputTitle = projectInputTitle(summary.PendingInput)
+			}
 		}
 		if viewer != nil && t.EndpointID != viewer.EndpointID {
 			limitSharedThreadMetadata(&view, sharedWritable)

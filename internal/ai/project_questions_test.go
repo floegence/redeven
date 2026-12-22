@@ -12,11 +12,47 @@ import (
 	"testing"
 	"time"
 
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
 )
+
+func TestProjectAttentionTargets(t *testing.T) {
+	input := &flruntime.InputPresentation{Questions: []flruntime.InputQuestion{{Header: " New directory ", Prompt: "Choose a path"}}}
+	if projectInputTitle(input) != "New directory" {
+		t.Fatal("missing current question header")
+	}
+	input.Questions[0].Header = ""
+	if projectInputTitle(input) != "Choose a path" {
+		t.Fatal("missing question")
+	}
+	input.Questions[0].Secret = true
+	if projectInputTitle(input) != "" {
+		t.Fatal("secret prompt in list")
+	}
+	rows := []projects.WorkerHandoff{
+		{TurnID: "old", RunID: "r", WorkItemID: "weather", ID: "old"},
+		{TurnID: "t", RunID: "r", WorkItemID: "calculator", ID: "pi"},
+		{TurnID: "t", RunID: "retry", WorkItemID: "calculator", ID: "new"},
+	}
+	entry := ProjectAttention{Run: "r"}
+	entry.matchDispatch("t", rows)
+	if entry.Item != "calculator" || entry.Attempt != "pi" {
+		t.Fatal(entry)
+	}
+	entry = ProjectAttention{Run: "r"}
+	entry.matchDispatch("t", append(rows, projects.WorkerHandoff{TurnID: "t", RunID: "r", WorkItemID: "other", ID: "other"}))
+	if entry.Item != "" || entry.Attempt != "" {
+		t.Fatal("ambiguous association", entry)
+	}
+	entry = ProjectAttention{Run: "r", Item: "bound"}
+	entry.matchDispatch("t", rows)
+	if entry.Item != "bound" || entry.Attempt != "" {
+		t.Fatal("lost scope", entry)
+	}
+}
 
 func TestProjectQuestionDeliveryRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "projects.sqlite")
