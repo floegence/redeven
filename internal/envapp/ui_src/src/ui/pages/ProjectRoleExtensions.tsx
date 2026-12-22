@@ -6,8 +6,7 @@ import { useEnvContext } from './EnvContext';
 import { Button, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { fetchSessionJSON } from '../services/sessionHTTP';
-import { projectExecution } from '../i18n/locales/projectExecution';
-import { ProjectWorkerMark } from './ProjectIdentity';
+
 
 type Ref = { id: string; revision: number };
 export type RoleExtensions = Partial<{ skills: string[]; mcp_connections: Ref[]; agent_plugins: Ref[]; worker_agents: string[] }>;
@@ -36,7 +35,7 @@ export const extensionGroups = [
   { key: 'mcp_connections', label: 'projectRole.mcp', tab: 'mcp' },
   { key: 'agent_plugins', label: 'projectRole.plugins', tab: 'plugins' },
 ] as const;
-const groups = [{ key: 'worker_agents', label: 'projectRole.workers' }, ...extensionGroups] as const;
+
 
 export async function catalog(group: Group, project: string, signal: AbortSignal): Promise<Choice[]> {
   const options = { signal };
@@ -58,9 +57,9 @@ export async function catalog(group: Group, project: string, signal: AbortSignal
   }
 }
 
-export function ProjectRoleExtensions(props: { project: string; value: RoleExtensions; change: (patch: RoleExtensions) => void; shared?: RoleExtensions; only?: ExtensionGroup; disabled?: boolean }) {
+export function ProjectRoleExtensions(props: { project: string; value: RoleExtensions; change: (patch: RoleExtensions) => void; shared?: RoleExtensions; before?: import('solid-js').JSX.Element; only?: ExtensionGroup; disabled?: boolean }) {
   const i18n = useI18n();
-  return <div class="pr-capabilities"><For each={groups.filter(group => !props.only || group.key === props.only)}>{group => {
+  return <div class="pr-capabilities">{props.before}<For each={extensionGroups.filter(group => !props.only || group.key === props.only)}>{group => {
     const [available, setAvailable] = createSignal<Choice[]>();
     const [failed, setFailed] = createSignal(false);
     const [attempt, retry] = createSignal(0);
@@ -72,7 +71,7 @@ export function ProjectRoleExtensions(props: { project: string; value: RoleExten
         .catch(() => { if (!abort.signal.aborted) setFailed(true); });
     });
     const references = (value?: RoleExtensions): Choice[] => (value?.[group.key] ?? []).map(ref => typeof ref === 'string'
-      ? { id: ref, name: group.key === 'worker_agents' ? projectWorkerName(ref) : ref, available: false } : { ...ref, name: ref.id, available: false });
+      ? { id: ref, name: ref, available: false } : { ...ref, name: ref.id, available: false });
     const selected = () => references(props.value);
     const inherited = () => references(props.shared).filter(shared => !selected().some(item => item.id === shared.id));
     const effective = () => [...selected(), ...inherited()];
@@ -81,13 +80,12 @@ export function ProjectRoleExtensions(props: { project: string; value: RoleExten
     function toggle(item: Choice, checked: boolean) {
       const next = selected().filter(ref => ref.id !== item.id);
       if (checked) next.push(item);
-      if (group.key === 'skills' || group.key === 'worker_agents') props.change({ [group.key]: next.map(ref => ref.id) });
+      if (group.key === 'skills') props.change({ [group.key]: next.map(ref => ref.id) });
       else props.change({ [group.key]: next.map(ref => ({ id: ref.id, revision: ref.revision! })) });
     }
-    const workers = group.key === 'worker_agents';
+
     return <fieldset class="pr-capability">
       <legend>{i18n.t(group.label)} <Show when={effective().length}><span aria-hidden="true">{effective().length}</span></Show></legend>
-      <Show when={workers}><p>{i18n.t('projectRole.nativeAccess')}</p></Show>
       <For each={choices()} fallback={<p>{i18n.t(available() ? 'projectRole.none' : failed() ? 'projectRole.unavailable' : 'common.status.loading')}</p>}>{item => {
         const id = createUniqueId();
         const shared = () => inherited().some(ref => same(ref,item));
@@ -95,13 +93,10 @@ export function ProjectRoleExtensions(props: { project: string; value: RoleExten
         const disabled = () => props.disabled || shared() || !available() || (!item.available && !checked());
         return <div class="pr-choice">
           <label for={id}>
-            <Show when={workers}><ProjectWorkerMark agent={item.id} /></Show>
             <span class="min-w-0 flex-1">
-              <span class="pr-choice-name"><span>{item.name}</span><small>{item.revision ? `v${item.revision}` : workers && item.id === 'redi' ? projectExecution[i18n.locale()].builtin : item.version}</small></span>
-              <Show when={workers && item.id === 'redi'}><small>{projectExecution[i18n.locale()].rediScope}</small></Show>
+              <span class="pr-choice-name"><span>{item.name}</span><small>{item.revision ? `v${item.revision}` : item.version}</small></span>
               <Show when={shared()}><small>{i18n.t('projectSetup.inherited')}</small></Show>
-              <Show when={available() && workers && workerDetail(item)}>{key => <small>{i18n.t(key())}</small>}</Show>
-              <Show when={available() && !workers && !item.available}><small>{i18n.t('projectRole.unavailable')}</small></Show>
+              <Show when={available() && !item.available}><small>{i18n.t('projectRole.unavailable')}</small></Show>
             </span>
           </label>
           <Checkbox id={id} checked={checked()} disabled={disabled()} onChange={value => toggle(item, value)} />

@@ -10,6 +10,7 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -52,6 +53,7 @@ type Project struct {
 }
 
 type Role struct {
+	Models         RoleModels         `json:"models"`
 	Manager        bool               `json:"manager,omitempty"`
 	Disabled       bool               `json:"disabled,omitempty"`
 	Avatar         string             `json:"avatar,omitempty"`
@@ -107,6 +109,7 @@ type Workspace struct {
 }
 
 type Change struct {
+	Models           *RoleModels      `json:"models,omitempty"`
 	Execution        *ExecutionPolicy `json:"execution,omitempty"`
 	PreviousDigest   string           `json:"previous_sha256,omitempty"`
 	uploadSize       int64
@@ -196,7 +199,7 @@ var schemaV6 = func() map[string]string {
 }()
 
 func Open(path string) (*Store, error) {
-	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 28,
+	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 29,
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
 			for _, table := range []string{"projects", "project_role_versions", "project_repositories", "project_threads", "project_thread_intents", "project_receipts", "project_materials", "project_app_bindings", "project_resource_bindings", "project_role_extensions"} {
@@ -273,7 +276,10 @@ func Open(path string) (*Store, error) {
 			if err := createWorkerActivity(tx); err != nil {
 				return err
 			}
-			return createRoleGreetings(tx)
+			if err := createRoleGreetings(tx); err != nil {
+				return err
+			}
+			return createRoleModels(tx)
 		}, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 			_, err := tx.Exec(appBindingsSchema)
 			return err
@@ -289,12 +295,12 @@ func Open(path string) (*Store, error) {
 			}
 			_, err := tx.Exec(`INSERT INTO project_role_extensions(project_id,role_id,version,skills,mcp_connections,agent_plugins,worker_agents) SELECT project_id,id,version,'[]','[]','[]','[]' FROM project_role_versions`)
 			return err
-		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}, {FromVersion: 20, ToVersion: 21, Apply: createWorkerModels}, {FromVersion: 21, ToVersion: 22, Apply: createNativeDeliveries}, {FromVersion: 22, ToVersion: 23, Apply: createRediWorkers}, {FromVersion: 23, ToVersion: 24, Apply: enableDefaultRediWorker}, {FromVersion: 24, ToVersion: 25, Apply: createConversationWork}, {FromVersion: 25, ToVersion: 26, Apply: createRoleHomes}, {FromVersion: 26, ToVersion: 27, Apply: createWorkerActivity}, {FromVersion: 27, ToVersion: 28, Apply: createRoleGreetings}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
+		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}, {FromVersion: 20, ToVersion: 21, Apply: createWorkerModels}, {FromVersion: 21, ToVersion: 22, Apply: createNativeDeliveries}, {FromVersion: 22, ToVersion: 23, Apply: createRediWorkers}, {FromVersion: 23, ToVersion: 24, Apply: enableDefaultRediWorker}, {FromVersion: 24, ToVersion: 25, Apply: createConversationWork}, {FromVersion: 25, ToVersion: 26, Apply: createRoleHomes}, {FromVersion: 26, ToVersion: 27, Apply: createWorkerActivity}, {FromVersion: 27, ToVersion: 28, Apply: createRoleGreetings}, {FromVersion: 28, ToVersion: 29, Apply: createRoleModels}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 				return err
 			}
-			if version < 1 || version > 28 {
+			if version < 1 || version > 29 {
 				return fmt.Errorf("unsupported project database version %d", version)
 			}
 			var kind string
@@ -313,7 +319,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	return verifyVersion(tx, 28)
+	return verifyVersion(tx, 29)
 }
 
 func verifyVersion(tx *sql.Tx, version int) error {
@@ -370,6 +376,8 @@ func verifyVersion(tx *sql.Tx, version int) error {
 		wantSchema = schemaV26
 	} else if version == 27 {
 		wantSchema = schemaV27
+	} else if version == 28 {
+		wantSchema = schemaV28
 	}
 	rows, err := tx.Query(`SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name!='__redeven_db_meta'`)
 	if err != nil {
@@ -392,6 +400,15 @@ func verifyVersion(tx *sql.Tx, version int) error {
 	}
 	if count != len(wantSchema) {
 		return errors.New("incomplete project schema")
+	}
+	if version >= 29 {
+		var broken bool
+		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM project_team t LEFT JOIN project_role_models b ON b.project_id=t.project_id AND b.role_id=t.role_id WHERE b.role_id IS NULL OR (b.agent<>'' AND NOT EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=t.project_id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=b.agent)))`).Scan(&broken); err != nil {
+			return err
+		}
+		if broken {
+			return errors.New("inconsistent project role models")
+		}
 	}
 	if version >= 7 {
 		var broken bool
@@ -491,12 +508,12 @@ func normalizeRoleExtensions(change *Change) error {
 		sort.Slice(change.AgentPlugins, func(i, j int) bool { return change.AgentPlugins[i].ID < change.AgentPlugins[j].ID })
 	}
 	if change.WorkerAgents != nil {
-		if len(change.WorkerAgents) > 8 {
+		if len(change.WorkerAgents) > 1 {
 			return ErrInvalid
 		}
 		seen := make(map[string]struct{}, len(change.WorkerAgents))
 		for _, agent := range change.WorkerAgents {
-			if !workerAgentPattern.MatchString(agent) {
+			if !workerAgentPattern.MatchString(agent) || !slices.Contains(DevelopmentWorkers(), agent) {
 				return ErrInvalid
 			}
 			if _, exists := seen[agent]; exists {
@@ -645,6 +662,10 @@ func (store *Store) Workspace(ctx context.Context, owner session.PersonalDataOwn
 	if out.Execution, err = loadExecution(ctx, tx, id); err != nil {
 		return Workspace{}, err
 	}
+	for i := range out.Roles {
+		role := &out.Roles[i]
+		role.Models = out.Execution.bindings[role.ID]
+	}
 	return out, tx.Commit()
 }
 
@@ -744,7 +765,17 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 		projectID = uuid.NewString()
 		_, err = tx.ExecContext(ctx, `INSERT INTO projects(id,namespace,environment,actor,name,description,archived,revision,updated) VALUES (?,?,?,?,?,?,0,1,?)`, projectID, owner.Namespace, owner.Environment, owner.User, change.Name, change.Description, now)
 		if err == nil {
-			err = insertManager(ctx, tx, projectID)
+			agents := change.WorkerAgents
+			if agents == nil {
+				agents = []string{NativeWorker}
+			}
+			if len(agents) != 1 || !slices.Contains(DevelopmentWorkers(), agents[0]) {
+				return "", ErrInvalid
+			}
+			err = insertManager(ctx, tx, projectID, agents)
+			if err == nil {
+				_, err = tx.ExecContext(ctx, `INSERT INTO project_role_models SELECT project_id,role_id,'',?,'',0 FROM project_team WHERE project_id=? AND manager=1`, agents[0], projectID)
+			}
 		}
 	} else {
 		project, loadErr := loadProject(ctx, tx, owner, projectID)
@@ -788,6 +819,13 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 			}
 			project.Name, project.Description = change.Name, change.Description
 		case "roles":
+			if change.Models != nil && change.Greeting == nil && change.Name == "" && change.Soul == "" && change.WorkerAgents == nil && change.Skills == nil && change.AgentPlugins == nil && change.MCPConnections == nil && change.Avatar == nil && change.Disabled == nil {
+				if err = roleEnabled(ctx, tx, projectID, objectID); err != nil {
+					return "", err
+				}
+				err = saveRoleModels(ctx, tx, projectID, objectID, nil, change)
+				break
+			}
 			if change.Name == "" || strings.TrimSpace(change.Soul) == "" || change.Avatar != nil && !validAvatar(*change.Avatar) {
 				return "", ErrInvalid
 			}
@@ -813,9 +851,12 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 				}
 			}
 			if version > 0 {
-				if (change.Avatar != nil || change.Greeting != nil) && name == change.Name && soul == change.Soul && change.Disabled == nil && change.Skills == nil && change.MCPConnections == nil && change.AgentPlugins == nil && change.WorkerAgents == nil {
+				if (change.Avatar != nil || change.Greeting != nil || change.Models != nil) && name == change.Name && soul == change.Soul && change.Disabled == nil && change.Skills == nil && change.MCPConnections == nil && change.AgentPlugins == nil && change.WorkerAgents == nil {
 					if change.Avatar != nil {
 						err = workerChanged(tx.ExecContext(ctx, `UPDATE project_team SET avatar=? WHERE project_id=? AND role_id=?`, *change.Avatar, projectID, objectID))
+					}
+					if err == nil && change.Models != nil {
+						err = saveRoleModels(ctx, tx, projectID, objectID, nil, change)
 					}
 					break
 				}
@@ -878,6 +919,9 @@ func (store *Store) apply(ctx context.Context, owner session.PersonalDataOwner, 
 				return "", err
 			}
 			_, err = tx.ExecContext(ctx, `INSERT INTO project_role_extensions(project_id,role_id,version,skills,mcp_connections,agent_plugins,worker_agents) VALUES(?,?,?,?,?,?,?)`, projectID, objectID, version+1, string(skillJSON), string(connectionJSON), string(pluginJSON), string(workerJSON))
+			if err == nil {
+				err = saveRoleModels(ctx, tx, projectID, objectID, change.WorkerAgents, change)
+			}
 		case "repositories", "clone":
 			if change.Name == "" || !validRepoPath(change.Path) || action == "repositories" && objectID != "" {
 				return "", ErrInvalid

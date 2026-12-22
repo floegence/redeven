@@ -53,14 +53,15 @@ type pluginSendSelection struct{ Model, Effort string }
 type pluginFlowerInvocationKey struct{}
 type pluginMCPAuthorityKey struct{}
 type frozenExecutionConfig struct {
-	WithoutTerminal bool                       `json:",omitempty"`
-	TerminalShare   *TerminalShareIntent       `json:",omitempty"`
-	PersonalOwner   *session.PersonalDataOwner `json:",omitempty"`
-	Workspace       *sharedWorkspaceExecution  `json:",omitempty"`
-	Model           string
-	Options         RunOptions
-	SubmissionMode  string                 `json:",omitempty"`
-	Plugin          *pluginFlowerAuthority `json:",omitempty"`
+	RoleModelSelected bool                       `json:",omitempty"`
+	WithoutTerminal   bool                       `json:",omitempty"`
+	TerminalShare     *TerminalShareIntent       `json:",omitempty"`
+	PersonalOwner     *session.PersonalDataOwner `json:",omitempty"`
+	Workspace         *sharedWorkspaceExecution  `json:",omitempty"`
+	Model             string
+	Options           RunOptions
+	SubmissionMode    string                 `json:",omitempty"`
+	Plugin            *pluginFlowerAuthority `json:",omitempty"`
 }
 
 type sharedWorkspaceExecution struct {

@@ -520,7 +520,7 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		writeJSON(w, 200, apiResp{OK: true, Data: item})
 		return true
 	}
-	if len(parts) == 4 && action == "workers" && parts[3] == "models" && r.Method == http.MethodPost {
+	if len(parts) == 4 && action == "workers" && (parts[3] == "models" || parts[3] == "model-options") && r.Method == http.MethodPost {
 		if !requireSessionPermission(w, meta, requiredPermissionFull) {
 			return true
 		}
@@ -535,9 +535,11 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		if err != nil || workspace.Project.Archived {
 			return fail(404, "project unavailable")
 		}
-		if !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool {
+		// Inspect a prospective binding only on an explicit settings request.
+		// Model discovery is not a grant and never dispatches an assignment.
+		if !slices.Contains(projects.DevelopmentWorkers(), worker) || (parts[3] != "model-options" && !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool {
 			return !role.Disabled && slices.Contains(role.WorkerAgents, worker)
-		}) {
+		})) {
 			return fail(403, "worker not enabled")
 		}
 		if g.aiProvider == nil {
@@ -789,6 +791,12 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 			} else if !projectResourceReferenceValid(body.ResourceOwner, body.ResourceID) {
 				return fail(400, "invalid project resource reference")
 			}
+		}
+		if action == "create" && body.WorkerAgents != nil {
+			return fail(400, "configure the manager through role settings")
+		}
+		if body.Models != nil && (action != "roles" || !session.AllowsProcessLaunch(meta) || meta.RestoredPersonalOwner != nil || meta.ChannelID == "local-ui" && (meta.LocalEntry == nil || !meta.LocalEntry.Current()) || len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id) {
+			return fail(403, "project access required")
 		}
 		if action == "roles" || action == "extensions" {
 			if err := g.projects.ProjectExists(r.Context(), owner, id, true); errors.Is(err, projects.ErrMissing) {

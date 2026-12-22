@@ -39,7 +39,7 @@ func coordinatorPrompt(binding projects.ThreadBinding, tools []ToolDef, unattend
 		lines = append(lines, "Use worker_continue for the exact assignment or a deliberate next attempt after examining the previous result. Keep the approved Worker. End the turn after all requested admissions; the runtime delivers notices.")
 	}
 	if has("capability_lookup") {
-		lines = append(lines, "Look up only needed routing metadata. Omit the repository for standalone work. Match exact linked checkouts; never substitute a target. Only Redi Workers can receive selected materials, web access or minimal extension keys. External CLIs use their own capabilities. Honor an explicit eligible CLI for standalone tasks. Use policy.instruction only to choose a Worker; never forward it.")
+		lines = append(lines, "Look up only needed routing metadata. Omit the repository for standalone work. Match exact linked checkouts; never substitute a target. Only Redi Workers can receive selected materials, web access or minimal extension keys. External CLIs use their own capabilities. The role has one configured Worker. Omit worker_agent_id. If the binding cannot handle the requested inputs, report the limitation.")
 	}
 	if has("project_prepare_delivery") {
 		lines = append(lines, "For a new code change requiring approval use project_prepare_delivery once, not direct dispatch. Preview is not permission.")

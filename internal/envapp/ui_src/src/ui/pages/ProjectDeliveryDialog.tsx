@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
-import { Button, Checkbox, Textarea } from '@floegence/floe-webapp-core/ui';
+import { Button, Textarea } from '@floegence/floe-webapp-core/ui';
 import { GitBranch, Plus } from '@floegence/floe-webapp-core/icons';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { projectExecution } from '../i18n/locales/projectExecution';
@@ -8,7 +8,7 @@ import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
-import { effectivePreference, type ExecutionPolicy } from './ProjectExecution';
+import { roleModels, type RoleModels } from './ProjectWorkerCatalog';
 import { catalog, projectWorkerName, workerBlockReason, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 export type ExecutionScope = { source_thread: string; baseline: string; worker: string; version: string; reason: string; expires_at_ms: number };
@@ -27,7 +27,7 @@ export type WorkItem = {
 export type DeliveryBrief = { scope: string; role: string; repository: string; goal: string; model: string; source?: string };
 
 export function ProjectDeliveryDialog(props: {
-  project: string; execution?: ExecutionPolicy; initial: DeliveryBrief; team: (ProjectRoleIdentity & RoleExtensions & { version: number })[];
+  project: string; initial: DeliveryBrief; team: (ProjectRoleIdentity & RoleExtensions & { version: number; models?:RoleModels })[];
   repositories: { id: string; name: string; path: string }[];
   setup: (kind: 'role' | 'repository', trigger: HTMLButtonElement) => void;
   editRole: (roleID: string, trigger: HTMLButtonElement) => void;
@@ -43,13 +43,11 @@ export function ProjectDeliveryDialog(props: {
   const [roleID, setRoleID] = createSignal(initial.role);
   const [repoID, setRepoID] = createSignal(initial.repository);
   const [agents, setAgents] = createSignal<Choice[]>();
-  const [selected, select] = createSignal('');
-  const [excluded, setExcluded] = createSignal<string[]>([]);
   const [attempt, retry] = createSignal(0);
   const [error, setError] = createSignal<EnvAppTranslationKey | 'limit'>();
   const [pending, setPending] = createSignal(false);
   const [uncertain, setUncertain] = createSignal('');
-  const [review,setReview]=createSignal<{baseline:string;worker_version:string;worker_model?:string;worker_agents:string[];reason:string}>();
+  const [review,setReview]=createSignal<{model_id:string;baseline:string;worker_version:string;worker_model?:string;worker_agents:string[];reason:string}>();
   const labels=()=>projectExecution[i18n.locale()];
   const message = () => {
     const key = error();
@@ -60,21 +58,20 @@ export function ProjectDeliveryDialog(props: {
   const members = createMemo(() => props.team.filter(member => !member.disabled));
   const member = () => members().find(role => role.id === roleID());
   const repo = () => props.repositories.find(row => row.id === repoID());
-  const policy = () => effectivePreference(props.execution, roleID());
-  const manual = () => policy().mode === 'instruction';
-  const fixed = () => policy().mode === 'fixed';
-  const workers = createMemo(() => agents()?.filter(agent => member()?.worker_agents?.includes(agent.id) && (!fixed() || policy().worker === agent.id)) ?? []);
+  const settings=()=>roleModels(member());
+  const chat=()=>settings().chat_model_id||initial.model;
+  const workers = createMemo(() => agents()?.filter(agent => settings().worker_agent_id===agent.id) ?? []);
   const eligible = createMemo(() => workers().filter(agent => agent.available && agent.task_mode === 'development'));
-  const approved = () => eligible().map(agent => agent.id).filter(id => manual() ? id === selected() : fixed() || !excluded().includes(id));
+  const approved = () => eligible().map(agent=>agent.id);
   const validText = (value: string) => value.trim() && new TextEncoder().encode(value.trim()).length <= 2048;
-  const valid = () => !!(member() && repo() && approved().length && initial.model && validText(goal()) && validText(criteria()));
+  const valid = () => !!(member() && repo() && approved().length && chat() && validText(goal()) && validText(criteria()));
   const lifetime = new AbortController();
   onCleanup(() => lifetime.abort());
   createEffect(() => {
     attempt();
     const abort = new AbortController();
     onCleanup(() => abort.abort());
-    select('');
+
     setAgents(undefined);
     void catalog('worker_agents', props.project, abort.signal).then(rows => {
       if (!abort.signal.aborted) setAgents(rows);
@@ -85,7 +82,7 @@ export function ProjectDeliveryDialog(props: {
     const project = props.project;
     const preview=review();
     const body = uncertain() || JSON.stringify(preview ? {...preview,reason:undefined,native_permissions:true} : {client_request_id: crypto.randomUUID(), role_id: roleID(), role_version: member()?.version,
-      source_request_id: initial.source, repository_id: repoID(), model_id: initial.model, goal: goal().trim(), acceptance_criteria: criteria().trim(), worker_agents: approved()});
+      source_request_id: initial.source, repository_id: repoID(), model_id: chat(), goal: goal().trim(), acceptance_criteria: criteria().trim(), worker_agents: approved()});
     setPending(true);
     setError(undefined);
     try {
@@ -130,7 +127,7 @@ export function ProjectDeliveryDialog(props: {
         <Show when={(goal().trim() && !validText(goal())) || (criteria().trim() && !validText(criteria()))}><p role="alert">{i18n.t('projectDelivery.length')}</p></Show>
         <div class="pr-brief-selects">
           <div><div class="pr-brief-label">{i18n.t('projects.roles')}<Show when={!initial.source} fallback={<span class="h-8" />}><Button type="button" size="sm" variant="ghost" onClick={event => props.setup('role',event.currentTarget)}><Plus size={13} />{i18n.t('projects.addRole')}</Button></Show></div>
-            <ProjectSelect ariaLabel={i18n.t('projects.roles')} value={roleID()} zIndex={layer} disabled={locked() || !!initial.source} onChange={id => { setRoleID(id); select(''); setExcluded([]); setError(undefined); }}
+            <ProjectSelect ariaLabel={i18n.t('projects.roles')} value={roleID()} zIndex={layer} disabled={locked() || !!initial.source} onChange={id => { setRoleID(id);  setError(undefined); }}
               options={members().map(role => ({value:role.id,label:displayName(role)}))}
               renderOption={option => { const role = members().find(row => row.id === option.value); return <span class="pr-template-option"><RoleMark manager={role?.manager} avatar={role?.avatar} />{option.label}</span>; }} />
           </div>
@@ -149,25 +146,10 @@ export function ProjectDeliveryDialog(props: {
                   <Show when={member()}><Button type="button" size="sm" variant="outline" onClick={event => props.editRole(roleID(),event.currentTarget)}>{i18n.t('projects.editRole')}</Button></Show>
                   <Button type="button" size="sm" variant="ghost" onClick={() => retry(value => value+1)}>{i18n.t('common.actions.retry')}</Button>
                 </>}>
-                  <Show when={manual()} fallback={
-                    <For each={eligible()}>{agent => {
-                      const id = createUniqueId();
-                      return <span><Checkbox id={id} checked={approved().includes(agent.id)} disabled={locked() || fixed()}
-                        onChange={checked => setExcluded(current => checked ? current.filter(key => key !== agent.id) : [...current,agent.id])} />
-                        <label class="pr-brief-agent" for={id}><ProjectWorkerMark agent={agent.id} />{agent.name}</label></span>;
-                    }}</For>
-                  }>
-                    <div class="pr-worker-picker">
-                      <ProjectSelect ariaLabel={labels().worker} placeholder={labels().chooseWorker} value={selected()} disabled={locked()} zIndex={layer}
-                        onChange={id => { select(id); setError(undefined); }} options={eligible().map(agent => ({ value: agent.id, label: agent.name }))}
-                        renderOption={option => <span class="pr-template-option"><ProjectWorkerMark agent={option.value} />{option.label}</span>} />
-                      <Show when={selected()}><span class="pr-worker-glyph" aria-hidden="true"><ProjectWorkerMark agent={selected()} /></span></Show>
-                    </div>
-                  </Show>
+                  <span class="pr-agent-option"><ProjectWorkerMark agent={settings().worker_agent_id}/>{projectWorkerName(settings().worker_agent_id)} · {settings().worker_model||(settings().worker_agent_id==='redi'?chat():labels().agentDefault)}</span>
                 </Show>
               </Show>
             </div>
-            <Show when={manual() && eligible().length}><p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{policy().instruction}</p></Show>
             <Show when={agents() && !eligible().length}>
               <p>{i18n.t('projectDelivery.noWorker')}</p>
               <For each={workers()}>{agent => <p>{agent.name} · {i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
@@ -175,12 +157,12 @@ export function ProjectDeliveryDialog(props: {
           </Show>
           <Show when={review()}>{current => <div class="pr-application">
             <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_agents[0] !== 'redi' && current().worker_version} · {current().worker_model || labels().agentDefault}</span>
-            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{current().worker_agents[0] === 'redi' ? labels().rediScope : i18n.t('projectRole.nativeAccess')}</p>
+            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {current().model_id}</code><p>{current().worker_agents[0] === 'redi' ? labels().rediScope : i18n.t('projectRole.nativeAccess')}</p>
           </div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>
       </fieldset>
-      <Show when={!initial.model || error()}><p role="alert" class="mt-2 text-xs text-destructive">{message()}</p></Show>
+      <Show when={!chat() || error()}><p role="alert" class="mt-2 text-xs text-destructive">{message()}</p></Show>
     </form>
   </Dialog>;
 }

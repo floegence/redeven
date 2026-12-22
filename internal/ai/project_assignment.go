@@ -102,7 +102,7 @@ func (r *run) assignProject(ctx context.Context, binding projects.ThreadBinding,
 	if decodeAutomationArgs(args, &req) != nil || strings.TrimSpace(req.Request) == "" || len(req.Request) > 128 || strings.TrimSpace(req.Goal) == "" || strings.TrimSpace(req.Criteria) == "" || len(req.Goal) > 2048 || len(req.Criteria) > 2048 || req.Version < 1 {
 		return empty, projects.ErrInvalid
 	}
-	req.source, req.project, req.model = r.threadID, binding.ProjectID, r.currentModelID
+	req.source, req.project = r.threadID, binding.ProjectID
 	req.sender = binding.RoleName
 	req.allowlist = slices.Sorted(maps.Keys(r.toolAllowlist))
 	req.Request = projectRequest(req.project, "assignment:"+req.Request)
@@ -136,6 +136,7 @@ func (r *run) assignProject(ctx context.Context, binding projects.ThreadBinding,
 	}) {
 		return empty, ErrProjectThreadScope
 	}
+	req.model = workspace.Execution.ChatModel(req.Role, r.currentModelID)
 	if req.Repository != "" {
 		repositories, err := r.workerRepositories(ctx, owner, req.project)
 		index := slices.IndexFunc(repositories, func(repo projects.Repository) bool { return repo.ID == req.Repository })

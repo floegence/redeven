@@ -68,13 +68,13 @@ type DevelopmentJob struct {
 
 const developmentRoute = answerRoute + ` JOIN project_development_grants g ON g.route=r.id AND g.project_id=p.id AND g.revision=r.revision AND g.account=l.account AND g.role=m.role_id AND g.role_version=v.version
  JOIN project_repositories repo ON repo.id=g.repository AND repo.project_id=p.id
- LEFT JOIN project_execution policy ON policy.project_id=p.id`
-const developmentActive = ` AND p.archived=0 AND m.disabled=0 AND g.revoked=0 AND g.issued<=? AND g.expires>? AND g.policy=COALESCE(json_extract(policy.policy,'$.revision'),0)`
+ JOIN project_role_models binding ON binding.project_id=p.id AND binding.role_id=m.role_id LEFT JOIN project_execution policy ON policy.project_id=p.id`
+const developmentActive = ` AND p.archived=0 AND m.disabled=0 AND g.worker=binding.agent AND g.revoked=0 AND g.issued<=? AND g.expires>? AND g.policy=max(binding.revision,COALESCE(json_extract(policy.policy,'$.revision'),0))`
 
 func activeDevelopment(ctx context.Context, query answerQuery, owner session.PersonalDataOwner, project, route string) (*DevelopmentGrant, error) {
 	var grant DevelopmentGrant
 	now := nowUnixMilli()
-	err := query.QueryRowContext(ctx, `SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,COALESCE(json_extract(policy.policy,'$.worker_models.'||g.worker),CASE WHEN g.worker='redi' THEN g.model ELSE '' END),g.version,g.policy,g.model,g.profile,g.issued,g.expires,
+	err := query.QueryRowContext(ctx, `SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,COALESCE(NULLIF(binding.model,''),CASE WHEN g.worker='redi' THEN g.model ELSE '' END),g.version,g.policy,g.model,g.profile,g.issued,g.expires,
  (SELECT count(*) FROM project_development_jobs job JOIN project_development_grants prior ON prior.id=job.grant_id WHERE prior.project_id=p.id AND job.started>?)`+developmentRoute+` WHERE `+owned+` AND p.id=? AND r.id=?`+developmentActive, now-answerDay, owner.Namespace, owner.Environment, owner.User, project, route, now, now).Scan(&grant.ID, &grant.RoleVersion, &grant.Repository, &grant.Name, &grant.Baseline, &grant.Worker, &grant.WorkerModel, &grant.Version, &grant.Policy, &grant.Model, &grant.Profile, &grant.Issued, &grant.Expires, &grant.Used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -98,7 +98,7 @@ func (store *Store) GrantDevelopment(ctx context.Context, link ChannelLink, scop
 	if active != nil {
 		return ErrConflict
 	}
-	if err := checkWorkerModel(ctx, tx, link.Project, scope.Worker, scope.WorkerModel, scope.Model); err != nil {
+	if err := checkWorkerModel(ctx, tx, link.Project, link.Role, scope.Worker, scope.WorkerModel, scope.Model); err != nil {
 		return err
 	}
 	if err := checkExecution(ctx, tx, link.Project, link.Role, scope.Worker); err != nil {
@@ -108,9 +108,9 @@ func (store *Store) GrantDevelopment(ctx context.Context, link ChannelLink, scop
 	err = workerChanged(tx.ExecContext(ctx, `INSERT INTO project_development_grants SELECT ?,r.id,p.id,r.revision,l.account,m.role_id,v.version,repo.id,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(rowid),0) FROM project_channel_requests),0`+answerRoute+`
  JOIN project_repositories repo ON repo.project_id=p.id AND repo.id=?
  JOIN project_role_extensions ext ON ext.project_id=p.id AND ext.role_id=m.role_id AND ext.version=v.version
- LEFT JOIN project_execution policy ON policy.project_id=p.id
+ JOIN project_role_models binding ON binding.project_id=p.id AND binding.role_id=m.role_id LEFT JOIN project_execution policy ON policy.project_id=p.id
  WHERE `+owned+` AND p.id=? AND p.archived=0 AND m.disabled=0 AND r.id=? AND r.revision=? AND r.role_id=? AND l.account=? AND v.version=?
- AND COALESCE(json_extract(policy.policy,'$.revision'),0)=? AND EXISTS(SELECT 1 FROM json_each(ext.worker_agents) WHERE value=?)`, uuid.NewString(), scope.Baseline, scope.Worker, scope.Version, scope.Policy, scope.Model, scope.Profile, now, now+7*answerDay, scope.Repository, link.Owner.Namespace, link.Owner.Environment, link.Owner.User, link.Project, link.ID, link.Revision, link.Role, link.Account, scope.RoleVersion, scope.Policy, scope.Worker))
+ AND max(binding.revision,COALESCE(json_extract(policy.policy,'$.revision'),0))=? AND EXISTS(SELECT 1 FROM json_each(ext.worker_agents) WHERE value=?)`, uuid.NewString(), scope.Baseline, scope.Worker, scope.Version, scope.Policy, scope.Model, scope.Profile, now, now+7*answerDay, scope.Repository, link.Owner.Namespace, link.Owner.Environment, link.Owner.User, link.Project, link.ID, link.Revision, link.Role, link.Account, scope.RoleVersion, scope.Policy, scope.Worker))
 	if err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func checkDevelopment(ctx context.Context, query answerQuery, owner session.Pers
 	job.Request, job.Owner = request, owner
 	now := nowUnixMilli()
 	grant := &job.Grant
-	err := query.QueryRowContext(ctx, `SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,COALESCE(json_extract(policy.policy,'$.worker_models.'||g.worker),CASE WHEN g.worker='redi' THEN g.model ELSE '' END),g.version,g.policy,g.model,g.profile,q.body,job.deadline`+developmentRoute+`
+	err := query.QueryRowContext(ctx, `SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,COALESCE(NULLIF(binding.model,''),CASE WHEN g.worker='redi' THEN g.model ELSE '' END),g.version,g.policy,g.model,g.profile,q.body,job.deadline`+developmentRoute+`
  JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision
  LEFT JOIN project_deliveries d ON d.item_id=q.item_id
  WHERE `+owned+developmentActive+` AND job.failed=0 AND job.request=? AND job.deadline>? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)

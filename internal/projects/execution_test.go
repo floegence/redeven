@@ -2,10 +2,8 @@ package projects
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,85 +11,6 @@ import (
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
 )
-
-func TestProjectWorkerInstructions(t *testing.T) {
-	for _, invalid := range []WorkerPreference{
-		{Mode: "instruction", Instruction: "  "}, {Mode: "instruction", Instruction: strings.Repeat("🌲", 281)},
-		{Mode: "instruction", Instruction: "Choose a Worker", Worker: "codex"}, {Mode: "auto", Instruction: "Choose a Worker"},
-		{Mode: "fixed", Worker: "codex", Instruction: "Choose a Worker"},
-	} {
-		if invalid.valid() {
-			t.Fatalf("accepted malformed policy %+v", invalid)
-		}
-	}
-	if !(WorkerPreference{Mode: "instruction", Instruction: strings.Repeat("🌲", 280)}).valid() {
-		t.Fatal("limit must count code points")
-	}
-	ctx := t.Context()
-	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "one"}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	workspace, err := store.Workspace(ctx, owner, project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	role := workspace.Roles[0].ID
-	if !slices.Equal(workspace.Roles[0].WorkerAgents, DevelopmentWorkers()) {
-		t.Fatal(workspace.Roles[0].WorkerAgents)
-	}
-	for _, id := range []string{"claude_code", "antigravity"} {
-		for _, mode := range []string{"fixed", "prefer"} {
-			if !(WorkerPreference{Mode: mode, Worker: id}).valid() {
-				t.Fatal(mode, id)
-			}
-		}
-	}
-	var policy ExecutionPolicy
-	if err := json.Unmarshal([]byte(`{"default":{"mode":"instruction","instruction":"Use Codex for reviews"},"concurrent":3}`), &policy); err != nil {
-		t.Fatal(err)
-	}
-	policy.WorkerModels = map[string]string{"pi": "team/fixture", "antigravity": "fixture-1", "claude_code": "sonnet[1m]"}
-	policy.Roles = map[string]WorkerPreference{role: {Mode: "fixed", Worker: "pi"}}
-	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 1, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
-		t.Fatal(err)
-	}
-	// Obsolete policy fields in previously saved projects do not change grants or models.
-	if _, err = store.db.ExecContext(ctx, `UPDATE project_execution SET policy=json_set(policy, '$.antigravity_launcher', 'legacy') WHERE project_id=?`, project); err != nil {
-		t.Fatal(err)
-	}
-	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || !slices.Equal(workspace.Roles[0].WorkerAgents, DevelopmentWorkers()) || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.WorkerModels["antigravity"] != "fixture-1" || workspace.Execution.WorkerModels["claude_code"] != "sonnet[1m]" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
-		t.Fatal(workspace.Execution, err)
-	}
-	data, _ := json.Marshal(workspace.Execution.Default)
-	if !strings.Contains(string(data), "Use Codex for reviews") {
-		t.Fatal(string(data))
-	}
-	policy.Default, policy.Roles[role] = WorkerPreference{Mode: "auto"}, workspace.Execution.Default
-	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 2, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
-		t.Fatal(err)
-	}
-	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || workspace.Execution.ForRole(role).Instruction != "Use Codex for reviews" {
-		t.Fatal(workspace.Execution, err)
-	}
-	tx, err := store.db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback()
-	prior := int64(2)
-	if err := checkRoutedExecution(ctx, tx, project, role, "pi", &prior); !errors.Is(err, ErrConflict) {
-		t.Fatalf("stale selection: %v", err)
-	}
-}
 
 func TestProjectExecutionQueue(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
@@ -104,7 +23,7 @@ func TestProjectExecutionQueue(t *testing.T) {
 	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "one"}
 	create := func(name string) []WorkerRun {
 		t.Helper()
-		project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: name, RequestID: uuid.NewString()})
+		project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, Name: name, RequestID: uuid.NewString()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -147,6 +66,9 @@ func TestProjectExecutionQueue(t *testing.T) {
 		err     error
 	}
 	results := make(chan admission, 3)
+	for i := range runs {
+		runs[i].RouteRevision = &workspace.Execution.Revision
+	}
 	for _, run := range runs[1:] {
 		go func() {
 			release, err := store.WaitWorkerSlot(ctx, owner, run, "dispatch", "run", 2)
@@ -189,6 +111,10 @@ func TestProjectExecutionQueue(t *testing.T) {
 		t.Fatal("unrelated project blocked", err)
 	}
 	release()
+	// Changing a model while waiting must not retarget any queued request.
+	if _, err := store.Apply(ctx, owner, runs[0].ProjectID, "roles", runs[0].RoleID, Change{Revision: workspace.Project.Revision, RequestID: uuid.NewString(), Models: &RoleModels{Agent: "codex", Worker: "next"}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.SettleWorker(ctx, runs[0].ID, "completed", "done"); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +122,25 @@ func TestProjectExecutionQueue(t *testing.T) {
 		result := <-results
 		if result.id != runs[index].ID || result.err != nil || store.CancelWaitingWorker(owner, runs[0].ProjectID, result.id) {
 			t.Fatal("queue order or stale cancellation", result.id, result.err)
+		}
+		if index == 1 {
+			w := runs[index]
+			w.RouteRevision = &workspace.Execution.Revision
+			if err := store.ReserveWorker(ctx, owner, w, "dispatch", "run", "call", "v1", workspace.Repositories[0].Path); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.SettleWorker(ctx, w.ID, "completed", "done"); err != nil {
+				t.Fatal(err)
+			}
+			items, err := store.WorkItems(ctx, owner, w.ProjectID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, item := range items {
+				if item.ID == w.WorkItemID && item.WorkerModel != "" {
+					t.Fatal("queued model changed", item.WorkerModel)
+				}
+			}
 		}
 		result.release()
 	}
@@ -212,7 +157,7 @@ func TestProjectExecutionMigrationAndAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Migration"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Migration"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,24 +177,30 @@ func TestProjectExecutionMigrationAndAdmission(t *testing.T) {
 		t.Fatal(workspace, err)
 	}
 	role := workspace.Roles[0].ID
-	policy := ExecutionPolicy{Default: WorkerPreference{Mode: "prefer", Worker: "pi"}, Concurrent: 1, PerDay: 2, Roles: map[string]WorkerPreference{role: {Mode: "fixed", Worker: "codex"}}}
+	if workspace.Roles[0].Models.Agent != "" {
+		t.Fatal("ambiguous upgrade selected a worker")
+	}
+	if _, err = store.Apply(ctx, owner, project, "roles", role, Change{Revision: 1, RequestID: uuid.NewString(), Models: &RoleModels{Agent: "codex"}}); err != nil {
+		t.Fatal(err)
+	}
+	policy := ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Concurrent: 1, PerDay: 2}
 	save := func(revision int64) error {
 		_, err := store.Apply(ctx, owner, project, "execution", "", Change{Revision: revision, RequestID: uuid.NewString(), Execution: &policy})
 		return err
 	}
-	if err = save(1); err != nil || !errors.Is(save(1), ErrConflict) {
+	if err = save(2); err != nil || !errors.Is(save(2), ErrConflict) {
 		t.Fatal(err)
 	}
 	policy.Default.Mode = "fixed"
-	if !errors.Is(save(2), ErrInvalid) {
+	if !errors.Is(save(3), ErrInvalid) {
 		t.Fatal("project pin overridden")
 	}
-	policy.Default.Mode = "prefer"
-	if _, err = store.Apply(ctx, owner, project, "repositories", "", Change{Name: "Code", Path: t.TempDir(), Revision: 2, RequestID: uuid.NewString()}); err != nil {
+	policy.Default.Mode = "auto"
+	if _, err = store.Apply(ctx, owner, project, "repositories", "", Change{Name: "Code", Path: t.TempDir(), Revision: 3, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
 	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || workspace.Execution.ForRole(role).Worker != "codex" || workspace.Execution.Revision != 2 {
+	if err != nil || workspace.Roles[0].Models.Agent != "codex" || workspace.Execution.Revision != 3 {
 		t.Fatal(err)
 	}
 	repo := workspace.Repositories[0]
@@ -291,7 +242,7 @@ func TestProjectDocumentRevisionAndRevocation(t *testing.T) {
 	}
 	defer store.Close()
 	owner := session.PersonalDataOwner{Namespace: "test", Environment: "env", User: "owner"}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Reader"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Reader"})
 	if err != nil {
 		t.Fatal(err)
 	}

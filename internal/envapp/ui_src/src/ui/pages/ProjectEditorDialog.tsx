@@ -8,6 +8,7 @@ import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
 import { redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
+import { RoleModelFields, roleModels, type RoleModels } from './ProjectWorkerCatalog';
 import { ProjectAvatarPicker } from './ProjectAvatarPicker';
 import { ProjectRoleExtensions, type RoleExtensions } from './ProjectRoleExtensions';
 import { ProjectRoleTemplates, type RoleTemplate, type RoleTemplateID } from './ProjectRoleTemplates';
@@ -15,11 +16,11 @@ import { ProjectRoleTemplates, type RoleTemplate, type RoleTemplateID } from './
 export type ProjectEditTarget =
   | { kind: 'create'; projectID: string }
   | { kind: 'project'; projectID: string; name: string; description: string }
-  | { kind: 'role'; projectID: string; role?: RoleExtensions & ProjectRoleIdentity & {soul: string} }
+  | { kind: 'role'; projectID: string; role?: RoleExtensions & ProjectRoleIdentity & {soul: string; models?:RoleModels} }
   | { kind: 'repository'; projectID: string };
 
 export function ProjectEditorDialog(props: {
-  target: ProjectEditTarget; open: boolean; busy: boolean; failed: boolean; shared?: RoleExtensions;
+  currentModel?:string; lockedAgent?:string; canConfigure?:boolean; target: ProjectEditTarget; open: boolean; busy: boolean; failed: boolean; shared?: RoleExtensions;
   close: () => void; dismissed: () => void;
   save: (action: string, fields: Record<string, unknown>, method?: string) => Promise<boolean>;
 }) {
@@ -33,10 +34,13 @@ export function ProjectEditorDialog(props: {
   const [greeting, setGreeting] = createSignal(role?.greeting ?? '');
   const [disabled, setDisabled] = createSignal(!!role?.disabled);
   const [content, setContent] = createSignal(target.kind === 'project' ? target.description : target.kind === 'role' ? target.role?.soul ?? '' : '');
-  const [patch, setPatch] = createSignal<RoleExtensions>({});
+  type Patch=RoleExtensions & {models?:RoleModels};
+  const [patch, setPatch] = createSignal<Patch>({});
+  const settings=()=>patch().models??roleModels(role);
+  const agentChanged=()=>settings().worker_agent_id!==roleModels(role).worker_agent_id;
   const creatingRole = target.kind === 'role' && !role;
   const [template, setTemplate] = createSignal<RoleTemplateID>('blank');
-  const drafts = new Map<RoleTemplateID, Omit<RoleTemplate, 'id'> & { patch: RoleExtensions }>();
+  const drafts = new Map<RoleTemplateID, Omit<RoleTemplate, 'id'> & { patch: Patch }>();
   function chooseTemplate(next: RoleTemplate) {
     drafts.set(template(), { name: name(), soul: content(), avatar: avatar(), greeting: greeting(), patch: patch() });
     const draft = drafts.get(next.id) ?? { ...next, patch: {} };
@@ -56,13 +60,17 @@ export function ProjectEditorDialog(props: {
   const metadata = target.kind === 'create' || target.kind === 'project';
   const title: EnvAppTranslationKey = target.kind === 'create' ? 'projects.create' : target.kind === 'project' ? 'projects.editProject' : target.kind === 'role' ? target.role ? 'projects.editRole' : 'projects.addRole' : 'projects.addRepo';
   const submitLabel = title === 'projects.editProject' || title === 'projects.editRole' ? 'common.actions.save' : title;
-  const valid = () => !!name().trim() && (metadata || !!content().trim());
+  const valid = () => !!name().trim() && (metadata || !!content().trim()) && (!agentChanged() || !settings().worker_agent_id || settings().worker_agent_id==='redi' || !!settings().worker_model);
   function submit() {
     if (!props.open || props.busy || !valid()) return;
     const fields = {name:role && name().trim() === initialName ? role.name : name().trim()};
+    if (role && patch().models && !agentChanged() && !role.disabled && fields.name === role.name && greeting().trim()===(role.greeting??'') && content()===role.soul && avatar()===(role.avatar??'') && disabled()===!!role.disabled && Object.keys(patch()).length===1) {
+      void props.save('roles/'+role.id,{models:settings()},'PATCH');return;
+    }
     if (metadata) void props.save('', {...fields, description:content().trim()}, target.kind === 'create' ? 'POST' : 'PATCH');
     else if (target.kind === 'repository') void props.save('repositories', {...fields, path:content().trim()});
     else void props.save(role ? `roles/${role.id}` : 'roles', {...fields, soul:content(), ...patch(),
+      ...(agentChanged()?{worker_agents:settings().worker_agent_id?[settings().worker_agent_id]:[]}:{}),
       ...(avatar() !== (role?.avatar ?? '') ? {avatar:avatar()} : {}),
       ...(greeting().trim() !== (role?.greeting ?? '') ? {greeting:greeting().trim()} : {}),
       ...(role && !role.manager && disabled() !== !!role.disabled ? {disabled:disabled()} : {}),
@@ -106,7 +114,9 @@ export function ProjectEditorDialog(props: {
           <Show when={target.kind === 'create'}><div class="pr-create-intro"><RoleMark manager greeting /><span>{i18n.t('projectKickoff.create', {role:i18n.t('projectManager.name')})}</span></div></Show>
           <Show when={role && !role.manager}><div class="pr-choice"><label for={`${formID}-disabled`}>{i18n.t('projectManager.disable')}</label><Checkbox id={`${formID}-disabled`} checked={disabled()} onChange={setDisabled} /></div></Show>
         </div>
-        {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...(target.role ?? {worker_agents: ['redi']}), ...patch()}} change={delta => setPatch(current => ({...current, ...delta}))} />}
+        {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...target.role, ...patch()}}
+          before={<RoleModelFields project={target.projectID} value={settings()} original={role?.models} current={props.currentModel} locked={props.lockedAgent} disabled={props.busy||props.canConfigure===false}
+            change={models=>setPatch(current=>({...current,models}))}/>} change={delta => setPatch(current => ({...current, ...delta}))} />}
       </fieldset>
       <Show when={props.failed}><p role="alert" class="mt-3 text-xs text-destructive">{i18n.t('projects.writeFailed')}</p></Show>
     </form>

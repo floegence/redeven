@@ -107,7 +107,7 @@ func bindDelivery(ctx context.Context, tx *sql.Tx, owner session.PersonalDataOwn
 	if err != nil {
 		return err
 	}
-	if err := bindDeliveryScope(ctx, tx, project, item, delivery); err != nil {
+	if err := bindDeliveryScope(ctx, tx, project, role, item, delivery); err != nil {
 		return err
 	}
 	return authorizeNativeDelivery(ctx, tx, item)

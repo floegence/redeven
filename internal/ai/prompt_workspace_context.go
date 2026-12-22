@@ -429,7 +429,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 					return nil, fmt.Errorf("%w: Worker routing: %v", flruntime.ErrModelContextUnavailable, err)
 				}
 				facts := routingFacts(work.Binding.ID, route, r.host.workerAgents.workerLoad(work.Binding.Scope))
-				if canDelegate && slices.Contains(route.Workers, projects.NativeWorker) && (route.Preference.Mode != "fixed" || route.Preference.Worker == projects.NativeWorker) {
+				if canDelegate && route.Agent == projects.NativeWorker {
 					binding := resolved.role
 					facts["extension_grants"] = map[string]int{"skills": len(binding.RoleSkills), "mcp": len(binding.RoleMCP), "plugins": len(binding.RolePlugins)}
 				}

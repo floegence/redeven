@@ -19,6 +19,7 @@ import (
 )
 
 type ThreadBinding struct {
+	ChatModel   string             `json:"-"`
 	Delivery    bool               `json:"delivery,omitempty"`
 	Manager     bool               `json:"manager,omitempty"`
 	Disabled    bool               `json:"disabled,omitempty"`
@@ -237,8 +238,9 @@ func (store *Store) BindThread(ctx context.Context, owner session.PersonalDataOw
 	return tx.Commit()
 }
 
-const threadSelect = `SELECT pt.project_id,pt.role_id,v.name,v.soul,pt.role_version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,pt.thread_id,pt.created,p.archived,p.namespace,p.environment,p.actor,COALESCE(b.item_id,''),m.manager,m.disabled,COALESCE((SELECT workers FROM project_deliveries WHERE item_id=b.item_id),''),COALESCE(shared.skills,'[]'),COALESCE(shared.mcp_connections,'[]'),COALESCE(shared.agent_plugins,'[]'),active.version,active.skills,active.mcp_connections,active.agent_plugins
+const threadSelect = `SELECT pt.project_id,pt.role_id,v.name,v.soul,pt.role_version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,pt.thread_id,pt.created,p.archived,p.namespace,p.environment,p.actor,COALESCE(b.item_id,''),m.manager,m.disabled,COALESCE((SELECT workers FROM project_deliveries WHERE item_id=b.item_id),''),COALESCE(shared.skills,'[]'),COALESCE(shared.mcp_connections,'[]'),COALESCE(shared.agent_plugins,'[]'),active.version,active.skills,active.mcp_connections,active.agent_plugins,models.chat
  FROM project_threads pt JOIN projects p ON p.id=pt.project_id
+ JOIN project_role_models models ON models.project_id=p.id AND models.role_id=pt.role_id
  LEFT JOIN project_extensions shared ON shared.project_id=p.id
  JOIN project_role_versions v ON v.project_id=pt.project_id AND v.id=pt.role_id AND v.version=pt.role_version
  JOIN project_role_extensions e ON e.project_id=v.project_id AND e.role_id=v.id AND e.version=v.version
@@ -252,7 +254,7 @@ func scanThread(row interface{ Scan(...any) error }) (ThreadBinding, error) {
 	var ceiling, sharedSkills, sharedServers, sharedPlugins string
 	var activeVersion int64
 	var activeSkills, activeServers, activePlugins string
-	if err := row.Scan(&binding.ProjectID, &binding.RoleID, &binding.RoleName, &binding.RoleSoul, &binding.RoleVersion, &skills, &connections, &plugins, &workers, &binding.ThreadID, &binding.Created, &binding.Archived, &binding.Namespace, &binding.Environment, &binding.Actor, &binding.WorkItemID, &binding.Manager, &binding.Disabled, &ceiling, &sharedSkills, &sharedServers, &sharedPlugins, &activeVersion, &activeSkills, &activeServers, &activePlugins); err != nil {
+	if err := row.Scan(&binding.ProjectID, &binding.RoleID, &binding.RoleName, &binding.RoleSoul, &binding.RoleVersion, &skills, &connections, &plugins, &workers, &binding.ThreadID, &binding.Created, &binding.Archived, &binding.Namespace, &binding.Environment, &binding.Actor, &binding.WorkItemID, &binding.Manager, &binding.Disabled, &ceiling, &sharedSkills, &sharedServers, &sharedPlugins, &activeVersion, &activeSkills, &activeServers, &activePlugins, &binding.ChatModel); err != nil {
 		return ThreadBinding{}, err
 	}
 	extensions, err := decodeRoleExtensions(skills, connections, plugins, workers)

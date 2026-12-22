@@ -39,10 +39,10 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 		return preview, ErrProjectThreadScope
 	}
 	request.Goal, request.Criteria = strings.TrimSpace(request.Goal), strings.TrimSpace(request.Criteria)
-	if request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || strings.TrimSpace(request.ModelID) == "" || len(request.Workers) > len(workerAgentNames) {
+	if request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || strings.TrimSpace(request.ModelID) == "" || len(request.Workers) != 1 {
 		return preview, projects.ErrInvalid
 	}
-	if request.SourceThread != "" || request.Source == "" || request.Baseline != "" || request.WorkerVersion != "" || request.WorkerModel != "" || len(request.Workers) == 0 || request.Scope != nil {
+	if request.SourceThread != "" || request.Source == "" || request.Baseline != "" || request.WorkerVersion != "" || request.WorkerModel != "" || request.Scope != nil {
 		return preview, projects.ErrInvalid
 	}
 	s.mu.Lock()
@@ -70,14 +70,8 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 			return preview, ErrDeliveryWorker
 		}
 	}
+	request.ModelID = workspace.Execution.ChatModel(request.RoleID, request.ModelID)
 	route := workspace.Execution.Route(request.RoleID, request.Workers)
-	pin := ""
-	if route.Preference.Mode == "instruction" {
-		if len(request.Workers) != 1 {
-			return preview, projects.ErrInvalid
-		}
-		pin = request.Workers[0]
-	}
 	repos, err := eligibleWorkerRepositories(ctx, manager.store, scope, s.stateDir, owner, project)
 	position := slices.IndexFunc(repos, func(repo projects.Repository) bool { return repo.ID == request.Repository })
 	if err != nil || position < 0 {
@@ -91,19 +85,16 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
 		return preview, err
 	}
-	worker, reason, err := manager.routeDevelopment(ctx, route, path, s.stateDir, pin)
+	worker, reason, err := manager.routeDevelopment(ctx, route, path, s.stateDir, request.Workers[0])
 	if err != nil {
 		return preview, err
-	}
-	if pin != "" {
-		reason = "specified"
 	}
 	if err := manager.store.CheckExecution(ctx, owner, project, request.RoleID, worker.ID); err != nil {
 		return preview, err
 	}
 	request.Workers = []string{worker.ID}
-	request.WorkerModel = workspace.Execution.WorkerModel(worker.ID, request.ModelID)
-	request.Baseline, request.WorkerVersion, request.PolicyRevision = base, worker.Version, workspace.Execution.Revision
+	request.WorkerModel = workspace.Execution.WorkerModel(request.RoleID, worker.ID, request.ModelID)
+	request.Baseline, request.WorkerVersion, request.PolicyRevision = base, worker.Version, workspace.Execution.RoleRevision(request.RoleID)
 	return ProjectDeliveryPreview{ProjectDeliveryRequest: request, Reason: reason}, nil
 }
 
@@ -125,7 +116,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	var empty projects.WorkItem
 	request.Goal = strings.TrimSpace(request.Goal)
 	request.Criteria = strings.TrimSpace(request.Criteria)
-	if uuid.Validate(project) != nil || request.Source != "" && uuid.Validate(request.Source) != nil || uuid.Validate(request.RequestID) != nil || uuid.Validate(request.RoleID) != nil || uuid.Validate(request.Repository) != nil || request.Version < 1 || request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || len(request.Workers) < 1 || len(request.Workers) > len(workerAgentNames) || strings.TrimSpace(request.ModelID) == "" {
+	if uuid.Validate(project) != nil || request.Source != "" && uuid.Validate(request.Source) != nil || uuid.Validate(request.RequestID) != nil || uuid.Validate(request.RoleID) != nil || uuid.Validate(request.Repository) != nil || request.Version < 1 || request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || len(request.Workers) < 1 || len(request.Workers) != 1 || strings.TrimSpace(request.ModelID) == "" {
 		return empty, projects.ErrInvalid
 	}
 	s.mu.Lock()
@@ -183,7 +174,10 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	if index < 0 {
 		return empty, projects.ErrConflict
 	}
-	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.Revision || request.WorkerModel != workspace.Execution.WorkerModel(request.Scope.Worker, request.ModelID)) {
+	if len(request.Workers) != 1 || workspace.Roles[index].Models.Agent != request.Workers[0] || workspace.Execution.ChatModel(request.RoleID, request.ModelID) != request.ModelID {
+		return empty, projects.ErrConflict
+	}
+	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.RoleRevision(request.RoleID) || request.WorkerModel != workspace.Execution.WorkerModel(request.RoleID, request.Scope.Worker, request.ModelID)) {
 		return empty, projects.ErrConflict
 	}
 	if request.Scope != nil {

@@ -97,7 +97,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding projects.ThreadBindi
 			return ErrProjectThreadScope
 		}
 		route, err := store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, current.RoleWorkers)
-		if err != nil || !slices.Contains(route.Workers, projects.NativeWorker) || route.Preference.Mode == "fixed" && route.Preference.Worker != projects.NativeWorker {
+		if err != nil || route.Agent != projects.NativeWorker {
 			return ErrProjectThreadScope
 		}
 		if developmentRequest(r.sessionMeta) != "" && r.checkDevelopment(ctx) != nil {

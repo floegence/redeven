@@ -9,7 +9,7 @@ import (
 )
 
 func workerSelectionSchema() map[string]any {
-	return map[string]any{"type": "string", "minLength": 1, "description": "For a new development task with policy.mode=instruction, choose one authorized task_mode=development candidate using the task and the recipient role's policy.instruction. Pass its exact ID. Otherwise omit for runtime routing unless the user requires one Worker. Omit for approved work and continuations. Never substitute after an uncertain launch."}
+	return map[string]any{"type": "string", "minLength": 1, "description": "Omit to use the recipient role's configured Worker. An explicit ID must match that Worker. Keep approved work and continuations on their original Worker. Never substitute after an uncertain launch."}
 }
 
 func projectToolDefinitions(role *projects.ThreadBinding, canDelegate bool) []ToolDef {

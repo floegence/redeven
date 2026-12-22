@@ -65,6 +65,7 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 		}
 		if len(requests) > 0 {
 			frozen.Model = requests[0].Model
+			frozen.RoleModelSelected = requests[0].roleModelSelected
 			frozen.Options = requests[0].Options
 			frozen.SubmissionMode = requests[0].SubmissionMode
 			frozen.TerminalShare = requests[0].TerminalShare

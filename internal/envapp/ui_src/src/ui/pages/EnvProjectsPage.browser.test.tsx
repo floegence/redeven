@@ -218,6 +218,7 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers`) return workerStatus === 200 ? json(workerRows) : new Response(null,{status:workerStatus});
       if (path === `/_redeven_proxy/api/projects/${projectID}/work-items`) { workLoads++; return json(workItems); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
+      if (path.endsWith('/model-options')) return json({models:['fixture-a','fixture-b']});
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) {
         await workerCatalogGate;
         return json({ items: [
@@ -667,7 +668,7 @@ it('keeps role submission stationary while the Worker catalog arrives', async ()
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeInTheDocument();
   const before = submit.element().getBoundingClientRect();
   finish();
-  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).toBeEnabled();
+  await expect.element(dialog.getByRole('combobox', {name:'Worker agent'})).toBeEnabled();
   await expect.element(dialog.getByRole('checkbox', {name:'Validation'})).toBeEnabled();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const after = submit.element().getBoundingClientRect();
@@ -687,10 +688,11 @@ it('preserves separate role template drafts and retries only the chosen profile 
   const soul = dialog.getByRole('textbox', {name:'SOUL.md'});
   const greeting = dialog.getByRole('textbox', {name:'Opening message'});
   await expect.element(submit).toBeDisabled();
-  const redi = dialog.getByRole('checkbox',{name:/Redi Worker/});
-  await expect.element(redi).toBeChecked();
-  await dialog.getByText('Redi Worker',{exact:true}).click();
-  await expect.element(redi).not.toBeChecked();
+  const agent = dialog.getByRole('combobox',{name:'Worker agent'});
+  await expect.element(agent).toHaveTextContent('Redi Worker');
+  await agent.click();
+  await page.getByRole('option',{name:'No Worker'}).click();
+  await expect.element(agent).toHaveTextContent('No Worker');
   await name.fill('My blank draft');
   await templates.getByRole('radio', {name:'Blank role'}).click();
   await userEvent.keyboard('{ArrowDown}');
@@ -705,18 +707,21 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await gallery.getByRole('radio', {name:'Front-end engineer', exact:true}).click();
   await gallery.getByRole('button', {name:'Confirm', exact:true}).click();
   await expect.element(gallery).not.toBeInTheDocument();
-  await dialog.getByText('Codex', {exact:true}).click();
+  await agent.click();
+  await page.getByRole('option',{name:/Codex/}).click();
+  await dialog.getByRole('combobox',{name:/Codex · Execution model/}).click();
+  await page.getByRole('option',{name:'fixture-b'}).click();
   await dialog.getByText('Documentation', {exact:true}).click();
   await templates.getByRole('radio', {name:'Mobile engineer'}).click();
   await expect.element(name).toHaveValue('Mobile engineer');
   expect((soul.element() as HTMLTextAreaElement).value).toContain('offline');
-  expect(dialog.element().querySelectorAll('input[type=checkbox]:checked')).toHaveLength(1);
-  await expect.element(redi).toBeChecked();
-  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeChecked();
+  expect(dialog.element().querySelectorAll('input[type=checkbox]:checked')).toHaveLength(0);
+  await expect.element(agent).toHaveTextContent('Redi Worker');
+  await expect.element(dialog.getByRole('combobox', {name:/Worker [aA]gent/})).toHaveTextContent('Redi Worker');
   await templates.getByRole('radio', {name:'Blank role'}).click();
   await expect.element(name).toHaveValue('My blank draft');
   await expect.element(greeting).toHaveValue('');
-  await expect.element(redi).not.toBeChecked();
+  await expect.element(agent).toHaveTextContent('No Worker');
   await expect.element(soul).toHaveValue('');
   await expect.element(submit).toBeDisabled();
   await templates.getByRole('radio', {name:'System architect'}).click();
@@ -724,7 +729,8 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(greeting).toHaveValue('Which release are we planning?');
   await expect.element(soul).toHaveValue('Trace the change and verify rollback.');
   await expect.element(dialog.getByText('Front-end engineer', {exact:true})).toBeVisible();
-  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).toBeChecked();
+  await expect.element(agent).toHaveTextContent('Codex');
+  await expect.element(dialog.getByRole('combobox',{name:/Execution model/})).toHaveTextContent('fixture-b');
   expect(roleBody).toBeUndefined();
   roleCreateStatus = 503;
   await submit.click();
@@ -735,7 +741,7 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', {name:'Release architect', exact:true})).toBeVisible();
   expect(roleBody).toEqual(failedRequest);
-  expect(roleBody).toEqual({name:'Release architect', greeting:'Which release are we planning?', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['redi','codex'], mcp_connections:[{id:'docs',revision:3}]});
+  expect(roleBody).toEqual({name:'Release architect', greeting:'Which release are we planning?', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['codex'], models:{worker_agent_id:'codex',worker_model:'fixture-b',chat_model_id:'',revision:0}, mcp_connections:[{id:'docs',revision:3}]});
   expect(page.getByRole('button', {name:'Release architect', exact:true}).element().querySelector('[data-portrait="portrait-011"]')).not.toBeNull();
   expect(createBody).toBeUndefined();
 });
@@ -761,12 +767,14 @@ it('discards role template drafts on cancel and supports a fresh custom role in 
   await expect.element(dialog.getByRole('radio',{name:'Blank role'})).toBeChecked();
   await expect.element(dialog.getByRole('textbox',{name:'SOUL.md'})).toHaveValue('');
   await expect.element(dialog.getByRole('checkbox',{name:/Design review/})).not.toBeChecked();
-  await expect.element(dialog.getByRole('checkbox',{name:/Redi Worker/})).toBeChecked();
-  await dialog.getByText('Redi Worker',{exact:true}).click();
+  const agent = dialog.getByRole('combobox',{name:'Worker agent'});
+  await expect.element(agent).toHaveTextContent('Redi Worker');
+  await agent.click();
+  await page.getByRole('option',{name:'No Worker'}).click();
   await dialog.getByRole('textbox',{name:'Name'}).fill('Writer');
   await dialog.getByRole('textbox',{name:'SOUL.md'}).fill('Maintain release notes.');
   await dialog.getByRole('button',{name:'Add role',exact:true}).click();
-  await expect.poll(() => roleBody).toEqual({name:'Writer',soul:'Maintain release notes.',revision:4,request_id:expect.any(String),worker_agents:[]});
+  await expect.poll(() => roleBody).toEqual({name:'Writer',soul:'Maintain release notes.',revision:4,request_id:expect.any(String),worker_agents:[],models:{worker_agent_id:'',worker_model:'',chat_model_id:'',revision:0}});
 });
 
 it.each([1280, 820, 360, 320])('offers localized role templates without granting tools at %ipx', async width => {
@@ -804,7 +812,7 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
   expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="operations"]')).not.toBeNull();
   const content = (dialog.getByRole('textbox', {name:'SOUL.md'}).element() as HTMLTextAreaElement).value;
   expect(content).toContain('回滚条件');
-  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeChecked();
+  await expect.element(dialog.getByRole('combobox', {name:/Worker [aA]gent/})).toHaveTextContent('Redi Worker');
   await Promise.allSettled(dialog.element().getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished));
   expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth);
   expect(dialog.element().getBoundingClientRect().right).toBeLessThanOrEqual(width);
@@ -1318,16 +1326,18 @@ it('opens the latest work conversation and saves exact role selections without a
   expect(stoppedWorker).toBe('worker-1');
   await expect.element(page.getByRole('button', { name: 'Stop: Review navigation' })).toBeDisabled();
   await page.getByRole('button', { name: 'Edit role' }).first().click();
-  for (const name of ['Design review', 'Documentation', 'Mobile tools', 'Claude Code', 'Codex', 'OpenCode']) {
+  for (const name of ['Design review', 'Documentation', 'Mobile tools']) {
     await page.getByRole('dialog').getByText(name, {exact:true}).click();
   }
+  await page.getByRole('combobox',{name:'Worker agent'}).click();
+  await expect.element(page.getByRole('option', {name:/^Pi/})).toHaveAttribute('aria-disabled','true');
+  await expect.element(page.getByRole('option', {name:/Antigravity/})).toHaveAttribute('aria-disabled','true');
+  await page.getByRole('option',{name:/OpenCode/}).click();
   await expect.element(page.getByRole('dialog')).toHaveTextContent('outside the working directory');
-  await expect.element(page.getByRole('checkbox', { name: /^Codex/ })).toBeChecked();
-  await expect.element(page.getByRole('checkbox', { name: /^OpenCode/ })).toBeChecked();
-  await expect.element(page.getByRole('checkbox', { name: /^Pi.*not verified/ })).toBeDisabled();
-  await expect.element(page.getByRole('checkbox', { name: /^Antigravity.*Not installed/ })).toBeDisabled();
+  await page.getByRole('dialog').getByRole('combobox',{name:/Execution model/}).click();
+  await page.getByRole('option',{name:'fixture-b'}).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect.poll(() => roleBody).toMatchObject({ skills: ['user:/review'], mcp_connections: [{ id: 'docs', revision: 3 }], agent_plugins: [{ id: 'mobile', revision: 4 }], worker_agents: ['claude_code', 'codex', 'opencode'] });
+  await expect.poll(() => roleBody).toMatchObject({ skills: ['user:/review'], mcp_connections: [{ id: 'docs', revision: 3 }], agent_plugins: [{ id: 'mobile', revision: 4 }], worker_agents: ['opencode'], models:{worker_agent_id:'opencode',worker_model:'fixture-b'} });
 });
 
 it.each([1200, 360])('keeps the role definition and permission choices usable at %ipx', async width => {
@@ -1340,12 +1350,11 @@ it.each([1200, 360])('keeps the role definition and permission choices usable at
   const dialog = page.getByRole('dialog', {name:'Edit role'});
   const soul = dialog.getByRole('textbox', { name: 'SOUL.md' });
   await expect.element(soul).toHaveValue(roleArchitect.soul);
-  const workers = dialog.getByRole('group', {name:'Task Worker Agents'});
+  const workers = dialog.getByRole('combobox', {name:'Worker agent'});
   await expect.element(workers).toBeVisible();
-  const codex = dialog.getByRole('checkbox', { name: /Codex/ });
-  (codex.element() as HTMLInputElement).focus();
-  await userEvent.keyboard(' ');
-  await expect.element(codex).toBeChecked();
+  (workers.element() as HTMLButtonElement).focus();
+  await userEvent.keyboard('{Enter}{Home}{ArrowDown}{Enter}');
+  await expect.element(workers).toHaveTextContent('Codex');
   await Promise.allSettled(dialog.element().getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished));
   const fields = soul.element().getBoundingClientRect();
   const choices = workers.element().getBoundingClientRect();

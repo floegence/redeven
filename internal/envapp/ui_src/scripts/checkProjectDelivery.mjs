@@ -174,6 +174,13 @@ try {
   await button(project,'New project').click();
   await field('Name').fill('Island Books');
   await button(dialog,'New project').click();
+  await project.getByRole('button',{name:/^Edit role/}).first().click();
+  await dialog.getByRole('combobox',{name:'Worker agent'}).click();
+  await page.getByRole('option',{name:/Codex/}).click();
+  await dialog.getByRole('combobox',{name:'Codex · Execution model'}).click();
+  await page.getByRole('option',{name:'gpt-5.5',exact:true}).click();
+  await button(dialog,'Save').click();
+  await expect(dialog).toHaveCount(0);
   await button(project,'Link repository').click();
   for (const directory of [other,source]) {
     await button(project,'Link a code directory').click();

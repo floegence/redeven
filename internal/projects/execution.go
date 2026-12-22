@@ -7,9 +7,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/floegence/redeven/internal/session"
 )
@@ -39,6 +37,7 @@ type WorkerPreference struct {
 }
 
 type ExecutionPolicy struct {
+	bindings     map[string]RoleModels
 	WorkerModels map[string]string           `json:"worker_models,omitempty"`
 	Default      WorkerPreference            `json:"default"`
 	Roles        map[string]WorkerPreference `json:"roles"`
@@ -57,14 +56,18 @@ func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
 // WorkerRoute is the live policy and the overlap between this conversation's
 // pinned permissions and the enabled role. Never grant a newly added Worker.
 type WorkerRoute struct {
-	WorkerModels map[string]string
-	Preference   WorkerPreference
-	Workers      []string
-	Revision     int64
+	Agent    string
+	Model    string
+	Revision int64
 }
 
 func (policy ExecutionPolicy) Route(role string, workers []string) WorkerRoute {
-	return WorkerRoute{WorkerModels: policy.WorkerModels, Preference: policy.ForRole(role), Revision: policy.Revision, Workers: workers}
+	choice := policy.bindings[role]
+	route := WorkerRoute{Revision: policy.Revision}
+	if choice.Agent != "" && slices.Contains(workers, choice.Agent) && (policy.Default.Mode != "fixed" || policy.Default.Worker == choice.Agent) {
+		route.Agent, route.Model = choice.Agent, choice.Worker
+	}
+	return route
 }
 
 func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataOwner, project, role string, pinned []string) (WorkerRoute, error) {
@@ -98,25 +101,11 @@ func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataO
 	return policy.Route(role, slices.DeleteFunc(current, func(id string) bool { return !slices.Contains(pinned, id) })), nil
 }
 
-// DevelopmentWorkers gives the stable tie order for equal loads. Append new
-// adapters so installing one does not reorder existing choices.
+// DevelopmentWorkers returns supported adapters in display order.
 func DevelopmentWorkers() []string { return append(CLIWorkers(), NativeWorker) }
 
 func CLIWorkers() []string {
 	return []string{"codex", "opencode", "pi", "claude_code", "antigravity"}
-}
-
-func (pref WorkerPreference) valid() bool {
-	if pref.Mode == "instruction" {
-		return pref.Worker == "" && strings.TrimSpace(pref.Instruction) != "" && utf8.ValidString(pref.Instruction) && utf8.RuneCountInString(pref.Instruction) <= 280 && !strings.ContainsRune(pref.Instruction, 0)
-	}
-	if pref.Instruction != "" {
-		return false
-	}
-	if pref.Mode == "auto" {
-		return pref.Worker == ""
-	}
-	return (pref.Mode == "prefer" || pref.Mode == "fixed") && slices.Contains(DevelopmentWorkers(), pref.Worker)
 }
 
 func saveExecution(ctx context.Context, tx *sql.Tx, project string, change Change) error {
@@ -124,23 +113,22 @@ func saveExecution(ctx context.Context, tx *sql.Tx, project string, change Chang
 		return ErrInvalid
 	}
 	policy := *change.Execution
-	if !policy.Default.valid() || policy.Concurrent < 1 || policy.Concurrent > 8 || policy.PerDay < 0 || policy.PerDay > 10000 || len(policy.Roles) > 128 || policy.Default.Mode == "fixed" && len(policy.Roles) > 0 {
+	if policy.Concurrent < 1 || policy.Concurrent > 8 || policy.PerDay < 0 || policy.PerDay > 10000 || len(policy.Roles) != 0 || len(policy.WorkerModels) != 0 {
 		return ErrInvalid
 	}
-	for worker, model := range policy.WorkerModels {
-		if !ValidWorkerModel(worker, model) {
-			return ErrInvalid
-		}
+	current, err := loadExecution(ctx, tx, project)
+	if err != nil {
+		return err
 	}
-	for role, override := range policy.Roles {
-		if !override.valid() || roleEnabled(ctx, tx, project, role) != nil {
+	// Retain a legacy project lock on a limits-only update. Only explicit unlock
+	// may remove it; new project-wide routing choices are no longer accepted.
+	switch policy.Default {
+	case WorkerPreference{}:
+		policy.Default = current.Default
+	case WorkerPreference{Mode: "auto"}:
+	default:
+		if policy.Default != current.Default || current.Default.Mode != "fixed" {
 			return ErrInvalid
-		}
-		if override.Worker != "" {
-			var allowed bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=? AND role_id=? ORDER BY version DESC LIMIT 1)) WHERE value=?)`, project, role, override.Worker).Scan(&allowed); err != nil || !allowed {
-				return ErrInvalid
-			}
 		}
 	}
 	policy.Revision = change.Revision + 1
@@ -157,12 +145,17 @@ func loadExecution(ctx context.Context, tx *sql.Tx, project string) (ExecutionPo
 	var data string
 	err := tx.QueryRowContext(ctx, `SELECT policy FROM project_execution WHERE project_id=?`, project).Scan(&data)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Roles: map[string]WorkerPreference{}, Concurrent: 8}, nil
-	}
-	if err != nil {
+		policy = ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Roles: map[string]WorkerPreference{}, Concurrent: 8}
+	} else if err != nil {
+		return policy, err
+	} else if err = json.Unmarshal([]byte(data), &policy); err != nil {
 		return policy, err
 	}
-	err = json.Unmarshal([]byte(data), &policy)
+	if policy.Default.Mode != "fixed" {
+		policy.Default = WorkerPreference{Mode: "auto"}
+	}
+	policy.Roles, policy.WorkerModels = nil, nil
+	policy.bindings, err = loadRoleModels(ctx, tx, project)
 	return policy, err
 }
 
@@ -181,7 +174,7 @@ func checkRoutedExecution(ctx context.Context, tx *sql.Tx, project, role, worker
 	if revision != nil && policy.Revision != *revision {
 		return ErrConflict
 	}
-	if preference := policy.ForRole(role); preference.Mode == "fixed" && worker != preference.Worker {
+	if choice := policy.bindings[role]; choice.Agent != worker || policy.Default.Mode == "fixed" && worker != policy.Default.Worker {
 		return ErrConflict
 	}
 	var active, recent int

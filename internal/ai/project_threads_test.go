@@ -84,7 +84,7 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		return id
 	}
 	project := apply("", "create", "", projects.Change{Name: "Team"})
-	apply(project, "roles", "", projects.Change{Revision: 1, Name: "Developer", Soul: "Original role profile", WorkerAgents: []string{"codex", "pi"}})
+	apply(project, "roles", "", projects.Change{Revision: 1, Name: "Developer", Soul: "Original role profile", WorkerAgents: []string{"codex"}})
 	ws, err := store.Workspace(ctx, owner, project)
 	if err != nil {
 		t.Fatal(err)
@@ -133,16 +133,11 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		}
 		return ""
 	}
-	policy := ws.Execution
-	policy.WorkerModels = map[string]string{"codex": "fixture-model", "opencode": "private/other-model"}
-	policy.Default = projects.WorkerPreference{Mode: "instruction", Instruction: "Choose the least busy Worker"}
-	policy.Roles[ws.Roles[0].ID] = projects.WorkerPreference{Mode: "instruction", Instruction: "Manager-only rule"}
-	apply(project, "execution", "", projects.Change{Revision: 2, Execution: &policy})
-	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "Manager-only") || !strings.Contains(got, `"worker_model":"fixture-model"`) || strings.Contains(got, "private/other-model") || !strings.Contains(got, "codex") || !strings.Contains(got, "pi") || !strings.Contains(got, "\"active_runs\":1") || strings.Contains(got, "\"active_runs\":2") {
-		t.Fatalf("missing or unscoped inherited routing: %s", got)
-	}
-	if got := snapshot(FlowerPermissionApprovalRequired); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "on_path") {
-		t.Fatalf("approval-required role must see policy without executable inspection: %s", got)
+	models := ws.Roles[1].Models
+	models.Worker = "fixture-model"
+	apply(project, "roles", role, projects.Change{Revision: 2, Models: &models})
+	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, "fixture-model") || !strings.Contains(got, "codex") || strings.Contains(got, "instruction") {
+		t.Fatalf("role context: %s", got)
 	}
 	apply(project, "repositories", "", projects.Change{Revision: 3, Name: "Code", Path: home})
 	ws, err = store.Workspace(ctx, owner, project)
@@ -155,17 +150,12 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		t.Fatal(binding, err)
 	}
 	args := map[string]any{"repository_id": repo, "goal": "review", "acceptance_criteria": "tests pass"}
-	if _, err := r.prepareProjectDelivery(ctx, binding, args); !errors.Is(err, errWorkerChoiceRequired) {
-		t.Fatal("missing choice", err)
-	}
 	args["worker_agent_id"] = "opencode"
 	if _, err := r.prepareProjectDelivery(ctx, binding, args); !errors.Is(err, ErrDeliveryWorker) || len(r.host.workerAgents.previews) != 0 {
 		t.Fatal("unauthorized preview", err)
 	}
-	policy.Roles[role] = projects.WorkerPreference{Mode: "instruction", Instruction: "Prefer the faster candidate"}
-	apply(project, "execution", "", projects.Change{Revision: 4, Execution: &policy})
-	apply(project, "roles", role, projects.Change{Revision: 5, WorkerAgents: []string{"codex", "opencode"}, Name: "Developer", Soul: "Updated profile"})
-	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Roles[role].Instruction) || strings.Contains(got, policy.Default.Instruction) || !strings.Contains(got, "codex") || strings.Contains(got, "opencode") || strings.Contains(got, "\"pi\"") {
+	apply(project, "roles", role, projects.Change{Revision: 4, WorkerAgents: []string{"opencode"}, Name: "Developer", Soul: "Updated profile"})
+	if got := snapshot(FlowerPermissionFullAccess); strings.Contains(got, "fixture-model") || strings.Contains(got, "codex") || strings.Contains(got, "opencode") {
 		t.Fatalf("stale role routing: %s", got)
 	}
 	if got := snapshot(FlowerPermissionReadonly); got != "" {
@@ -176,11 +166,7 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		t.Fatalf("routing exposed with delegation and proposals excluded: %s", got)
 	}
 	r.toolAllowlist = nil
-	policy.Roles[role] = projects.WorkerPreference{Mode: "auto"}
-	apply(project, "execution", "", projects.Change{Revision: 6, Execution: &policy})
-	if got := snapshot(FlowerPermissionFullAccess); strings.Contains(got, "instruction") || strings.Contains(got, "faster") {
-		t.Fatalf("old rule after switching: %s", got)
-	}
+
 }
 
 func TestProjectRoleSoulIsFrozenIntoFlowerModelContext(t *testing.T) {

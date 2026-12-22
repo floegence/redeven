@@ -125,18 +125,12 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID, toolName string
 			return nil, err
 		}
 		routeRevision = &route.Revision
-		if withoutDirectory && workerID == "" {
-			workerID = previous
-		}
-		if (hasInputs || withoutDirectory) && workerID == "" {
-			workerID = projects.NativeWorker
-		}
-		workerID, reason, err = r.host.workerAgents.delegationWorker(ctx, route, directory, r.stateDir, workerID, previous)
+		workerID, reason, err = delegationWorker(route, workerID, previous)
 		if err != nil {
 			return nil, err
 		}
 		if previous == "" {
-			workerModel = route.WorkerModels[workerID]
+			workerModel = route.Model
 		}
 	}
 	if hasInputs && workerID != projects.NativeWorker {

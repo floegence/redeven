@@ -20,7 +20,7 @@ func TestProjectConversationMigrationV24(t *testing.T) {
 	}
 	defer store.Close()
 	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, Name: "Studio", RequestID: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,9 +375,11 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err != nil || !acknowledged.WorkerAcknowledged || acknowledged.WorkerReviewed || acknowledged.Status != "interrupted" {
 		t.Fatal("receipt changed review or attempt status", acknowledged, err)
 	}
-	policy := workspace.Execution
-	policy.WorkerModels = map[string]string{"codex": "new-model"}
-	apply(project, "execution", Change{Revision: 4, Execution: &policy})
+	models := workspace.Roles[1].Models
+	models.Worker = "new-model"
+	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Revision: 4, RequestID: uuid.NewString(), Models: &models}); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.ReserveWorker(ctx, owner, WorkerRun{ID: "changed", Predecessor: "first", WorkItemID: alpha, RepositoryID: first.ID, RoleID: role, ProjectID: project, ThreadID: "alpha", WorkerID: "codex", WorkerModel: "new-model", Task: "Check"}, "turn", "run", "call", "fixture", first.Path); !errors.Is(err, ErrConflict) {
 		t.Fatal("continued with new default", err)
 	}
@@ -579,7 +581,7 @@ func TestProjectWorkerActivityMigrationV26(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec("DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
+	if _, err := store.db.Exec("DROP TABLE project_role_models; DROP TABLE project_role_greetings; DROP TABLE project_worker_activity; PRAGMA user_version=26"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

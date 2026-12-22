@@ -37,12 +37,14 @@ import { ProjectEditorDialog, type ProjectEditTarget } from './ProjectEditorDial
 import { ProjectDeliveryDialog, type DeliveryBrief, type WorkItem } from './ProjectDeliveryDialog';
 import { ProjectDeliveryReview, ProjectEvidence } from './ProjectDeliveryReview';
 import { ProjectChannels } from './ProjectChannels';
+import { WorkerModelSelect, roleModels, type RoleModels } from './ProjectWorkerCatalog';
+import { roleModelText } from '../i18n/locales/projectExecution';
 import { ProjectExecution, type ExecutionPolicy } from './ProjectExecution';
 import { CopyButton } from './settings/SettingsPrimitives';
 import { ProjectEmpty, ProjectSelect, ProjectStart, ProjectOverview, projectFeatures, type Feature, type Project } from './ProjectChrome';
 import './project-workspace.css';
 
-type Role = RoleExtensions & ProjectRoleIdentity & { soul: string; version: number };
+type Role = RoleExtensions & ProjectRoleIdentity & { soul: string; version: number; models?:RoleModels };
 type ActiveWorker = { work_id: string; work_item_id?: string; role_id: string; thread_id: string; worker_agent_id: string; repository_id?: string; task: string; started_at_ms?: number; status: 'accepted' | 'running'; progress?: {phase: 'worker' | 'verification'; since_ms: number} };
 type Repository = { id: string; name: string; path: string };
 type RoleWorkflow = { id: string; role_id: string; title: string; published: boolean };
@@ -333,7 +335,9 @@ function ProjectFlowerConversation(props: {
   item?: WorkItem;
   linked: WorkItem[];
   projectID: string;
-  execution?: ExecutionPolicy;
+  configure:boolean;
+  saving:boolean;
+  saveModels:(role:string,models:RoleModels)=>Promise<boolean>;
   projectName: string;
   description: string;
   workCount?: number;
@@ -440,6 +444,7 @@ function ProjectFlowerConversation(props: {
     onCleanup(() => setActiveParts(current=>current===parts ? undefined : current));
     return <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
     <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" composerElsewhere={props.archived}>
+        <Show when={message()}><div role="status" class="pr-model-notice">{message()}</div></Show>
         <Show when={props.archived && props.sidebar.compact()}><div class="pr-archive-notice" role="status"><ArchiveIcon size={15} /><bdi class="truncate">{props.projectName}</bdi>{i18n.t('projectArchive.readOnly')}</div></Show>
         <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && parts.threadID() === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
           <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!parts.conversationBusy?.()} team={props.team} repositories={props.repositories}
@@ -466,7 +471,47 @@ function ProjectFlowerConversation(props: {
       {setup}
     </section>;
   };
+  const modelCopy=()=>roleModelText[i18n.locale()];
+  const choices=()=>roleModels(props.role);
+  const [message,setMessage]=createSignal('');
+  let noticeTimer:number|undefined;
+  function clearNotice(){window.clearTimeout(noticeTimer);setMessage('');}
+  createEffect(on(scope,clearNotice));
+  onCleanup(()=>window.clearTimeout(noticeTimer));
+  async function saveChoice(next:RoleModels, label:string){
+    const source=scope(),role=props.role;
+    if (!role||!props.configure||props.saving||props.readOnly||props.item) return false;
+    const saved=await props.saveModels(role.id,next);
+    if(mounted && source===scope() && saved){
+      clearNotice();setMessage(label);noticeTimer=window.setTimeout(clearNotice,2400);
+    }
+    return saved;
+  }
+  const preference={
+    get id(){return props.item?'':choices().chat_model_id;},
+    get editable(){return !props.item && props.configure && !props.readOnly && !props.saving;},
+    async select(model:string,previous:string){
+      const current=choices();
+      const worker=current.worker_agent_id==='redi'&&!current.worker_model?previous||model:current.worker_model;
+      if(!await saveChoice({...current,chat_model_id:model,worker_model:worker},model+' · '+modelCopy().message))throw new Error(i18n.t('projects.writeFailed'));
+    },
+  };
+  const companion={
+    get label(){return modelCopy().worker;},
+    render(measure:boolean){
+      const agent=()=>choices().worker_agent_id;
+      const edit=(trigger:HTMLButtonElement)=>{if(props.role)props.editRole(props.role.id,trigger);};
+      if(measure)return <span class="pr-worker-measure" aria-hidden="true">{agent()?projectWorkerName(agent())+' · '+choices().worker_model:modelCopy().select}</span>;
+      return <Show when={agent()} keyed fallback={<button type="button" class="pr-bind-worker" disabled={props.saving} onClick={event=>edit(event.currentTarget)}><Cpu size={13}/>{modelCopy().select}</button>}>
+        {id=><WorkerModelSelect project={props.projectID} disabled={props.saving} available worker={id} model={choices().worker_model}
+          initial={choices().chat_model_id||activeParts()?.modelID?.()} quick={edit}
+          change={model=>void saveChoice({...choices(),worker_model:model},modelCopy().tasks)}/>}
+      </Show>;
+    },
+  };
   const embedded: FlowerEmbeddedConversation = {
+    modelPreference:preference,
+    get companionControl(){return !props.item && props.configure && !props.readOnly ? companion : undefined;},
     controlledThread: true,
     renderTurnAttachment: createWorkerHandoffs({
       project: () => props.projectID, thread: () => props.thread?.thread_id, items: () => props.items,
@@ -532,7 +577,7 @@ function ProjectFlowerConversation(props: {
       </Show>
     </Show>
     <Show when={delivery()} keyed>{initial => <Show when={channelProject() && initial.scope === embedded.scope}>
-      <ProjectDeliveryDialog execution={props.execution} project={props.projectID} initial={initial} team={props.team} repositories={props.repositories} setup={props.setup} editRole={props.editRole}
+      <ProjectDeliveryDialog project={props.projectID} initial={initial} team={props.team} repositories={props.repositories} setup={props.setup} editRole={props.editRole}
         close={() => setDelivery(undefined)} complete={work => { setDelivery(undefined); props.onDelivery(work); }} />
     </Show>}</Show>
   </div>;
@@ -1030,9 +1075,16 @@ export default function EnvProjectsPage() {
     setWriteError(false);
     try {
       const path = [api, id, action].filter(Boolean).join('/');
-      const result = await fetchSessionJSON<{ id: string }>(path, { method, headers: action === 'extensions' || action==='execution' ? {'X-Redeven-Project-ID':id} : undefined, body: JSON.stringify({ ...body, request_id: request.id }) });
+      const result = await fetchSessionJSON<{ id: string }>(path, { method, headers: action === 'extensions' || action==='execution' || action.startsWith('roles') ? {'X-Redeven-Project-ID':id} : undefined, body: JSON.stringify({ ...body, request_id: request.id }) });
       if (sequence !== projectGeneration) return false;
       request = undefined;
+      if (action.startsWith('roles/') && values.models && Object.keys(values).length===1) {
+        const roleID=action.slice('roles/'.length);
+        batch(()=>{
+          setDetailStore('workspace','roles',row=>row.id===roleID,'models',{...values.models as RoleModels,revision:body.revision+1});
+          setDetailStore('workspace','project','revision',body.revision+1);
+        });
+      }
       edit(null);
       batch(() => {
         if (!id) { focusNewProject = result.id; open(result.id); }
@@ -1443,7 +1495,8 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation primary={primary()} terminalTarget={terminalChat()} execution={detail().execution} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
+                <ProjectFlowerConversation primary={primary()} terminalTarget={terminalChat()} configure={canExecute()} saving={saving()}
+                  saveModels={(id,models)=>mutate('roles/'+id,{models},'PATCH',detail().project.id)} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
                   openProjectTerminal={async session => {
                     if (!canExecute()) throw new Error(i18n.t('terminalPlacement.unavailable'));
                     revealTerminal({session});
@@ -1535,13 +1588,8 @@ export default function EnvProjectsPage() {
                   </span>
                 </div>
               </header>
-              <Show when={detail().project.id} keyed>{id => <ProjectExecution project={id} current={detail().execution} roles={detail().roles}
+              <Show when={detail().project.id} keyed>{id => <ProjectExecution current={detail().execution} roles={detail().roles}
                 busy={saving()} writable={canExecute()} save={execution => mutate('execution',{execution},'PATCH',id)}
-                setAccess={async (roleID, workers) => {
-                  const member = detail().roles.find(row => row.id === roleID);
-                  if (!canExecute() || !member || member.disabled) return false;
-                  return mutate('roles/' + roleID, { name: member.name, soul: member.soul, worker_agents: workers }, 'PATCH', id);
-                }}
                 editRole={(roleID, trigger) => {const member = detail().roles.find(row => row.id === roleID); if (member) edit('role',member,trigger);}} />}</Show>
               <div class="pr-archive">
                 <div><h2 class="font-medium">{i18n.t(detail().project.archived ? 'projects.archived' : 'projects.archive')}</h2><p>{i18n.t('projects.archiveDescription')}</p></div>
@@ -1626,7 +1674,7 @@ export default function EnvProjectsPage() {
       project={active.project} revision={workspace()?.project.revision ?? 0} canExecute={canExecute()} refresh={() => refresh(value => value + 1)}
       openTerminal={openTerminal} registered={id => !!readyWorkspace()?.repositories.some(repo => repo.id === id)}
       save={(action, fields, method) => source() === active && active.project === selected() && allowed() ? mutate(action,fields,method,active.project) : Promise.resolve(false)} />}</Show>
-    <Show when={editor()} keyed>{target => <ProjectEditorDialog target={target} shared={workspace()?.extensions} open={editorOpen()} busy={saving()} failed={writeError()}
+    <Show when={editor()} keyed>{target => <ProjectEditorDialog target={target} canConfigure={canExecute()} lockedAgent={workspace()?.execution?.default.mode==='fixed'?workspace()?.execution?.default.worker:undefined} shared={workspace()?.extensions} open={editorOpen()} busy={saving()} failed={writeError()}
       close={() => { if (!saving()) {setEditorOpen(false); setWriteError(false);} }} dismissed={() => { if (editor() === target && !editorOpen()) setEditor(undefined); }}
       save={(action, fields, method) => editor() === target && editorOpen() && editorAllowed(target) ? mutate(action, fields, method,target.kind === 'create' ? '' : target.projectID) : Promise.resolve(false)} />}</Show>
   </div>;

@@ -26,15 +26,6 @@ var (
 	claudeModelID = regexp.MustCompile("^" + workerModelPath + `(\[[A-Za-z0-9]+\])?$`)
 )
 
-// WorkerModel resolves Redi's inherited model at admission or review. An empty
-// CLI selection always means that the CLI owns model selection.
-func (p ExecutionPolicy) WorkerModel(worker, roleModel string) string {
-	if id := p.WorkerModels[worker]; id != "" || worker != NativeWorker {
-		return id
-	}
-	return roleModel
-}
-
 // ValidWorkerModel checks syntax. The provider or CLI owns availability.
 func ValidWorkerModel(worker, model string) bool {
 	if worker == NativeWorker {
@@ -60,12 +51,12 @@ func ValidWorkerModel(worker, model string) bool {
 	return false
 }
 
-func checkWorkerModel(ctx context.Context, tx *sql.Tx, project, worker, model, roleModel string) error {
+func checkWorkerModel(ctx context.Context, tx *sql.Tx, project, role, worker, model, roleModel string) error {
 	policy, err := loadExecution(ctx, tx, project)
 	if err != nil {
 		return err
 	}
-	if policy.WorkerModel(worker, roleModel) != model || worker == NativeWorker && !ValidWorkerModel(worker, model) {
+	if policy.bindings[role].Agent != worker || policy.WorkerModel(role, worker, roleModel) != model || worker == NativeWorker && !ValidWorkerModel(worker, model) {
 		return ErrConflict
 	}
 	return nil
@@ -73,8 +64,8 @@ func checkWorkerModel(ctx context.Context, tx *sql.Tx, project, worker, model, r
 
 // A missing row on reviewed or previously started work pins the CLI default,
 // including for work predating model selection.
-func bindWorkerModel(ctx context.Context, tx *sql.Tx, project, item, worker, model, roleModel string) error {
-	if err := checkWorkerModel(ctx, tx, project, worker, model, roleModel); err != nil {
+func bindWorkerModel(ctx context.Context, tx *sql.Tx, project, role, item, worker, model, roleModel string) error {
+	if err := checkWorkerModel(ctx, tx, project, role, worker, model, roleModel); err != nil {
 		return err
 	}
 	if model == "" {
@@ -84,7 +75,7 @@ func bindWorkerModel(ctx context.Context, tx *sql.Tx, project, item, worker, mod
 	return err
 }
 
-func reserveWorkerModel(ctx context.Context, tx *sql.Tx, w WorkerRun) error {
+func reserveWorkerModel(ctx context.Context, tx *sql.Tx, w WorkerRun, queued bool) error {
 	var reviewed bool
 	var model string
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=?), COALESCE((SELECT model FROM project_worker_models WHERE item_id=?),'')`, w.WorkItemID, w.WorkItemID).Scan(&reviewed, &model); err != nil {
@@ -95,8 +86,15 @@ func reserveWorkerModel(ctx context.Context, tx *sql.Tx, w WorkerRun) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO project_worker_models(item_id,model) VALUES(?,?)`, w.WorkItemID, w.WorkerModel)
 		return err
 	}
+	if !reviewed && w.Predecessor == "" && queued {
+		if w.WorkerModel == "" {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO project_worker_models(item_id,model) VALUES(?,?)`, w.WorkItemID, w.WorkerModel)
+		return err
+	}
 	if !reviewed && w.Predecessor == "" {
-		return bindWorkerModel(ctx, tx, w.ProjectID, w.WorkItemID, w.WorkerID, w.WorkerModel, w.WorkerModel)
+		return bindWorkerModel(ctx, tx, w.ProjectID, w.RoleID, w.WorkItemID, w.WorkerID, w.WorkerModel, w.WorkerModel)
 	}
 	if w.WorkerModel != model {
 		return ErrConflict

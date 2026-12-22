@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,102 +15,21 @@ import (
 )
 
 func TestProjectDelegationChoice(t *testing.T) {
-	manager := newWorkerAgentManager(t.Context(), nil)
-	route := projects.WorkerRoute{Workers: []string{"codex", "opencode"}, Preference: projects.WorkerPreference{Mode: "instruction", Instruction: "Use OpenCode for UI tasks."}}
+	route := projects.WorkerRoute{Agent: "codex", Model: "one"}
 	for _, test := range []struct {
 		pin, previous, want string
 		err                 error
 	}{
-		{"", "", "", errWorkerChoiceRequired}, {"pi", "", "", ErrDeliveryWorker},
-		{"opencode", "", "opencode", nil}, {"", "codex", "codex", nil},
+		{"", "", "codex", nil}, {"codex", "", "codex", nil}, {"pi", "", "", ErrDeliveryWorker}, {"", "codex", "codex", nil},
 		{"opencode", "codex", "", projects.ErrConflict}, {"", "pi", "", ErrDeliveryWorker},
 	} {
-		got, reason, err := manager.delegationWorker(t.Context(), route, "", "", test.pin, test.previous)
+		got, reason, err := delegationWorker(route, test.pin, test.previous)
 		if got != test.want || !errors.Is(err, test.err) || test.previous != "" && err == nil && reason != "continuation" {
 			t.Errorf("%+v: %s %s %v", test, got, reason, err)
 		}
 	}
-	route.Preference = projects.WorkerPreference{Mode: "fixed", Worker: "opencode"}
-	if _, _, err := manager.delegationWorker(t.Context(), route, "", "", "", "codex"); !errors.Is(err, ErrDeliveryWorker) {
-		t.Fatal("continuation ignored changed project lock", err)
-	}
-}
-
-func TestProjectPolicyRouting(t *testing.T) {
-	candidates := []WorkerAgentCatalogItem{{ID: "antigravity", Available: true, TaskMode: "development"}, {ID: "claude_code", Available: true, TaskMode: "development"}, {ID: "codex", Available: true, TaskMode: "development"}, {ID: "opencode", Available: true, TaskMode: "development"}, {ID: "pi", TaskMode: "development"}}
-	for _, test := range []struct {
-		mode, worker, pin, want, reason string
-		busy                            int
-	}{
-		{"auto", "", "", "codex", "available", 0},
-		{"fixed", "antigravity", "", "antigravity", "fixed", 0},
-		{"prefer", "claude_code", "", "claude_code", "prefer", 0},
-		{"prefer", "opencode", "", "opencode", "prefer", 0},
-		{"prefer", "opencode", "", "codex", "capacity", 1},
-		{"prefer", "pi", "", "codex", "alternative", 0},
-		{"fixed", "opencode", "", "opencode", "fixed", 1},
-		{"fixed", "pi", "", "", "", 0},
-		{"fixed", "codex", "opencode", "", "", 0},
-	} {
-		for range 2 {
-			slices.Reverse(candidates)
-			selected, reason, err := choosePolicyWorker(candidates, map[string]int{"opencode": test.busy}, test.pin, projects.WorkerPreference{Mode: test.mode, Worker: test.worker})
-			if selected.ID != test.want || (test.want == "") != (err != nil) || err == nil && reason != test.reason {
-				t.Fatalf("%+v: %s %s %v", test, selected.ID, reason, err)
-			}
-		}
-	}
-}
-
-func TestProjectPolicyRoutingInstruction(t *testing.T) {
-	policy := projects.WorkerPreference{Mode: "instruction", Instruction: "Use OpenCode for UI tasks."}
-	candidates := []WorkerAgentCatalogItem{
-		{ID: "codex", Available: true, TaskMode: "development"}, {ID: "opencode", Available: true, TaskMode: "development"},
-		{ID: "pi", TaskMode: "development"}, {ID: "text", Available: true, TaskMode: "text_only"},
-	}
-	load := map[string]int{"opencode": 2}
-	var choices *WorkerPinRequired
-	if item, _, err := choosePolicyWorker(candidates, load, "", policy); item.ID != "" || !errors.As(err, &choices) || !slices.Equal(choices.Workers, []string{"codex", "opencode"}) {
-		t.Fatalf("missing choice must never dispatch: %+v %v", item, err)
-	}
-	for _, test := range []struct{ pin, want, reason string }{
-		{"opencode", "opencode", "instruction"},
-		{"other", "", ""}, {"pi", "", ""}, {"text", "", ""},
-	} {
-		item, reason, err := choosePolicyWorker(candidates, load, test.pin, policy)
-		if item.ID != test.want || reason != test.reason || (test.want == "") != errors.Is(err, ErrDeliveryWorker) {
-			t.Errorf("%+v: %s %s %v", test, item.ID, reason, err)
-		}
-	}
-}
-
-func TestProjectRouteDevelopment(t *testing.T) {
-	candidates := []WorkerAgentCatalogItem{
-		{ID: "text", Available: true, TaskMode: "text_only"},
-		{ID: "offline", TaskMode: "development"},
-		{ID: "pi", Available: true, TaskMode: "development"},
-		{ID: "codex", Available: true, TaskMode: "development"},
-	}
-	for _, test := range []struct {
-		pin, want, reason string
-		busy              map[string]int
-	}{
-		{"", "codex", "available", nil},
-		{"", "pi", "capacity", map[string]int{"codex": 1}},
-		{"", "pi", "available", map[string]int{"codex": 3, "pi": 2}},
-		{"", "codex", "available", map[string]int{"codex": 1, "pi": 1}},
-		{"pi", "pi", "specified", nil},
-		{"unselected", "", "", nil},
-		{"text", "", "", nil},
-		{"offline", "", "", nil},
-	} {
-		for range 2 {
-			slices.Reverse(candidates)
-			selected, reason, err := chooseDevelopmentWorker(candidates, test.busy, test.pin)
-			if selected.ID != test.want || reason != test.reason || (test.want == "") != errors.Is(err, ErrDeliveryWorker) {
-				t.Fatalf("%+v: %s %s %v", test, selected.ID, reason, err)
-			}
-		}
+	if _, _, err := delegationWorker(projects.WorkerRoute{}, "", ""); !errors.Is(err, ErrDeliveryWorker) {
+		t.Fatal("unbound role could delegate")
 	}
 }
 

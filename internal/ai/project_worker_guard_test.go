@@ -370,7 +370,7 @@ func TestProjectWorkerNativeCandidates(t *testing.T) {
 			if _, err = workerCLI(id, "/bin/sh", bin); err == nil || err.Error() != "untrusted_executable" {
 				t.Error("accepted repository executable", err)
 			}
-			facts := routingFacts("role", projects.WorkerRoute{Preference: projects.WorkerPreference{Mode: "instruction"}, Workers: []string{id}, WorkerModels: map[string]string{id: "fixture"}}, nil)
+			facts := routingFacts("role", projects.WorkerRoute{Agent: id, Model: "fixture"}, nil)
 			candidate := facts["candidates"].([]map[string]any)[0]
 			if candidate["on_path"] != nil || candidate["worker_model"] != "fixture" || candidate["task_mode"] != "development" {
 				t.Errorf("incorrect candidate %v", candidate)

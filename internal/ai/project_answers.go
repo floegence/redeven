@@ -11,14 +11,17 @@ import (
 	"github.com/floegence/redeven/internal/projects"
 )
 
-func (service *Service) projectAnswerModel(ctx context.Context) (resolvedRunModel, string, error) {
+func (service *Service) projectBackgroundModel(ctx context.Context, selected string) (resolvedRunModel, string, error) {
 	service.mu.Lock()
 	cfg := service.cfg
 	service.mu.Unlock()
-	if cfg == nil || !cfg.HasModelProfile() || cfg.CurrentModelID == "" || isDesktopModelSourceModelID(cfg.CurrentModelID) || strings.HasPrefix(cfg.CurrentModelID, "platform/") {
+	if cfg != nil && selected == "" {
+		selected = cfg.CurrentModelID
+	}
+	if cfg == nil || !cfg.HasModelProfile() || selected == "" || isDesktopModelSourceModelID(selected) || strings.HasPrefix(selected, "platform/") {
 		return resolvedRunModel{}, "", ErrNotConfigured
 	}
-	model, err := service.resolveRunModel(ctx, cfg, cfg.CurrentModelID, "", nil)
+	model, err := service.resolveRunModel(ctx, cfg, selected, "", nil)
 	if err != nil || !model.Provider.IsEnabled() || model.Provider.Type == platformGatewayProviderType {
 		return resolvedRunModel{}, "", ErrNotConfigured
 	}
@@ -35,7 +38,7 @@ func (service *Service) ProjectAnswer(ctx context.Context, prompt projects.Answe
 	if authorized == nil || !authorized() {
 		return result, projects.ErrConflict
 	}
-	model, profile, err := service.projectAnswerModel(ctx)
+	model, profile, err := service.projectBackgroundModel(ctx, "")
 	if err != nil {
 		return result, err
 	}
@@ -74,7 +77,7 @@ func (service *Service) ProjectAnswer(ctx context.Context, prompt projects.Answe
 	if err != nil || strconv.Itoa(choice) != value || choice < 0 || choice > len(prompt.Excerpts) || len(response.ToolCalls) != 0 || len(response.ToolResults) != 0 || response.FinishReason == "length" {
 		return result, projects.ErrInvalid
 	}
-	if _, current, err := service.projectAnswerModel(ctx); err != nil || current != profile || !authorized() {
+	if _, current, err := service.projectBackgroundModel(ctx, ""); err != nil || current != profile || !authorized() {
 		return result, projects.ErrConflict
 	}
 	result.Choice = choice

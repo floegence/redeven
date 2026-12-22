@@ -440,7 +440,7 @@ function runErrorNoticeVisible(thread: FlowerThreadSnapshot | null | undefined, 
     && code !== 'runtime_restarted' && code !== 'floret_turn_interrupted';
 }
 
-type FlowerComposerControlID = 'permission' | 'model_reasoning' | 'read_only';
+type FlowerComposerControlID = 'permission' | 'model_reasoning' | 'companion' | 'read_only';
 type FlowerComposerControlLocation = 'inline' | 'overflow';
 type FlowerComposerControlLayout = Readonly<{
   availableWidth: number | null;
@@ -537,8 +537,8 @@ const PENDING_NEW_THREAD_ID = '__new_thread__';
 const FLOWER_PERMISSION_ICONS = { readonly: Eye, approval_required: ShieldCheck, workspace: Shield, auto_approval: Zap, full_access: Unlock } satisfies Record<FlowerPermissionType, typeof Eye>;
 const FLOWER_COMPOSER_COMMAND_MENU_ID = 'flower-composer-command-menu';
 const flowerComposerCommandOptionID = (command: string) => `flower-composer-command-${command.slice(1)}`;
-const FLOWER_COMPOSER_CONTROL_ORDER: readonly FlowerComposerControlID[] = ['permission', 'model_reasoning', 'read_only'];
-const FLOWER_COMPOSER_CONTROL_OVERFLOW_ORDER: readonly FlowerComposerControlID[] = ['model_reasoning', 'read_only', 'permission'];
+const FLOWER_COMPOSER_CONTROL_ORDER: readonly FlowerComposerControlID[] = ['permission', 'model_reasoning', 'companion', 'read_only'];
+const FLOWER_COMPOSER_CONTROL_OVERFLOW_ORDER: readonly FlowerComposerControlID[] = ['companion', 'model_reasoning', 'read_only', 'permission'];
 const FLOWER_COMPOSER_CONTROL_GAP_PX = 6;
 const MESSAGE_COPY_RESET_MS = 1600;
 const THREAD_LOADING_FEEDBACK_DELAY_MS = 200;
@@ -657,6 +657,13 @@ export type FlowerSurfaceNotification = Readonly<{
 
 /** Two placements over the same Redi conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
+  /** The embedding surface can own the next ordinary turn's model independently of thread settings. */
+  modelPreference?: Readonly<{
+    id: string;
+    editable: boolean;
+    select: (model: string, previous: string) => Promise<void>;
+  }>;
+  companionControl?: Readonly<{ label: string; render: (measure: boolean) => JSX.Element }>;
   scope: string;
   renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
@@ -3254,9 +3261,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadID = trimString(selectedThreadID());
     const sessionKey = currentComposerSessionKey();
     const previous = selectedComposerModelID();
+    const preference = props.embeddedConversation?.modelPreference;
     const repairingThread = Boolean(threadID && selectedProviderDisabled());
     setPendingModelPatch({ threadID: threadID || sessionKey, requested: mid, previous });
     try {
+      if (preference) {
+        await preference.select(mid, previous);
+        return;
+      }
       if (threadID) {
         if (!adapter.setThreadModel) return;
         if (previous !== mid) {
@@ -3292,7 +3304,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     } catch (error) {
-      if (preferenceAdapterCurrent(adapter) && selectedThreadDetailMatches(threadID)) {
+      if (preferenceAdapterCurrent(adapter) && (selectedThreadDetailMatches(threadID) || preference && sessionKey===currentComposerSessionKey())) {
         notifyModelError(modelErrorMessage(error));
       }
     } finally {
@@ -3305,6 +3317,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const modelID = selectedComposerModelID();
     if (!modelID || !composerReasoningInteractive()) return;
     const adapter = props.adapter;
+    if (props.embeddedConversation?.modelPreference) {
+      updateCurrentComposerSessionDraft(draft => ({...draft, reasoningOverride:normalized, reasoningModelID:modelID}));
+      return;
+    }
     if (!threadID) {
       updateCurrentComposerSessionDraft(draft => ({ ...draft, reasoningOverride: normalized, reasoningModelID: modelID }));
       try {
@@ -3879,6 +3895,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadModelID = thread?.thread_id === trimString(selectedThreadID())
       ? trimString(thread.model_id)
       : '';
+    const roleModel = props.embeddedConversation?.modelPreference?.id;
+    if (roleModel) return roleModel;
     if (threadID) return threadModelID;
     return trimString(currentComposerSessionDraft().modelIDOverride)
       || trimString(newConversationDefaults()?.model_id)
@@ -3911,7 +3929,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const currentModelLabel = createMemo(() => catalogModelOptions().find(model => model.id === currentModelID())?.label || currentModelID() || copy().chat.noModelSelected);
   const reasoningControlLabel = createMemo(() => trimString(copy().chat.reasoningLabel) || DEFAULT_FLOWER_SURFACE_COPY.chat.reasoningLabel);
   const selectedThreadModelLabel = createMemo(() => {
-    const threadModelID = acceptedComposerSettings()?.model_id ?? selectedComposerModelID();
+    const threadModelID = props.embeddedConversation?.modelPreference ? selectedComposerModelID() : acceptedComposerSettings()?.model_id ?? selectedComposerModelID();
     if (!threadModelID) return currentModelLabel();
     const catalogModel = catalogModelOptions().find((option) => option.id === threadModelID);
     if (catalogModel) return catalogModel.label;
@@ -3949,7 +3967,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const thread = selectedThreadSettings();
     const model = selectedModelOption();
     if (model?.reasoningCapability) return model.reasoningCapability;
-    return thread?.reasoning_capability ?? null;
+    return thread?.model_id === selectedComposerModelID() ? thread?.reasoning_capability ?? null : null;
   });
   const composerReasoningLoading = createMemo(() => Boolean(selectedThreadID() && !selectedThreadSettings()));
   const composerReasoningSelection = createMemo(() => {
@@ -3957,7 +3975,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const draft = currentComposerSessionDraft();
     const explicit = !draft.reasoningModelID || draft.reasoningModelID === selectedComposerModelID()
       ? draft.reasoningOverride : undefined;
-    const selection = selectedThreadID()
+    const selection = props.embeddedConversation?.modelPreference
+      ? explicit ?? (selectedThreadSettings()?.model_id === selectedComposerModelID() ? selectedThreadSettings()?.reasoning_selection : undefined)
+      : selectedThreadID()
       ? selectedThreadSettings()?.reasoning_selection
       : explicit ?? newConversationDefaults()?.reasoning_by_model[selectedComposerModelID()];
     return normalizeFlowerReasoningSelection(selection)
@@ -3984,9 +4004,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const composerModelInteractive = createMemo(() => (
     settingsReady()
-    && selectedThreadPreferenceEditable()
+    && (props.embeddedConversation?.modelPreference
+      ? props.embeddedConversation.modelPreference.editable && !selectedThreadReadOnly() && !selectedThreadDetailPending()
+      : selectedThreadPreferenceEditable())
     && !pendingReasoningThreadIDs().has(trimString(selectedThreadID()))
-    && (!selectedThreadID() || typeof props.adapter.setThreadModel === 'function')
+    && (!!props.embeddedConversation?.modelPreference || !selectedThreadID() || typeof props.adapter.setThreadModel === 'function')
   ));
   const composerReasoningInteractive = createMemo(() => (
     settingsReady()
@@ -4084,6 +4106,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return [
       'permission',
       'model_reasoning',
+      ...(props.embeddedConversation?.companionControl ? ['companion' as const] : []),
     ];
   });
   const composerControlWidth = (ids: readonly FlowerComposerControlID[]): number => {
@@ -7787,8 +7810,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const frozenDraft = operationClaim.snapshot.value;
     const frozenTextRevision = operationClaim.snapshot.text_revision;
     const frozenAttachmentLocalIDs = new Set(frozenDraft.attachments.map(item => item.local_id));
-    const draftReasoningSelection = !selectedID ? frozenReasoningSelection : undefined;
-    const draftModelID = !selectedID ? frozenDraft.model_id ?? '' : '';
+    const hostSelection = !!props.embeddedConversation?.modelPreference;
+    const draftReasoningSelection = !selectedID || hostSelection ? frozenReasoningSelection : undefined;
+    const draftModelID = !selectedID || hostSelection ? frozenDraft.model_id ?? '' : '';
     const launchModelID = frozenDraft.model_id ?? frozenModelID;
     const draftPermissionType = !selectedID ? frozenDraft.permission_type_override ?? terminalDraftDefault() : undefined;
     const draftWorkingDir = !selectedID ? frozenDraft.working_dir ?? '' : '';
@@ -7975,8 +7999,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ...(contextAction ? { context_action: contextAction } : {}),
           decision: admittedThreadID ? null : capturedDecision,
           ...(!admittedThreadID && draftPermissionType ? { permission_type: draftPermissionType } : {}),
-          ...(!admittedThreadID && draftModelID ? { model_id: draftModelID } : {}),
-          ...(!admittedThreadID && draftReasoningSelection ? { reasoning_selection: draftReasoningSelection } : {}),
+          ...((!admittedThreadID || hostSelection) && draftModelID ? { model_id: draftModelID } : {}),
+          ...((!admittedThreadID || hostSelection) && draftReasoningSelection ? { reasoning_selection: draftReasoningSelection } : {}),
           ...(!admittedThreadID ? { working_dir: draftWorkingDir } : {}),
         };
         const provisionalThreadSettings = !admittedThreadID && frozenPermissionType
@@ -16182,6 +16206,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   );
 
   const composerControlLabel = (id: FlowerComposerControlID): string => {
+    if (id === 'companion') return props.embeddedConversation?.companionControl?.label ?? '';
     switch (id) {
       case 'permission':
         return copy().chat.permissionSelectorLabel;
@@ -16197,6 +16222,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const composerControlMeasure = (id: FlowerComposerControlID) => {
+    if (id === 'companion') return props.embeddedConversation?.companionControl?.render(true);
     switch (id) {
       case 'permission':
         return (
@@ -16228,6 +16254,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
 
   const composerControl = (id: FlowerComposerControlID, location: FlowerComposerControlLocation) => {
+    if (id === 'companion') return props.embeddedConversation?.companionControl?.render(false);
     switch (id) {
       case 'permission':
         return permissionSelector();

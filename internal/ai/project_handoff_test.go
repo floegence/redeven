@@ -41,7 +41,7 @@ func TestProjectHandoff(t *testing.T) {
 	defer func() { store.Close() }()
 	meta := testSendTurnMeta()
 	owner := meta.PersonalOwner()
-	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{Name: "Studio", RequestID: uuid.NewString()})
+	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{WorkerAgents: []string{"codex"}, Name: "Studio", RequestID: uuid.NewString()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,6 +42,7 @@ type typedSendOperation struct {
 type SendUserTurnRequest struct {
 	TerminalShare      *TerminalShareIntent `json:"terminal_share,omitempty"`
 	SubmissionMode     string               `json:"submission_mode,omitempty"`
+	roleModelSelected  bool                 // Set by authenticated role admission only.
 	automationInternal bool
 	withoutTerminal    bool // Explicit Retry without sharing, never a client-supplied option.
 	sharedStart        bool // Route idle workspace Steer through Send without changing the submitted intent.
@@ -521,17 +522,32 @@ func freezeExistingThreadModel(requestedModel string, persistedModel string) (st
 	return persistedModel, nil
 }
 
-// Native clients use Model as an assertion about the displayed thread. A typed
+// Native clients assert the displayed thread or live Project role model. A typed
 // plugin send instead chooses a model for this request and freezes its effort.
 func (s *Service) freezeSendSelection(ctx context.Context, meta *session.Meta, req *SendUserTurnRequest, settings *threadstore.ThreadSettings) (string, error) {
 	a, _ := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
 	model := settings.ModelID
 	if a.Selection == nil {
-		selected, err := freezeExistingThreadModel(req.Model, settings.ModelID)
-		if _, project := ProjectScope(ctx); err != nil || !project {
-			return selected, err
+		scope, project := projectThreadScope(ctx)
+		if !project {
+			return freezeExistingThreadModel(req.Model, settings.ModelID)
 		}
-		model = selected
+		if s.projectThreads == nil {
+			return "", ErrProjectThreadScope
+		}
+		binding, found, err := s.projectThreads.Thread(ctx, scope.Owner, req.ThreadID)
+		if err != nil || !found || binding.ProjectID != scope.ProjectID || binding.Archived || binding.Disabled {
+			return "", ErrProjectThreadScope
+		}
+		// A role preference is the assertion target for ordinary input only. Bound
+		// deliveries and specialist assignments keep their admitted thread selection.
+		if binding.WorkItemID == "" && !binding.Delivery && binding.ChatModel != "" {
+			model = binding.ChatModel
+			req.roleModelSelected = true
+		}
+		if _, err := freezeExistingThreadModel(req.Model, model); err != nil {
+			return "", err
+		}
 	} else if a.Selection.Model != "" {
 		model = a.Selection.Model
 	}

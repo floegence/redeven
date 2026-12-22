@@ -10,7 +10,7 @@ import (
 )
 
 func TestRediWorkerAccess(t *testing.T) {
-	if !(WorkerPreference{Mode: "fixed", Worker: NativeWorker}).valid() || !ValidWorkerModel(NativeWorker, "local/team%2Fmodel") {
+	if !slices.Contains(DevelopmentWorkers(), NativeWorker) || !ValidWorkerModel(NativeWorker, "local/team%2Fmodel") {
 		t.Fatal("Redi is missing from worker routing and model selection")
 	}
 	ctx := t.Context()
@@ -49,7 +49,7 @@ func TestRediWorkerAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.Contains(effective.Workers, NativeWorker)
+		return effective.Agent == NativeWorker
 	}
 	if !route("before") {
 		t.Fatal("manager missing built-in Worker")
@@ -113,7 +113,7 @@ func TestRediWorkerDefaultUpgrade(t *testing.T) {
 	reviewer := change("", "Reviewer", []string{"codex"})
 	bindTestThread(t, ctx, s, owner, project, reviewer, 1, "legacy")
 	change(reviewer, "Reviewer 2", nil)
-	disabled := change("", "Writer", []string{NativeWorker, "pi"})
+	disabled := change("", "Writer", []string{NativeWorker})
 	change(disabled, "Writer", []string{"pi"})
 	before := workspace()
 	if _, err = s.db.Exec(`UPDATE project_role_extensions SET worker_agents='["codex","pi"]' WHERE role_id=?`, manager); err != nil {

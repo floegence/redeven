@@ -17,7 +17,7 @@ import (
 
 const ManagerName = "Manager Redi"
 
-var schema = func() map[string]string {
+var schemaV28 = func() map[string]string {
 	current := maps.Clone(schemaV27)
 	current["project_role_greetings"] = `CREATE TABLE project_role_greetings (project_id TEXT NOT NULL, role_id TEXT NOT NULL, greeting TEXT NOT NULL, PRIMARY KEY(project_id,role_id), FOREIGN KEY(project_id,role_id) REFERENCES project_team(project_id,role_id))`
 	return current
@@ -97,14 +97,14 @@ func createProjectTeams(tx *sql.Tx) error {
 		return err
 	}
 	for _, id := range ids {
-		if err := insertManager(context.Background(), tx, id); err != nil {
+		if err := insertManager(context.Background(), tx, id, []string{NativeWorker}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func insertManager(ctx context.Context, tx *sql.Tx, project string) error {
+func insertManager(ctx context.Context, tx *sql.Tx, project string, agents []string) error {
 	id := uuid.NewString()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO project_team(project_id,role_id,manager) VALUES(?,?,1)`, project, id); err != nil {
 		return err
@@ -112,7 +112,7 @@ func insertManager(ctx context.Context, tx *sql.Tx, project string) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_versions(project_id,id,version,name,soul) VALUES(?,?,1,?,?)`, project, id, ManagerName, managerSoul); err != nil {
 		return err
 	}
-	workers, err := json.Marshal(DevelopmentWorkers())
+	workers, err := json.Marshal(agents)
 	if err != nil {
 		return err
 	}

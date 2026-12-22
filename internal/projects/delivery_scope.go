@@ -50,7 +50,7 @@ type DeliveryEvidence struct {
 	ExitCode       int    `json:"exit_code"`
 }
 
-func bindDeliveryScope(ctx context.Context, tx *sql.Tx, project, item string, delivery Delivery) error {
+func bindDeliveryScope(ctx context.Context, tx *sql.Tx, project, role, item string, delivery Delivery) error {
 	scope := delivery.Scope
 	if scope == nil {
 		return nil
@@ -61,7 +61,7 @@ func bindDeliveryScope(ctx context.Context, tx *sql.Tx, project, item string, de
 	if _, err := hex.DecodeString(scope.Baseline); err != nil {
 		return ErrInvalid
 	}
-	if err := bindWorkerModel(ctx, tx, project, item, scope.Worker, delivery.WorkerModel, delivery.RoleModel); err != nil {
+	if err := bindWorkerModel(ctx, tx, project, role, item, scope.Worker, delivery.WorkerModel, delivery.RoleModel); err != nil {
 		return err
 	}
 	if delivery.Source != "" {

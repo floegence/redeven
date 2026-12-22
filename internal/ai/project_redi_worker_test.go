@@ -131,6 +131,9 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 		}
 		if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
 			last.Store(text)
+			if switchModel && previous.Load() != "" && body["model"] != "gpt-5.1" {
+				t.Errorf("next user turn ignored role model %v", body["model"])
+			}
 			if switchModel && previous.Load() == "" && body["model"] != "gpt-5-mini" {
 				t.Errorf("unexpected coordinator model %v", body["model"])
 			}
@@ -195,9 +198,9 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 			t.Fatal(err)
 		}
 	}
-	apply("roles", projects.Change{Revision: 1, Name: "Developer", Soul: "Act as developer", WorkerAgents: []string{"redi"}})
+	apply("roles", projects.Change{Revision: 1, Name: "Developer", Soul: "Act as developer", WorkerAgents: []string{"redi"}, Models: &projects.RoleModels{Worker: "openai/gpt-5.1"}})
 	apply("repositories", projects.Change{Revision: 2, Name: "Repo", Path: repo})
-	policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "fixed", Worker: "redi"}, Concurrent: 1, WorkerModels: map[string]string{"redi": "openai/gpt-5.1"}}
+	policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "auto"}, Concurrent: 1}
 	apply("execution", projects.Change{Revision: 3, Execution: &policy})
 	if !command {
 		apply("materials", projects.Change{Revision: 4, Name: "Guide", Material: &projects.MaterialInput{Kind: "document", Text: "SELECTED_GUIDE"}})
@@ -329,7 +332,15 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	}
 	isolated(liveID)
 	if switchModel {
-		if err := svc.SetThreadModel(ctx, meta, source, "openai/gpt-5.1"); err != nil {
+		latest, err := store.Workspace(ctx, owner, project)
+		if err != nil {
+			close(release)
+			t.Fatal(err)
+		}
+		settings := latest.Roles[1].Models
+		settings.Chat = "openai/gpt-5.1"
+		settings.Worker = "openai/gpt-5-mini"
+		if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{Revision: latest.Project.Revision, RequestID: uuid.NewString(), Models: &settings}); err != nil {
 			close(release)
 			t.Fatal(err)
 		}
@@ -430,12 +441,16 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 		t.Fatal(err)
 	}
 	svc.Close()
-	policy.WorkerModels = nil
+
 	current, err := store.Workspace(ctx, owner, project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	apply("execution", projects.Change{Revision: current.Project.Revision, Execution: &policy})
+	changed := current.Roles[1].Models
+	changed.Worker = "openai/gpt-5-mini"
+	if _, err = store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: current.Project.Revision, Models: &changed}); err != nil {
+		t.Fatal(err)
+	}
 	restarted, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)
@@ -443,8 +458,21 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	svc = restarted
 	isolated(private)
 	previous.Store(attempt.ID)
+	if switchModel {
+		_, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread.ThreadID, ClientRequestID: uuid.NewString(), Model: "openai/gpt-5-mini", Input: RunInput{Text: "stale"}, Options: RunOptions{PermissionType: permission}})
+		if !errors.Is(err, ErrThreadModelConflict) {
+			t.Fatalf("stale role model assertion: %v", err)
+		}
+	}
 	calls.Store(0)
 	send()
+	if switchModel {
+		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(source))
+		v, err := svc.threadRuntime.View(ctx, identity.ThreadID(source))
+		if err != nil || v.Failure != nil {
+			t.Fatalf("follow-up admission: %v %+v", err, v.Failure)
+		}
+	}
 	for {
 		rows, err := store.WorkerAttempts(ctx, owner, project, item)
 		if err != nil || ctx.Err() != nil {

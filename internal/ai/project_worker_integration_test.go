@@ -104,7 +104,7 @@ fi`)
 	if _, err := store.Apply(ctx, owner, project, "repositories", "", projects.Change{Revision: 2, Name: "Core", Path: repo, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Apply(ctx, owner, project, "roles", "", projects.Change{Revision: 3, Name: "Writer", Soul: "PRIVATE_WRITER_PROFILE", WorkerAgents: []string{"claude_code", projects.NativeWorker}, RequestID: uuid.NewString()}); err != nil {
+	if _, err := store.Apply(ctx, owner, project, "roles", "", projects.Change{Revision: 3, Name: "Writer", Soul: "PRIVATE_WRITER_PROFILE", WorkerAgents: []string{"claude_code"}, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
 	workspace, err := store.Workspace(ctx, owner, project)
@@ -129,6 +129,11 @@ fi`)
 	if err != nil {
 		t.Fatal(err)
 	}
+	notesRequest := uuid.NewString()
+	if _, err := store.Apply(ctx, owner, project, "roles", "", projects.Change{Revision: 5, Name: "Notes", Soul: "PRIVATE_WRITER_PROFILE", WorkerAgents: []string{projects.NativeWorker}, RequestID: notesRequest}); err != nil {
+		t.Fatal(err)
+	}
+	notesRole := projects.CreatedRoleID(project, notesRequest)
 	manager, role, repository := workspace.Roles[0].ID, workspace.Roles[1].ID, workspace.Repositories[0].ID
 	clientRepo := workspace.Repositories[1].ID
 	writerRole := workspace.Roles[2].ID
@@ -142,7 +147,7 @@ fi`)
 				root = entry
 			case role:
 				item = entry
-			case writerRole:
+			case writerRole, notesRole:
 				if entry.RepositoryID == "" {
 					draft = entry
 				} else {
@@ -224,7 +229,7 @@ fi`)
 				return
 			}
 			if drafted.CompareAndSwap(false, true) {
-				writeEncodingIntegrationCall(writer, "role_delegate", "writer", fmt.Sprintf(`{"role_id":%q,"role_version":1,"request_id":"notes","goal":"Draft notes","acceptance_criteria":"Include checkout","parent_work_item_id":%q}`, writerRole, root.ID))
+				writeEncodingIntegrationCall(writer, "role_delegate", "writer", fmt.Sprintf(`{"role_id":%q,"role_version":1,"request_id":"notes","goal":"Draft notes","acceptance_criteria":"Include checkout","parent_work_item_id":%q}`, notesRole, root.ID))
 				return
 			}
 			if strings.Contains(text, "Specialist "+role+" assignment turn: completed") {
@@ -606,7 +611,7 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	}
 	ctx, cancel := context.WithTimeout(WithProjectScope(t.Context(), projectID, owner), 30*time.Second)
 	defer cancel()
-	if _, err = store.Apply(ctx, owner, projectID, "roles", "", projects.Change{Revision: 1, Name: "Developer", Soul: "Act as the project developer.", WorkerAgents: []string{workerID}, RequestID: uuid.NewString()}); err != nil {
+	if _, err = store.Apply(ctx, owner, projectID, "roles", "", projects.Change{Revision: 1, Name: "Developer", Soul: "Act as the project developer.", WorkerAgents: []string{workerID}, Models: &projects.RoleModels{Worker: map[string]string{"antigravity": "gateway/group/model-v3:fast"}[workerID]}, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = store.Apply(ctx, owner, projectID, "repositories", "", projects.Change{Revision: 2, Name: "Repository", Path: repo, RequestID: uuid.NewString()}); err != nil {
@@ -616,7 +621,7 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		t.Fatal(err)
 	}
 	if workerID == "antigravity" {
-		policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "fixed", Worker: workerID}, Concurrent: 1, WorkerModels: map[string]string{workerID: "gateway/group/model-v3:fast"}}
+		policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "auto"}, Concurrent: 1}
 		if _, err = store.Apply(ctx, owner, projectID, "execution", "", projects.Change{Revision: 4, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
 			t.Fatal(err)
 		}

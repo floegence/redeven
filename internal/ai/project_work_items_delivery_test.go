@@ -196,7 +196,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	})
 	var mu sync.Mutex
 	directRouting := !reviewed && agent == "codex"
-	byDescription := agent == "codex" && !clone
+	explicitAgent := agent == "codex" && !clone
 	stage := map[string]int{}
 	var interruptedID, followedItem, annotatedRun string
 	repoIDs := map[string]string{}
@@ -218,7 +218,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		done := func() { writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Fixture response.") }
 		checkDecision := func() {
-			for _, want := range []string{instruction, "active_runs", "development", "worker_agent_id", agent} {
+			for _, want := range []string{"active_runs", "development", "worker_agent_id", agent} {
 				if !strings.Contains(text, want) {
 					t.Errorf("missing role routing context %q", want)
 				}
@@ -240,7 +240,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					marker = markers[1]
 				}
 				args := map[string]string{"goal": marker, "acceptance_criteria": "CHECK_PASSED and isolation", "repository_id": repoIDs[marker]}
-				if byDescription {
+				if explicitAgent {
 					checkDecision()
 					args["worker_agent_id"] = agent
 				}
@@ -516,7 +516,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		return id
 	}
-	project := apply("", "create", projects.Change{Name: "Two repositories"})
+	project := apply("", "create", projects.Change{Name: "Two repositories", WorkerAgents: []string{agent}})
 	ctx = WithProjectScope(ctx, project, owner)
 	revision := int64(1)
 	if !reviewed {
@@ -560,18 +560,6 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if !reviewed {
 		role = ws.Roles[1].ID
 	}
-	policy := ws.Execution
-	if reviewed && !byDescription {
-		policy.Default = projects.WorkerPreference{Mode: "fixed", Worker: agent}
-	}
-	if byDescription {
-		pref := projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
-		if directRouting {
-			policy.Default = pref
-		} else {
-			policy.Roles[role] = pref
-		}
-	}
 	if !clone {
 		cli, err := resolveWorkerAgent(t.Context(), agent, opts.Shell, paths[0], opts.StateDir)
 		if err != nil {
@@ -588,8 +576,16 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		if !slices.Contains(models, workerModel) {
 			t.Fatal("test model missing from CLI catalog")
 		}
-		policy.WorkerModels = map[string]string{agent: workerModel}
-		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
+		for _, member := range ws.Roles {
+			if member.ID != role {
+				continue
+			}
+			models := member.Models
+			models.Worker = workerModel
+			if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{Revision: ws.Project.Revision, RequestID: uuid.NewString(), Models: &models}); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	for index, repo := range ws.Repositories {
 		repoIDs[markers[index]] = repo.ID
@@ -648,7 +644,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 							t.Fatalf("wrong scope: %+v", preview)
 						}
 						request = preview.ProjectDeliveryRequest
-						if byDescription && preview.Reason != "instruction" {
+						if explicitAgent && preview.Reason != "fixed" {
 							t.Fatal("wrong routing reason", preview.Reason)
 						}
 						if request.WorkerModel != workerModel || request.ModelID != "openai/gpt-5-mini" {
@@ -691,7 +687,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				if _, err := svc.BeginProjectDelivery(ctx, meta, project, request); !errors.Is(err, projects.ErrInvalid) {
 					t.Fatal("unreviewed request", err)
 				}
-				if byDescription {
+				if explicitAgent {
 					unpinned := request
 					unpinned.Workers = []string{agent, "opencode"}
 					if _, err := svc.PreviewChannelDelivery(ctx, meta, project, unpinned); !errors.Is(err, projects.ErrInvalid) {
@@ -699,7 +695,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					}
 				}
 				preview, err := svc.PreviewChannelDelivery(ctx, meta, project, request)
-				if byDescription && preview.Reason != "specified" {
+				if explicitAgent && preview.Reason != "fixed" {
 					t.Fatalf("channel choice: %q, %v", preview.Reason, err)
 				}
 				if err != nil || preview.Baseline == "" || preview.WorkerVersion == "" || !slices.Equal(preview.Workers, []string{agent}) {

@@ -14,13 +14,6 @@ import (
 
 const developmentChannel = "project-development:"
 
-// WorkerPinRequired lists the choices for an unattended grant before a task exists.
-type WorkerPinRequired struct {
-	Workers []string
-}
-
-func (*WorkerPinRequired) Error() string { return "choose one Worker for unattended development" }
-
 func developmentRequest(meta *session.Meta) string {
 	if meta == nil || !strings.HasPrefix(meta.ChannelID, developmentChannel) {
 		return ""
@@ -70,14 +63,14 @@ func (service *Service) PreviewDevelopment(ctx context.Context, meta *session.Me
 	if err := manager.store.CheckExecution(ctx, link.Owner, link.Project, role.ID, worker.ID); err != nil {
 		return empty, err
 	}
-	model, profile, err := service.projectAnswerModel(ctx)
+	model, profile, err := service.projectBackgroundModel(ctx, role.Models.Chat)
 	if err != nil {
 		return empty, err
 	}
 	if _, err := service.initResolvedProviderAdapter(model); err != nil {
 		return empty, ErrNotConfigured
 	}
-	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, WorkerModel: workspace.Execution.WorkerModel(worker.ID, model.ID), Version: worker.Version, Policy: workspace.Execution.Revision, RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
+	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, WorkerModel: workspace.Execution.WorkerModel(role.ID, worker.ID, model.ID), Version: worker.Version, Policy: workspace.Execution.RoleRevision(role.ID), RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
 }
 
 func (service *Service) BeginDevelopment(ctx context.Context, claim projects.DevelopmentJob) error {
@@ -92,7 +85,7 @@ func (service *Service) BeginDevelopment(ctx context.Context, claim projects.Dev
 		return projects.ErrConflict
 	}
 	grant := job.Grant
-	if _, current, err := service.projectAnswerModel(ctx); err != nil || current != grant.Profile {
+	if _, current, err := service.projectBackgroundModel(ctx, grant.Model); err != nil || current != grant.Profile {
 		return ErrNotConfigured
 	}
 	meta := &session.Meta{ChannelID: developmentChannel + job.Request, EndpointID: job.Owner.Environment, NamespacePublicID: job.Owner.Namespace, UserPublicID: "project-development", RestoredPersonalOwner: &job.Owner, CanRead: true, CanWrite: true, CanExecute: true}
@@ -122,7 +115,7 @@ func (service *Service) authorizeDevelopment(ctx context.Context, meta *session.
 	if err != nil {
 		return err
 	}
-	if _, current, err := service.projectAnswerModel(ctx); err != nil || current != job.Grant.Profile {
+	if _, current, err := service.projectBackgroundModel(ctx, job.Grant.Model); err != nil || current != job.Grant.Profile {
 		return ErrNotConfigured
 	}
 	return nil

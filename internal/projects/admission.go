@@ -13,6 +13,7 @@ import (
 type WaitingWorker struct {
 	ID     string `json:"work_id"`
 	Worker string `json:"worker_agent_id"`
+	Model  string `json:"worker_model,omitempty"`
 }
 
 type workerTicket struct {
@@ -65,6 +66,19 @@ func (store *Store) WaitWorkerSlot(ctx context.Context, owner session.PersonalDa
 	if err := store.ProjectExists(ctx, owner, request.ProjectID, false); err != nil {
 		return nil, err
 	}
+	// Capture an authorized choice before waiting. A later model-only edit must
+	// not retarget a queued assignment. Reservation still checks live grants.
+	if request.RouteRevision != nil && request.Predecessor == "" {
+		tx, err := store.db.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, err
+		}
+		err = checkWorkerModel(ctx, tx, request.ProjectID, request.RoleID, request.WorkerID, request.WorkerModel, request.WorkerModel)
+		tx.Rollback()
+		if err != nil {
+			return nil, err
+		}
+	}
 	gate := &store.admissions
 	gate.mu.Lock()
 	if len(gate.queue) >= 64 {
@@ -79,7 +93,7 @@ func (store *Store) WaitWorkerSlot(ctx context.Context, owner session.PersonalDa
 	}
 	wait, stop := context.WithTimeout(ctx, 90*time.Second)
 	defer stop()
-	ticket := &workerTicket{WaitingWorker: WaitingWorker{ID: request.ID, Worker: request.WorkerID}, owner: owner,
+	ticket := &workerTicket{WaitingWorker: WaitingWorker{ID: request.ID, Worker: request.WorkerID, Model: request.WorkerModel}, owner: owner,
 		project: request.ProjectID, role: request.RoleID, item: request.WorkItemID, predecessor: request.Predecessor,
 		thread: request.ThreadID, turn: turn, run: run, stop: stop}
 	gate.queue = append(gate.queue, ticket)

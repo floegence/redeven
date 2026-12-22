@@ -122,6 +122,14 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 	if !validOwner(owner) || w.ID == "" || turn == "" || run == "" || call == "" || version == "" || !withoutDirectory && !validRepoPath(cwd) {
 		return ErrInvalid
 	}
+	queued := false
+	if w.RouteRevision != nil && w.Predecessor == "" {
+		gate := &store.admissions
+		gate.mu.Lock()
+		ticket := gate.starting
+		queued = ticket != nil && ticket.owner == owner && ticket.project == w.ProjectID && ticket.role == w.RoleID && ticket.item == w.WorkItemID && ticket.ID == w.ID && ticket.Worker == w.WorkerID && ticket.Model == w.WorkerModel
+		gate.mu.Unlock()
+	}
 	tx, err := store.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -163,7 +171,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 	if blocked {
 		return ErrConflict
 	}
-	if err := reserveWorkerModel(ctx, tx, w); err != nil {
+	if err := reserveWorkerModel(ctx, tx, w, queued); err != nil {
 		return err
 	}
 	if withoutDirectory || w.Scratch {

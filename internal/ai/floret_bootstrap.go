@@ -239,6 +239,12 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	}
 	if effect != nil {
 		effect.turnKind = request.TurnKind
+		// Ordinary role input freezes its own model and reasoning at admission.
+		// Queue promotion must not read the new preference or the original thread default.
+		if pending.req.roleModelSelected {
+			effect.threadModelID = pending.req.Model
+			effect.threadReasoningSelectionJSON = ""
+		}
 	}
 	if effect != nil && effect.builder != nil {
 		// Canonical Retry may replay a released primitive call before the new
@@ -431,7 +437,7 @@ func (s *Service) resolveFloretEffectRequest(ctx context.Context, request flrunt
 		}
 	}
 	return floretEffectRequest{meta: meta, receipt: receipt, req: SendUserTurnRequest{
-		ClientRequestID: request.RequestKey, ThreadID: request.ThreadID.String(), Model: modelID,
+		ClientRequestID: request.RequestKey, ThreadID: request.ThreadID.String(), Model: modelID, roleModelSelected: execution.RoleModelSelected,
 		Input: canonicalInput, Options: options, SubmissionMode: submissionMode, TerminalShare: execution.TerminalShare, withoutTerminal: execution.WithoutTerminal,
 	}}, nil
 }

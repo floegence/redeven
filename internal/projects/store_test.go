@@ -130,7 +130,7 @@ func TestRoleGreetingMigratesWithoutChangingPinnedInstructions(t *testing.T) {
 	if _, err := store.Apply(ctx, owner, project, "roles", "", change); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec("DROP TABLE project_role_greetings; PRAGMA user_version=27"); err != nil {
+	if _, err := store.db.Exec("DROP TABLE project_role_models; DROP TABLE project_role_greetings; PRAGMA user_version=27"); err != nil {
 		t.Fatal(err)
 	}
 	store.Close()
@@ -490,7 +490,7 @@ func TestProjectStoreMigratesV1WithoutChangingExistingRecords(t *testing.T) {
 		t.Fatalf("migrated workspace = %+v, %v", workspace, err)
 	}
 	var version int
-	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 28 {
+	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 29 {
 		t.Fatalf("database version = %d, %v", version, err)
 	}
 }

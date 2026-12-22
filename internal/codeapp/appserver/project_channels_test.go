@@ -28,7 +28,7 @@ func newProjectChannelServer(t *testing.T) (*Server, string, projects.ChannelLin
 	t.Cleanup(func() { store.Close() })
 	meta := session.Meta{NamespacePublicID: "team", EndpointID: "local", UserPublicID: "member", CanRead: true, CanWrite: true, CanExecute: true}
 	owner := meta.PersonalOwner()
-	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Local"})
+	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Local", WorkerAgents: []string{"codex"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestProjectChannelSetupWithoutStartupConfiguration(t *testing.T) {
 	}
 	defer store.Close()
 	meta := session.Meta{NamespacePublicID: "team", EndpointID: "local", UserPublicID: "member", CanRead: true, CanWrite: true, CanExecute: true}
-	project, err := store.Apply(t.Context(), meta.PersonalOwner(), "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Local"})
+	project, err := store.Apply(t.Context(), meta.PersonalOwner(), "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Local", WorkerAgents: []string{"codex"}})
 	if err != nil {
 		t.Fatal(err)
 	}

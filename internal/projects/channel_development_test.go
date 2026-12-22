@@ -19,7 +19,7 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	}
 	defer func() { store.Close() }()
 	owner := session.PersonalDataOwner{Namespace: "team", Environment: "local", User: "developer"}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Delivery"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Delivery"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,9 +56,9 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := workspace.Execution
-	policy.WorkerModels = map[string]string{"codex": "fixture-worker"}
-	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{RequestID: uuid.NewString(), Revision: workspace.Project.Revision, Execution: &policy}); err != nil {
+	models := role.Models
+	models.Worker = "fixture-worker"
+	if _, err = store.Apply(ctx, owner, project, "roles", role.ID, Change{RequestID: uuid.NewString(), Revision: workspace.Project.Revision, Models: &models}); err != nil {
 		t.Fatal(err)
 	}
 	scope := DevelopmentScope{Policy: workspace.Project.Revision + 1, Repository: repo.ID, Baseline: strings.Repeat("a", 40), Worker: "codex", Version: "1", Model: "fixture/test", Profile: "profile", RoleVersion: role.Version}
@@ -175,6 +175,16 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	if err != nil || item.Scope == nil || item.Scope.Expires > nowUnixMilli() || item.WorkerModel != scope.WorkerModel {
 		t.Fatal("legacy delivery was lost or left active", item, err)
 	}
+	// An upgrade from schema 21 adds Redi to the old Codex grant. Resolve
+	// that ambiguity and explicitly authorize the retained Worker model.
+	latest, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Apply(ctx, owner, project, "roles", role.ID, Change{RequestID: uuid.NewString(), Revision: latest.Project.Revision, Models: &models}); err != nil {
+		t.Fatal(err)
+	}
+	scope.Policy = latest.Project.Revision + 1
 	if err := store.GrantDevelopment(ctx, link, scope, allowed); err != nil {
 		t.Fatal("new approval unavailable", err)
 	}

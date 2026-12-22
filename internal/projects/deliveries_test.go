@@ -21,7 +21,7 @@ func TestProjectDeliveryScopeMigrationAndEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Shop"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Shop"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,8 +55,8 @@ func TestProjectDeliveryScopeMigrationAndEvidence(t *testing.T) {
 	if err := store.ReserveWorker(ctx, owner, attempt, "turn", "run", "call", "v1", repo.Path); !errors.Is(err, ErrConflict) {
 		t.Fatal("legacy authorization reused", err)
 	}
-	policy := ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Concurrent: 8, WorkerModels: map[string]string{"codex": "fixture"}}
-	if _, err := store.Apply(ctx, owner, project, "execution", "", Change{Revision: 2, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
+	models := RoleModels{Agent: "codex", Worker: "fixture"}
+	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Revision: 2, RequestID: uuid.NewString(), Models: &models}); err != nil {
 		t.Fatal(err)
 	}
 	brief.WorkerModel = "fixture"
@@ -152,7 +152,7 @@ func TestProjectExpiredDeliveryRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "owner"}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Renew"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Renew"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +202,10 @@ func TestProjectExpiredDeliveryRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	// The v24 upgrade also granted Redi, so confirm the original agent before renewal.
+	if _, err = store.Apply(ctx, owner, project, "roles", role, Change{Revision: workspace.Project.Revision, RequestID: uuid.NewString(), Models: &RoleModels{Agent: "codex"}}); err != nil {
+		t.Fatal(err)
+	}
 	foreign := owner
 	foreign.User = "other"
 	if _, err = store.RenewDelivery(ctx, foreign, project, item.ID, run.ID, proof.Digest, 1); err == nil {
@@ -231,7 +235,7 @@ func TestProjectDeliveryMigrationAndAdmissionFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Bookshop"})
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{WorkerAgents: []string{"codex"}, RequestID: uuid.NewString(), Name: "Bookshop"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,6 +265,9 @@ func TestProjectDeliveryMigrationAndAdmissionFence(t *testing.T) {
 	t.Cleanup(func() { store.Close() })
 	if binding, found, err := store.Thread(ctx, owner, "planning"); err != nil || !found || binding.Delivery || len(binding.RoleWorkers) < 2 {
 		t.Fatal(binding, err)
+	}
+	if _, err = store.Apply(ctx, owner, project, "roles", role, Change{Revision: workspace.Project.Revision, RequestID: uuid.NewString(), Models: &RoleModels{Agent: "codex"}}); err != nil {
+		t.Fatal(err)
 	}
 	brief := Delivery{Goal: "Prevent duplicates", Criteria: "Test passes", Repository: repo.ID, Workers: []string{"codex"}}
 	request := bindTestThread(t, WithDelivery(ctx, brief), store, owner, project, role, 1, "delivery")

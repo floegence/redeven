@@ -1,21 +1,28 @@
-import { createEffect, createMemo, createSignal, createUniqueId, For, on, onCleanup, Show } from 'solid-js';
-import { Checkbox } from '@floegence/floe-webapp-core/ui';
-import { ChevronDown, Users } from 'lucide-solid';
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js';
+import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { useI18n } from '../i18n';
-import { projectExecution } from '../i18n/locales/projectExecution';
+import { projectExecution, roleModelText } from '../i18n/locales/projectExecution';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ProjectSelect } from './ProjectChrome';
-import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
-import { developmentWorkers, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+import { ProjectWorkerMark } from './ProjectIdentity';
+import { catalog, developmentWorkers, projectWorkerName, workerDetail, type Choice } from './ProjectRoleExtensions';
 
-type Role = ProjectRoleIdentity & RoleExtensions;
+export type RoleModels = {chat_model_id: string; worker_agent_id: string; worker_model: string; revision: number};
+export const emptyRoleModels = (agent = 'redi'): RoleModels => ({chat_model_id:'', worker_agent_id:agent, worker_model:'', revision:0});
+export function roleModels(role?: { models?: RoleModels; worker_agents?: string[] }) {
+  return role?.models ?? emptyRoleModels(!role ? 'redi' : role.worker_agents?.length === 1 ? role.worker_agents[0] : '');
+}
+const editAgent = ':change-agent';
 
-function WorkerModelSelect(props: {
+export function WorkerModelSelect(props: {
   project: string; worker: string; model?: string; disabled: boolean; available: boolean;
+  explicit?: boolean; chat?: boolean; quick?: (trigger: HTMLButtonElement) => void; initial?: string;
   change: (model: string) => void;
 }) {
   const i18n = useI18n();
   const labels = () => projectExecution[i18n.locale()];
+  const copy = () => roleModelText[i18n.locale()];
+  let control: HTMLButtonElement | undefined;
   const [models, setModels] = createSignal<string[]>();
   const [loading, setLoading] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
@@ -35,12 +42,14 @@ function WorkerModelSelect(props: {
     const custom = query().trim();
     // Keep an explicit alias usable even when the SDK only lists model families.
     const alias = props.available && claude() && custom.length <= 256 && /^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*(?:\[[A-Za-z0-9]+\])?$/.test(custom);
-    return [
-      { value: '', label: props.worker === 'redi' ? labels().followRole : labels().agentDefault },
+    const choices = [
+      ...(props.worker !== 'redi' && !props.chat && !props.explicit ? [{ value:'', label:labels().agentDefault }] : []),
       ...(selected && !ids.includes(selected) ? [{ value: selected, label: selected, disabled: true }] : []),
       ...ids.map(id => ({ value: id, label: id })),
       ...(alias && selected !== custom && !ids.includes(custom) ? [{ value: custom, label: custom, description: labels().modelAlias }] : []),
     ];
+    const options = choices.map(item => ({...item, label:props.quick && item.value === (selected ?? '') ? projectWorkerName(props.worker)+' · '+item.label : item.label, keywords:[item.value]}));
+    return props.quick ? [...options, {value:editAgent,label:copy().change}] : options;
   });
   let request: AbortController | undefined;
   function reset() {
@@ -50,6 +59,7 @@ function WorkerModelSelect(props: {
     setFailed(false);
     setLoading(false);
   }
+  createEffect(on(() => [props.project, props.worker], () => {reset(); setQuery('');}, {defer:true}));
   // A saved choice lets the picker open while CLI detection is still pending.
   createEffect(on([ready, open], ([available, visible]) => {
     if (!available) reset();
@@ -64,7 +74,7 @@ function WorkerModelSelect(props: {
     const { signal } = request;
     try {
       const result = await fetchSessionJSON<{ models: string[] }>(
-        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/models`,
+        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/model-options`,
         { method: 'POST', headers: { 'X-Redeven-Project-ID': props.project }, signal },
       );
       if (!signal.aborted) setModels(result.models);
@@ -74,74 +84,73 @@ function WorkerModelSelect(props: {
       if (!signal.aborted) setLoading(false);
     }
   }
-  return <div class="pr-worker-picker">
-    <ProjectSelect ariaLabel={projectWorkerName(props.worker) + ' · ' + labels().models} value={props.model ?? ''} options={options()}
+  return <div class="pr-worker-picker" classList={{'pr-quick-model':!!props.quick}}>
+    <Show when={props.quick}><span class="pr-worker-glyph"><ProjectWorkerMark agent={props.worker} /></span></Show>
+    <ProjectSelect ref={el=>{control=el as HTMLButtonElement;}} zIndex={props.quick ? undefined : ENV_APP_FLOATING_LAYER.productModal + 2}
+      ariaLabel={props.chat ? copy().chat : projectWorkerName(props.worker)+' · '+copy().worker}
+      placeholder={props.quick ? projectWorkerName(props.worker)+' · '+(props.initial || copy().choose) : props.initial || copy().choose} value={props.model ?? ''} options={options()}
       disabled={props.disabled || !props.available && !props.model} loading={loading()}
       error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
       search={{ label: labels().searchModels, placeholder: claude() ? labels().modelAlias : labels().searchModels }}
       onQueryChange={setQuery} onOpenChange={value => { setQuery(''); setOpen(value); }}
-      onChange={props.change} renderOption={option => <span class="pr-model-id">{option.label}<Show when={option.description}><small>{option.description}</small></Show></span>} />
+      onChange={value => { if(value===editAgent && control) props.quick?.(control); else if(value!==editAgent) props.change(value); }}
+      renderOption={option => <span class="pr-model-id">{option.value===editAgent ? option.label : option.value || option.label}<Show when={option.description}><small>{option.description}</small></Show></span>} />
   </div>;
 }
 
-export function ProjectWorkerCatalog(props: {
-  project: string; roles: Role[]; workers?: Choice[]; models?: Record<string, string>;
-  disabled: boolean; writable: boolean; change: (worker: string, model: string) => void;
-  setAccess: (role: string, workers: string[]) => Promise<boolean>;
+export function RoleModelFields(props: {
+  project:string; value:RoleModels; original?:RoleModels; current?:string; locked?:string; disabled:boolean;
+  change:(next:RoleModels)=>void;
 }) {
-  const i18n = useI18n();
-  const labels = () => projectExecution[i18n.locale()];
-  const roleName = useProjectRoleName();
-  const [expanded, expand] = createSignal<string>();
-  return <div class="pr-dispatch-list"><For each={developmentWorkers}>{id => {
-    const name = projectWorkerName(id);
-    const panel = createUniqueId();
-    const open = () => expanded() === id;
-    const mounted = createMemo(seen => seen || open(), false);
-    const profile = () => props.workers?.find(item => item.id === id);
-    const installed = () => profile()?.available && profile()?.task_mode === 'development';
-    const status = () => {
-      const item = profile();
-      if (!item) return i18n.t('terminal.programNotChecked');
-      if (installed() && id === 'redi') return labels().builtin;
-      if (installed()) return i18n.t('terminal.programInstalled');
-      if (item.reason === 'not_installed') return i18n.t('terminal.programNotInstalled');
-      return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
-    };
-    const granted = (role: Role) => !!role.worker_agents?.includes(id);
-    const count = createMemo(() => props.roles.filter(granted).length);
-    function toggle(role: Role, checked: boolean) {
-      if (props.disabled || checked === granted(role) || checked && !installed()) return;
-      const current = role.worker_agents ?? [];
-      void props.setAccess(role.id, checked ? [...current, id] : current.filter(worker => worker !== id));
-    }
-    return <div class="pr-dispatch pr-worker-entry">
-      <div class="pr-worker-model">
-        <div class="pr-worker-info">
-          <span class="pr-dispatch-source"><ProjectWorkerMark agent={id} />{name}</span>
-          <span class="pr-worker-install" data-installed={!!installed()} title={id === 'redi' ? undefined : profile()?.version}>{status()}</span>
-        </div>
-        <button type="button" class="pr-worker-access" aria-expanded={open()} aria-controls={panel}
-          aria-label={name + ' · ' + labels().access + ' · ' + (count() || labels().noAccess)} onClick={() => expand(open() ? undefined : id)}>
-          <Users size={14} aria-hidden="true" />{count() ? labels().access + ' ' + count() : labels().noAccess}<ChevronDown size={13} aria-hidden="true" />
-        </button>
-        <WorkerModelSelect project={props.project} worker={id} model={props.models?.[id]} available={!!installed() && count() > 0}
-          disabled={props.disabled} change={model => props.change(id, model)} />
-      </div>
-      <div class="pr-dispatch-options" data-open={open()} inert={!open()} aria-hidden={!open()} id={panel}>
-        <div><Show when={mounted()}><fieldset class="pr-worker-roles" disabled={props.disabled}>
-          <legend class="sr-only">{name} · {labels().access}</legend>
-          <Show when={id === 'redi'}><p>{labels().rediScope}</p></Show>
-          <For each={props.roles}>{role => {
-            const control = createUniqueId();
-            return <div class="pr-choice">
-              <label for={control}><RoleMark manager={role.manager} avatar={role.avatar} />{roleName(role)}</label>
-              <Checkbox id={control} checked={granted(role)} disabled={props.disabled || !installed() && !granted(role)} onChange={value => toggle(role, value)} />
-            </div>;
-          }}</For>
-          <Show when={props.writable}><p>{labels().accessHint}</p></Show>
-        </fieldset></Show></div>
-      </div>
-    </div>;
-  }}</For></div>;
+  const i18n=useI18n();
+  const copy=()=>roleModelText[i18n.locale()];
+  const labels=()=>projectExecution[i18n.locale()];
+  const [agents,setAgents]=createSignal<Choice[]>();
+  const [attempt,retry]=createSignal(0);
+  const [failed,fail]=createSignal(false);
+  const worker=()=>props.value.worker_agent_id;
+  const profile=(id:string)=>agents()?.find(item=>item.id===id);
+  const available=(id:string)=>id==='redi'||!!profile(id)?.available && profile(id)?.task_mode==='development';
+  createEffect(()=>{
+    attempt();
+    const controller=new AbortController();onCleanup(()=>controller.abort());
+    fail(false);
+    void catalog('worker_agents',props.project,controller.signal).then(result=>{if(!controller.signal.aborted)setAgents(result);})
+      .catch(()=>{if(!controller.signal.aborted)fail(true);});
+  });
+  const options=createMemo(()=>[
+    ...developmentWorkers.map(id=>{
+      const item=profile(id);
+      const detail=item && workerDetail(item);
+      return {value:id,label:projectWorkerName(id),disabled:!available(id)||!!props.locked && id!==props.locked,
+        description:id==='redi'?labels().builtin:detail?i18n.t(detail):item?.version};
+    }),
+    {value:'',label:copy().none},
+  ]);
+  function selectAgent(agent:string){
+    if(worker()===agent)return;
+    const model=agent===props.original?.worker_agent_id?props.original.worker_model:agent==='redi'?props.value.chat_model_id||props.current||'':'';
+    props.change({...props.value,worker_agent_id:agent,worker_model:model});
+  }
+  return <section class="pr-model-fields">
+    <div><span>{copy().chat}</span><WorkerModelSelect chat project={props.project} worker="redi" available disabled={props.disabled}
+      model={props.value.chat_model_id} initial={props.current||copy().current} change={chat=>props.change({...props.value,chat_model_id:chat,
+        worker_model:worker()==='redi'&&!props.value.worker_model?props.value.chat_model_id||props.current||chat:props.value.worker_model})}/></div>
+    <div class="pr-model-pair">
+      <div><span>{copy().agent}</span><div class="pr-worker-picker">
+        <Show when={worker()}><span class="pr-worker-glyph"><ProjectWorkerMark agent={worker()}/></span></Show>
+        <ProjectSelect ariaLabel={copy().agent} zIndex={ENV_APP_FLOATING_LAYER.productModal+2} value={worker()} options={options()}
+          disabled={props.disabled} loading={!agents()&&!failed()} error={failed()?i18n.t('projectRole.unavailable'):undefined}
+          onRetry={()=>retry(v=>v+1)} onChange={selectAgent}
+          renderOption={item=><span class="pr-agent-option"><Show when={item.value}><ProjectWorkerMark agent={item.value}/></Show>{item.label}<small>{item.description}</small></span>}/>
+      </div></div>
+      <Show when={worker()} keyed>{id=><div class="pr-worker-field"><span>{copy().worker}</span>
+        <WorkerModelSelect project={props.project} worker={id} explicit={id!==props.original?.worker_agent_id} available={available(id)} disabled={props.disabled}
+          initial={id==='redi'?props.value.chat_model_id||props.current||copy().current:undefined}
+          model={props.value.worker_model} change={model=>props.change({...props.value,worker_model:model})}/>
+      </div>}</Show>
+    </div>
+    <Show when={worker()}><p>{worker()==='redi'?labels().rediScope:i18n.t('projectReview.cliIdentity')+' '+i18n.t('projectRole.nativeAccess')}</p></Show>
+    <Show when={props.original && props.original.worker_agent_id!==worker() && worker()}><p role="status">{copy().changed}</p></Show>
+  </section>;
 }

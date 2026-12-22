@@ -80,12 +80,12 @@ function flowerAdapter(options: Parameters<typeof createEnvLocalFlowerSurfaceAda
   };
 }
 
-function mount(withManager = false, managerWorkers = ['codex','pi'], dark = false) {
+function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
   const {project, roles, works, summaries, task} = fixture;
   const north = {...project,id:'north',name:'Northline',description:'Service catalog and deployment tools.',archived:false};
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
-  const manager = {id:'manager', name:'Manager Redi', version:1, soul:'Coordinate this project.', manager:true, worker_agents:managerWorkers};
+  const manager = {id:'manager', name:'Manager Redi', version:1, soul:'Coordinate this project.', manager:true, worker_agents:managerWorkers, models:{worker_agent_id:managerWorkers.length===1 ? managerWorkers[0] : '',worker_model:'',chat_model_id:'',revision:1}};
   const state = {project,roles:withManager ? [manager,...roles] : roles,execution:fixture.execution,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
   let created: typeof project | undefined;
   const directories: typeof state.repositories = [];
@@ -158,8 +158,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
             if (action.action==='accounts') {data=[{id:'known',label:'@reader',platform:'github'}];break;}
             if (action.action==='preview_development') {
               if (action.development.repository_id==='core') return Response.json({ok:false,error_code:'repository'},{status:422});
-              if (!action.development.worker) { data={worker_choices:['codex']};break; }
-              expect(action.development).toEqual({repository_id:'mobile',worker:'codex'});data=approved;break;
+              expect(action.development).toEqual({repository_id:'mobile'});data=approved;break;
             }
             if (action.action==='enable_development') {
               expect(action.native_permissions).toBe(true);
@@ -316,22 +315,24 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
       case `${api}/atlas/roles/manager`: {
         expect(init?.method).toBe('PATCH');
         const body = JSON.parse(String(init?.body));
-        expect(body).toMatchObject({revision:project.revision,name:manager.name,soul:manager.soul});
-        expect(body.skills).toBeUndefined();
-        expect(body.agent_plugins).toBeUndefined();
-        expect(body.mcp_connections).toBeUndefined();
-        manager.worker_agents = body.worker_agents;
-        manager.version++;
+        expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
+        expect(body).toMatchObject({revision:project.revision,models:{revision:manager.models.revision}});
+        if (body.worker_agents) {
+          expect(body.worker_agents.length).toBeLessThanOrEqual(1);
+          manager.worker_agents = body.worker_agents;
+          manager.version++;
+        } else expect(body.name).toBeUndefined();
+        manager.models = {...body.models,revision:project.revision+1};
         state.roles = [{...manager},...roles];
         project.revision++;
         data = {id:manager.id};
         break;
       }
-      case `${api}/atlas/workers/redi/models`:
-      case `${api}/atlas/workers/codex/models`:
-      case `${api}/atlas/workers/claude_code/models`:
-      case `${api}/atlas/workers/antigravity/models`:
-      case `${api}/atlas/workers/pi/models`: {
+      case `${api}/atlas/workers/redi/model-options`:
+      case `${api}/atlas/workers/codex/model-options`:
+      case `${api}/atlas/workers/claude_code/model-options`:
+      case `${api}/atlas/workers/antigravity/model-options`:
+      case `${api}/atlas/workers/pi/model-options`: {
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
         fixture.modelQueries.push(String(input));
@@ -407,288 +408,96 @@ async function capture(host: HTMLElement) {
   await page.screenshot({element:host});
 }
 
-it('explains who delegates development and saves separate manager and specialist Workers', async () => {
-  await page.viewport(1560,1100);
-  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+it('saves independent models for roles sharing one Worker and only loads options on demand', async () => {
+  await page.viewport(1560,1000);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
-  Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
+  Object.assign(fixture.roles[1], {worker_agents:['codex'], models:{worker_agent_id:'codex',worker_model:'fixture-a',chat_model_id:'studio/worker',revision:1}});
   const host = mount(true);
   await openWorkerSettings(host);
-  await expect.element(page.getByRole('heading',{name:'任务 Worker 委派'})).toBeVisible();
-  await expect.element(page.getByText(/不会改变对话模型/)).toBeVisible();
-  const manager = page.getByRole('combobox',{name:'管理员Redi · 任务 Worker Agent'});
-  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
+  const manager = page.getByRole('button',{name:'编辑角色 · 管理员Redi'});
+  const specialist = page.getByRole('button',{name:'编辑角色 · 移动端工程师'});
+  await expect.element(specialist).toHaveTextContent('fixture-a');
   await manager.click();
-  await expect.element(page.getByRole('option',{name:'OpenCode'})).not.toBeInTheDocument();
-  await page.getByRole('option',{name:'Codex'}).click();
-  await specialist.click();
-  await page.getByRole('option',{name:'OpenCode'}).click();
-  await page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'固定使用'}).click();
-  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(manager).toHaveTextContent('Codex');
-  await expect.element(specialist).toHaveTextContent('OpenCode');
-  await expect.element(page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'固定使用'})).toHaveAttribute('aria-checked','true');
-  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
-  await project.click();
-  await page.getByRole('option',{name:'Pi',exact:false}).click();
-  const mode = page.getByRole('radiogroup',{name:'项目默认 · Pi'});
-  await mode.getByRole('radio',{name:'优先使用'}).click();
-  await userEvent.keyboard('{ArrowRight}');
-  await expect.element(mode.getByRole('radio',{name:'固定使用'})).toHaveFocus();
-  await expect.element(page.getByText(/委派策略将被清除/)).toBeVisible();
-  await expect.element(page.getByText('此角色未启用该 Worker。')).toBeVisible();
-  await expect.element(specialist).not.toBeInTheDocument();
-  await userEvent.keyboard('{Home}');
-  await expect.element(specialist).toHaveTextContent('OpenCode');
-  await page.getByRole('button',{name:'取消',exact:true}).click();
-  await expect.element(project).toHaveTextContent('运行任务最少优先');
-  await expect.element(page.getByText(/任务数相同时，按 Codex、OpenCode、Pi/)).toBeVisible();
-  await project.click();
-  await page.getByRole('option',{name:'Codex'}).click();
-  await page.getByRole('radiogroup',{name:'项目默认 · Codex'}).getByRole('radio',{name:'固定使用'}).click();
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(3);
-  await expect.element(page.getByText(/委派策略将被清除/)).not.toBeInTheDocument();
-  await expect.element(specialist).not.toBeInTheDocument();
-  await expect.element(page.getByRole('button',{name:'编辑角色 · 系统架构师'})).toBeVisible();
-  expect(fixture.launches).toHaveLength(0);
-},30000);
-
-it('lets the user turn off default Redi Worker access and select its model independently', async () => {
-  await page.viewport(1360,1120);
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  const host = mount(true, ['codex','pi','redi']);
-  await openWorkerSettings(host);
-  const first = host.querySelector<HTMLElement>('.pr-worker-entry')!;
-  await expect.element(first).toHaveTextContent('内置');
-  const picker = page.getByRole('combobox',{name:'Redi Worker · 任务 Worker 模型'});
-  await expect.element(picker).toBeEnabled();
-  await page.getByRole('button',{name:/Redi Worker · 角色授权/}).click();
-  const access = page.getByRole('group',{name:'Redi Worker · 角色授权'});
-  const manager = access.getByRole('checkbox',{name:'管理员Redi'});
-  await expect.element(manager).toBeChecked();
-  await access.getByText('管理员Redi').click();
-  await expect.element(manager).not.toBeChecked();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await expect.element(picker).toBeDisabled();
-  const grants = page.getByRole('button',{name:/Redi Worker · 角色授权/});
-  await grants.click();
-  await expect.element(grants).toHaveAttribute('aria-expanded','false');
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(picker).toBeDisabled();
-  await grants.click();
-  await expect.element(manager).not.toBeChecked();
-  await access.getByText('管理员Redi').click();
-  await expect.element(manager).toBeChecked();
-  await expect.element(picker).toHaveTextContent('跟随委派角色');
-  await capture(first);
-  await picker.click();
-  await page.getByRole('option',{name:'studio/worker'}).click();
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(4);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(picker).toHaveTextContent('studio/worker');
-  await page.getByRole('combobox',{name:'管理员Redi · 任务 Worker Agent'}).click();
-  await expect.element(page.getByRole('option',{name:/Redi Worker/})).toBeVisible();
-  expect(fixture.launches).toHaveLength(0);
-},30000);
-
-it('loads task Worker models on demand and explains native access', async () => {
-  await page.viewport(1380,1120);
-  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  const host = mount(true);
-  await openWorkerSettings(host);
-  const codex = page.getByRole('combobox',{name:'Codex · 任务 Worker 模型'});
-  const pi = page.getByRole('combobox',{name:'Pi · 任务 Worker 模型'});
-  await expect.element(codex).toHaveTextContent('Agent 默认模型');
-  await expect.element(host.querySelector<HTMLElement>('.pr-settings')!).toHaveTextContent('工作目录外的文件');
+  const dialog = page.getByRole('dialog',{name:'编辑角色'});
+  await expect.element(dialog.getByRole('combobox',{name:'Worker Agent'})).toHaveTextContent('Codex');
   expect(fixture.modelQueries).toHaveLength(0);
-  await codex.click();
+  await dialog.getByRole('combobox',{name:'对话模型'}).click();
+  await page.getByRole('option',{name:'studio/research'}).click();
+  await dialog.getByRole('combobox',{name:'Codex · 执行模型'}).click();
   await page.getByRole('option',{name:'fixture-b'}).click();
-  await expect.element(codex).toHaveTextContent('fixture-b');
-  await expect.element(pi).toHaveTextContent('Agent 默认模型');
+  await capture(dialog.element() as HTMLElement);
+  await dialog.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(manager).toHaveTextContent('studio/research');
+  await expect.element(manager).toHaveTextContent('fixture-b');
+  await expect.element(specialist).toHaveTextContent('fixture-a');
+  expect(fixture.modelQueries).toHaveLength(2);
   await capture(host.querySelector<HTMLElement>('.pr-settings')!);
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(codex).toHaveTextContent('fixture-b');
-  await expect.element(page.getByRole('combobox',{name:'管理员Redi · 任务 Worker Agent'})).toHaveTextContent('跟随项目');
-  expect(fixture.modelQueries).toHaveLength(1);
-  await pi.click();
-  await expect.element(page.getByText('无法获取模型列表')).toBeVisible();
-  await page.getByRole('button',{name:/重试|Retry/}).click();
-  await expect.element(page.getByText('此 Agent 未返回模型')).toBeVisible();
-  expect(fixture.modelQueries).toHaveLength(3);
-  await userEvent.keyboard('{Escape}');
-  await codex.click();
-  await page.getByRole('option',{name:'Agent 默认模型'}).click();
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(3);
-  await expect.element(codex).toHaveTextContent('Agent 默认模型');
   expect(fixture.launches).toHaveLength(0);
-},30000);
+});
 
-it('manages role access in settings for an existing project without an Antigravity grant', async () => {
-  await page.viewport(1380,1120);
-  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+it('switches chat and Worker models from the composer without losing the draft or changing global preferences', async () => {
+  await page.viewport(1560,940);
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const settings = await adapter(true).loadSettings();
+  const profile = settings.model_profile!;
+  const two = withModelDirectoryFixture({...settings,model_profile:{...profile,providers:[{...profile.providers[0],models:[...profile.providers[0].models,{model_name:'gpt-5-mini',context_window:400000,input_modalities:['text']}]}]}});
+  const global = vi.fn();
+  fixture.conversation = {loadSettings:async()=>two,loadModelDirectory:async()=>two.model_directory!,setThreadModel:global};
+  const host = mount(true);
+  const worker = page.getByRole('combobox',{name:'Codex · 执行模型'});
+  await expect.element(worker).toBeVisible();
+  const input = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
+  await input.fill('保留输入中的需求');
+  await worker.click();
+  await page.getByRole('option',{name:'fixture-b'}).click();
+  await expect.element(worker).toHaveTextContent('fixture-b');
+  await expect.poll(()=>fixture.project.revision).toBe(2);
+  const trigger = page.elementLocator(host.querySelector<HTMLButtonElement>('button.flower-model-reasoning-model-trigger')!);
+  await trigger.click();
+  const mini = () => Array.from(document.querySelectorAll<HTMLButtonElement>('.flower-model-menu-item')).find(item=>item.title.includes('gpt-5-mini'));
+  await expect.poll(()=>!!mini()).toBe(true);
+  await page.elementLocator(mini()!).click();
+  await expect.poll(()=>fixture.project.revision).toBe(3);
+  await expect.element(trigger).toHaveTextContent('gpt-5-mini');
+  await expect.element(input).toHaveValue('保留输入中的需求');
+  await expect.element(worker).toHaveTextContent('fixture-b');
+  expect(global).not.toHaveBeenCalled();
+  expect(fixture.launches).toHaveLength(0);
+  await capture(host);
+});
+
+it('keeps a legacy role unbound until a single Agent and its model are confirmed', async () => {
+  await page.viewport(1400,950);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   fixture.unavailable = true;
-  const host = mount(true);
+  const host = mount(true,['codex','pi']);
   await openWorkerSettings(host);
-  const settings = host.querySelector<HTMLElement>('.pr-settings')!;
-  const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
-  const group = page.getByRole('group',{name:'Antigravity CLI · 角色授权'});
-  const manager = group.getByRole('checkbox',{name:'管理员Redi'});
-  await expect.element(agy).toBeDisabled();
-  await expect.element(settings).toHaveTextContent('未安装');
-  expect(settings.querySelectorAll('.pr-worker-entry')).toHaveLength(6);
-  await page.getByRole('button',{name:'OpenCode · 角色授权 · 未授权'}).click();
-  await expect.element(page.getByRole('group',{name:'OpenCode · 角色授权'}).getByRole('checkbox',{name:'管理员Redi'})).toBeDisabled();
-  await page.getByRole('button',{name:'Antigravity CLI · 角色授权 · 未授权'}).click();
-  await expect.element(manager).not.toBeChecked();
-  await group.getByText('管理员Redi').click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await expect.element(manager).toBeChecked();
-  await expect.element(agy).toBeEnabled();
-  await expect.element(page.getByRole('combobox',{name:'Codex · 任务 Worker 模型'})).toBeEnabled();
-  expect(fixture.modelQueries).toHaveLength(0);
-  await capture(settings.querySelector<HTMLElement>('.pr-worker-entry:last-child')!);
-  await agy.click();
-  await expect.element(page.getByText(/agy models/)).toBeVisible();
-  await page.getByRole('button',{name:/重试|Retry/}).click();
-  await page.getByRole('option',{name:'fixture-b'}).click();
-  await page.getByRole('button',{name:'取消',exact:true}).click();
-  await group.getByText('管理员Redi').click();
-  await expect.poll(() => fixture.project.revision).toBe(3);
-  await expect.element(agy).toBeDisabled();
-  await expect.element(manager).not.toBeChecked();
-  expect(fixture.modelQueries).toHaveLength(2);
-  expect(fixture.launches).toHaveLength(0);
-},30000);
-
-it('loads a saved Antigravity model when the picker opens before CLI detection finishes', async () => {
-  await page.viewport(1380,1120);
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  let ready!: () => void;
-  fixture.waitForWorkers = new Promise<void>(resolve => { ready = resolve; });
-  fixture.execution = {default:{mode:'auto'},roles:{},concurrent:8,per_day:0,worker_models:{antigravity:'gateway/group/model-v3:fast'}};
-  Object.assign(fixture.roles[1], {worker_agents:['antigravity']});
-  const host = mount(true);
-  await openWorkerSettings(host);
-  await page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'}).click();
-  expect(fixture.modelQueries).toHaveLength(0);
-  ready();
-  await expect.element(page.getByRole('option',{name:'gateway/group/model-v3:fast'})).toBeEnabled();
-  expect(fixture.modelQueries).toEqual([expect.stringMatching(/antigravity\/models$/)]);
-},30000);
-
-it('keeps Antigravity CLI and Claude Code choices and models separate', async () => {
-  await page.viewport(1380,1120);
-  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  Object.assign(fixture.roles[1], {worker_agents:['claude_code','antigravity']});
-  const host = mount(true);
-  await openWorkerSettings(host);
-  const save = page.getByRole('button',{name:'保存',exact:true});
-  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
-  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
-  const claude = page.getByRole('combobox',{name:'Claude Code · 任务 Worker 模型'});
-  const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
-  await project.click();
-  await page.getByRole('option',{name:'Antigravity CLI'}).click();
-  await specialist.click();
-  await page.getByRole('option',{name:'Claude Code'}).click();
-  await page.getByRole('radiogroup',{name:'移动端工程师 · Claude Code'}).getByRole('radio',{name:'固定使用'}).click();
-  expect(fixture.modelQueries).toHaveLength(0);
-  await claude.click();
-  await page.getByRole('option',{name:'sonnet[1m]'}).click();
-  await agy.click();
+  const manager = page.getByRole('button',{name:'编辑角色 · 管理员Redi'});
+  await expect.element(manager).toHaveTextContent('选择 Worker');
+  await manager.click();
+  const dialog = page.getByRole('dialog',{name:'编辑角色'});
+  const agent = dialog.getByRole('combobox',{name:'Worker Agent'});
+  const save = dialog.getByRole('button',{name:'保存',exact:true});
+  await agent.click();
+  await page.getByRole('option',{name:/Antigravity CLI/}).click();
+  await expect.element(save).toBeDisabled();
+  await dialog.getByRole('combobox',{name:/Antigravity CLI · 执行模型/}).click();
+  await page.getByRole('button',{name:/重试/}).click();
   await page.getByRole('option',{name:'fixture-a'}).click();
-  expect(fixture.modelQueries).toEqual([expect.stringContaining('/claude_code/models'),expect.stringContaining('/antigravity/models')]);
-  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
+  await agent.click();
+  await page.getByRole('option',{name:/Claude Code/}).click();
+  await expect.element(save).toBeDisabled();
+  await dialog.getByRole('combobox',{name:/Claude Code · 执行模型/}).click();
+  await page.getByRole('option',{name:'sonnet[1m]'}).click();
   await save.click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(project).toHaveTextContent('Antigravity CLI');
-  await expect.element(specialist).toHaveTextContent('Claude Code');
-  await expect.element(agy).toHaveTextContent('fixture-a');
-  await expect.element(claude).toHaveTextContent('sonnet[1m]');
-  await claude.click();
-  await page.getByRole('option',{name:'Agent 默认模型'}).click();
-  await save.click();
-  await expect.poll(() => fixture.project.revision).toBe(3);
-  await expect.element(claude).toHaveTextContent('Agent 默认模型');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(manager).toHaveTextContent('Claude Code · sonnet[1m]');
   expect(fixture.launches).toHaveLength(0);
-},30000);
-
-it('routes new tasks by description at project and role level without touching chat models', async () => {
-  await page.viewport(1560,1100);
-  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
-  const host = mount(true);
-  await openWorkerSettings(host);
-  const manager = page.getByRole('combobox',{name:'管理员Redi · 任务 Worker Agent'});
-  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
-  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
-  const save = page.getByRole('button',{name:'保存',exact:true});
-  const select = page.getByRole('option',{name:'按描述选择',exact:true});
-  const description = page.getByRole('textbox',{name:'项目默认 · 按描述选择'});
-  const override = page.getByRole('textbox',{name:'移动端工程师 · 按描述选择'});
-  await project.click();
-  await select.click();
-  await expect.element(save).toBeDisabled();
-  await expect.element(manager).toHaveTextContent('跟随项目 · 按描述选择');
-  await description.fill('   ');
-  await expect.element(save).toBeDisabled();
-  await description.fill('🌲'.repeat(281));
-  await expect.element(page.getByText(/请输入 1 至 280/)).toBeVisible();
-  await expect.element(save).toBeDisabled();
-  await description.fill('🌲'.repeat(280));
-  await expect.element(save).toBeEnabled();
-  const text = '界面任务优先用 OpenCode，其他任务用 Codex。';
-  await description.fill(text);
-  await project.click();
-  await page.getByRole('option',{name:'运行任务最少优先'}).click();
-  await project.click();
-  await select.click();
-  await expect.element(description).toHaveValue(text);
-  await specialist.click();
-  await select.click();
-  await expect.element(save).toBeDisabled();
-  const rule = '测试用 Codex，其他任务用 OpenCode。';
-  await override.fill(rule);
-  await save.click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(description).toHaveValue(text);
-  await expect.element(override).toHaveValue(rule);
-  await expect.element(page.getByText(/角色会根据任务和这段描述/)).toBeVisible();
-  expect(host.querySelectorAll('.pr-instruction-workers')[1].textContent).toBe('CodexOpenCode');
-  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
-  await override.fill('临时改动');
-  await page.getByRole('button',{name:'取消',exact:true}).click();
-  await expect.element(override).toHaveValue(rule);
-  expect(fixture.launches).toHaveLength(0);
-  expect(fixture.deliveries).toHaveLength(0);
-},30000);
+});
 
 it('keeps single-role delegation clear in a compact dark panel with reduced motion', async () => {
   await page.viewport(352,820);
@@ -710,23 +519,12 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   await page.getByRole('button',{name:'角色与工作'}).click();
   await page.getByRole('button',{name:'设置',exact:true}).click();
   const panel = page.getByRole('tabpanel');
-  const project = panel.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
-  const manager = panel.getByRole('combobox',{name:'管理员Redi · 任务 Worker Agent'});
-  await expect.element(manager).toHaveTextContent('跟随项目');
-  await capture(host);
-  await project.click();
-  await page.getByRole('option',{name:'Codex'}).click();
-  await expect.element(manager).toHaveTextContent('跟随项目 · Codex');
-  const label = manager.element().querySelector('span')!;
-  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
-  await manager.click();
-  await page.getByRole('option',{name:'运行任务最少优先'}).click();
-  await expect.element(manager).toHaveTextContent('运行任务最少优先');
+  const manager = panel.getByRole('button',{name:'编辑角色 · 管理员Redi'});
+  await expect.element(manager).toHaveTextContent('Codex');
+  const limit = panel.getByRole('spinbutton').first();
+  await limit.fill('2');
   await panel.getByRole('button',{name:'取消',exact:true}).click();
-  await expect.element(manager).toHaveTextContent('跟随项目');
-  await project.click();
-  await page.getByRole('option',{name:'按描述选择'}).click();
-  await panel.getByRole('textbox',{name:'项目默认 · 按描述选择'}).fill('优先使用 Codex，繁忙时使用 Pi。');
+  await expect.element(limit).toHaveValue(8);
   await capture(host);
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
   expect(host.querySelector('.pr-policy')!.getAnimations({subtree:true})).toHaveLength(0);
@@ -1837,10 +1635,7 @@ it.each([1280, 360, 768])('reviews an incoming delivery without granting the pla
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   fixture.platform = 'github';
-  const manual = width === 360;
-  const rule = '界面任务优先用 OpenCode，其他任务用 Codex。';
   if (width === 768) fixture.execution = {default:{mode:'fixed',worker:'codex'},roles:{},concurrent:8,per_day:0};
-  if (manual) fixture.execution = {default:{mode:'auto'},roles:{manager:{mode:'instruction',instruction:rule}},concurrent:8,per_day:0};
   const host = mount(true);
   await openProjectCreation();
   const creation = page.getByRole('dialog',{name:'新建项目'});
@@ -1873,29 +1668,14 @@ it.each([1280, 360, 768])('reviews an incoming delivery without granting the pla
   fixture.unavailable = false;
   await dialog.getByRole('button',{name:'重试'}).click();
   const worker = dialog.getByRole('combobox',{name:'任务 Worker Agent'});
-  if (manual) await expect.element(dialog.getByText(rule)).toBeVisible();
-  else await expect.element(dialog.getByText('Codex',{exact:true})).toBeVisible();
+  await expect.element(worker).not.toBeInTheDocument();
+  await expect.element(dialog.getByText(/Codex ·/)).toBeVisible();
   await dialog.getByRole('textbox',{name:'工作目标'}).fill('修复重复预约，补上回归测试');
   const confirm = dialog.getByRole('button',{name:'查看授权范围'});
   await expect.element(confirm).toBeDisabled();
   await dialog.getByRole('combobox',{name:'仓库'}).click();
   await page.getByRole('option',{name:/atlas-mobile/}).click();
   await dialog.getByRole('textbox',{name:'验收标准'}).fill('重复点击只会生成一条预约记录');
-  if (manual) {
-    await expect.element(confirm).toBeDisabled();
-    await worker.click();
-    await expect.element(page.getByRole('option',{name:'Pi'})).not.toBeInTheDocument();
-    await expect.element(page.getByRole('option',{name:'OpenCode'})).not.toBeInTheDocument();
-    await page.getByRole('option',{name:'Codex'}).click();
-  } else if (width === 768) {
-    await expect.element(dialog.getByRole('checkbox')).toBeDisabled();
-    await expect.element(dialog.getByRole('checkbox')).toBeChecked();
-  } else {
-    await expect.element(confirm).toBeEnabled();
-    await dialog.getByText('Codex',{exact:true}).click();
-    await expect.element(confirm).toBeDisabled();
-    await dialog.getByText('Codex',{exact:true}).click();
-  }
   await expect.element(confirm).toBeEnabled();
   await expect.element(dialog.getByText('/workspace/atlas-mobile')).toBeVisible();
   await capture(document.body);
@@ -2003,10 +1783,6 @@ it('reviews a Redi channel draft, preserves rejected fields and reuses an accoun
   await expect.element(authorize).not.toBeInTheDocument();
   await repository.click();
   await page.getByRole('option',{name:'atlas-mobile'}).click();
-  await expect.element(inbox.getByText(/无人值守任务需要预先固定/)).toBeVisible();
-  await expect.element(authorize).not.toBeInTheDocument();
-  await inbox.getByRole('combobox',{name:'任务 Worker Agent'}).click();
-  await page.getByRole('option',{name:'Codex'}).click();
   await expect.element(authorize).toBeVisible();
   await expect.element(inbox.getByRole('status')).toHaveTextContent('studio/reader');
   await expect.element(inbox.getByText(/@reader .*develop/)).toBeVisible();

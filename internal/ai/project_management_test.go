@@ -94,8 +94,8 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	const managerRule = "Pick Codex for documentation changes."
-	const defaultRule = "Prefer OpenCode for review."
+	const managerRule = "openai/manager-worker"
+	const defaultRule = "worker_agent_id"
 	var project, role string
 	var managerCalls, specialistCalls, globalCalls atomic.Int32
 	var remembered, notice, delegated, cancelled, reportVisible atomic.Bool
@@ -103,6 +103,16 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	var workerCalls atomic.Int32
 	var longAssignment atomic.Bool
 	const assignmentTimeout = 45 * time.Second
+	meta := testSendTurnMeta()
+	if interrupt {
+		meta.ChannelID = "local-ui"
+		meta.LocalAppSession = true
+		meta.LocalLoginID = "manager-test-login"
+		meta.NamespacePublicID = session.LocalEnvironmentNamespace
+		meta.EndpointID = session.LocalEnvironmentEndpoint
+		meta.LocalEntry = &session.LocalEntryLease{Current: func() bool { return true }}
+	}
+	owner := meta.PersonalOwner()
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -163,7 +173,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			}
 			switch managerCalls.Add(1) {
 			case 1:
-				if !strings.Contains(text, managerRule) || strings.Contains(text, defaultRule) || !strings.Contains(text, "active_runs") {
+				if !strings.Contains(text, managerRule) || !strings.Contains(text, "active_runs") {
 					t.Error("manager did not receive its own effective Worker policy")
 				}
 				writeEncodingIntegrationCall(writer, "project_manage", "create_role", `{"action":"create_role","revision":2,"request_id":"reviewer","name":"Reviewer","soul":"SPECIALIST_PRIVATE_PROFILE"}`)
@@ -187,6 +197,17 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				writeEncodingIntegrationCall(writer, "project_inspect", "channels", `{"view":"channels"}`)
 				return
 			case 6:
+				current, err := store.Workspace(request.Context(), owner, project)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				selection := current.Roles[1].Models
+				selection.Chat = "openai/gpt-5.1"
+				if _, err = store.Apply(request.Context(), owner, project, "roles", role, projects.Change{Revision: current.Project.Revision, RequestID: uuid.NewString(), Models: &selection}); err != nil {
+					t.Error(err)
+					return
+				}
 				if !strings.Contains(text, "owner/bookshop") {
 					t.Error("missing channel draft")
 				}
@@ -198,6 +219,9 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				}
 			}
 		case strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE") && len(toAnySlice(body["tools"])) > 0:
+			if !strings.Contains(text, "FINISH_REVIEW") && body["model"] != "gpt-5.1" {
+				t.Errorf("assigned role model %v", body["model"])
+			}
 			if strings.Contains(text, managerRule) || has("role_delegate") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
 				t.Error("specialist did not receive an isolated work item")
 			}
@@ -255,6 +279,9 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	specialist := opts.Config.Providers[0].Models[0]
+	specialist.ModelName = "gpt-5.1"
+	opts.Config.Providers[0].Models = append(opts.Config.Providers[0].Models, specialist)
 	opts.ProjectThreads = store
 	opts.ProjectWorkers = store
 	svc, err := NewService(opts)
@@ -262,16 +289,6 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	meta := testSendTurnMeta()
-	if interrupt {
-		meta.ChannelID = "local-ui"
-		meta.LocalAppSession = true
-		meta.LocalLoginID = "manager-test-login"
-		meta.NamespacePublicID = session.LocalEnvironmentNamespace
-		meta.EndpointID = session.LocalEnvironmentEndpoint
-		meta.LocalEntry = &session.LocalEntryLease{Current: func() bool { return true }}
-	}
-	owner := meta.PersonalOwner()
 	ctx := t.Context()
 	start := func(roleID, text string, work ...string) string {
 		t.Helper()
@@ -320,9 +337,8 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(err)
 	}
 	manager := workspace.Roles[0].ID
-	workspace.Execution.Default = projects.WorkerPreference{Mode: "instruction", Instruction: defaultRule}
-	workspace.Execution.Roles[manager] = projects.WorkerPreference{Mode: "instruction", Instruction: managerRule}
-	if _, err := store.Apply(ctx, owner, project, "execution", "", projects.Change{Revision: 1, RequestID: uuid.NewString(), Execution: &workspace.Execution}); err != nil {
+	models := projects.RoleModels{Worker: managerRule}
+	if _, err := store.Apply(ctx, owner, project, "roles", manager, projects.Change{Revision: 1, RequestID: uuid.NewString(), Models: &models}); err != nil {
 		t.Fatal(err)
 	}
 	source := start(manager, "PRIVATE_MANAGER_CHAT")
@@ -350,7 +366,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	}
 	next := start(manager, "CHECK_NEXT_CHAT")
 	await(next, func() bool { return remembered.Load() })
-	req := teamAssignment{source: next, project: project, model: "openai/gpt-5-mini", Request: projectRequest(project, "assignment:ticket"), Role: role, Version: 1, Goal: items[0].Goal, Criteria: items[0].Criteria}
+	req := teamAssignment{source: next, project: project, model: "openai/gpt-5.1", Request: projectRequest(project, "assignment:ticket"), Role: role, Version: 1, Goal: items[0].Goal, Criteria: items[0].Criteria}
 	replay, err := svc.sendProjectAssignment(ctx, meta, req)
 	if err != nil || replay.Item != items[0].ID || replay.turnID != "" || specialistCalls.Load() != 1 {
 		t.Fatal(replay, err)
@@ -667,11 +683,11 @@ func TestProjectManagerTeamAssetsAndAutomation(t *testing.T) {
 			t.Fatal("unexpected revision", action)
 		}
 	}
-	manage("create_role", map[string]any{"name": "Review", "soul": "Validate evidence", "avatar": "iris", "skills": []string{"user:/audit"}, "mcp_connections": []projects.MCPConnectionRef{{ID: "docs", Revision: 3}}, "agent_plugins": []projects.AgentPluginRef{{ID: "review", Revision: 5}}, "worker_agents": []string{"codex", projects.NativeWorker}})
+	manage("create_role", map[string]any{"name": "Review", "soul": "Validate evidence", "avatar": "iris", "skills": []string{"user:/audit"}, "mcp_connections": []projects.MCPConnectionRef{{ID: "docs", Revision: 3}}, "agent_plugins": []projects.AgentPluginRef{{ID: "review", Revision: 5}}, "worker_agents": []string{"codex"}})
 	role := get().Roles[1]
 	manage("update_role", map[string]any{"role_id": role.ID, "name": "QA", "disabled": true})
 	current := get().Roles[1]
-	if current.Name != "QA" || !current.Disabled || current.Soul != role.Soul || current.Version != 2 || current.Avatar != "iris" || len(current.WorkerAgents) != 2 || len(current.MCPConnections) != 1 || len(current.AgentPlugins) != 1 || len(current.Skills) != 1 {
+	if current.Name != "QA" || !current.Disabled || current.Soul != role.Soul || current.Version != 2 || current.Avatar != "iris" || len(current.WorkerAgents) != 1 || len(current.MCPConnections) != 1 || len(current.AgentPlugins) != 1 || len(current.Skills) != 1 {
 		t.Fatal(current)
 	}
 	manage("update_role", map[string]any{"role_id": role.ID, "disabled": false, "worker_agents": []string{}})

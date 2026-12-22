@@ -210,7 +210,7 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 				return nil, ErrProjectThreadScope
 			}
 			route, err := store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, binding.RoleWorkers)
-			if err != nil || !slices.Contains(route.Workers, projects.NativeWorker) || route.Preference.Mode == "fixed" && route.Preference.Worker != projects.NativeWorker {
+			if err != nil || route.Agent != projects.NativeWorker {
 				return nil, ErrProjectThreadScope
 			}
 			current, found, err := r.projectRoleBinding(ctx)
