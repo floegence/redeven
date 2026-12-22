@@ -54,7 +54,7 @@ export function assertFileAnimationEvidence(protocol, model = 'deepseek-flash') 
   assert(protocol.every(record => record.httpStatus >= 200 && record.httpStatus < 300 && record.streamStatus === 'complete' && record.providerCompleted), 'provider request or stream failed');
   assert(protocol.some(record => record.imageToolOutput), 'real provider never received an image tool result');
   const calls = protocol.flatMap(record => record.calls ?? []);
-  assert(!calls.some(call => /^terminal[_.]/u.test(call.tool)), 'acceptance may not use a terminal proxy or server');
+  assert(!calls.some(call => /^(?:command|shared_terminal)_/u.test(call.tool)), 'acceptance may not use a command or shared terminal as a proxy or server');
   assert(calls.some(call => call.url_type === 'file:'), 'the model never navigated directly to file://');
   const facts = protocol.flatMap(record => record.animationFacts ?? []);
   assert(facts.some(fact => fact.image_observed), 'no canonical SVG image observation');

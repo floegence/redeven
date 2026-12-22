@@ -27,8 +27,11 @@ test('acceptance requires structured completed facts and a real successful provi
     imageToolOutput: true, animationFacts: [{call_id:'pause',target_id:'fixture',completed:true,click_confirmed:true}, ...facts.slice(0,1), {call_id:'resume',target_id:'fixture',completed:true,click_confirmed:true}, ...facts.slice(1)], calls: [{ tool: 'computer_exec', url_type: 'file:' }] };
   assertFileAnimationEvidence([record]);
   for (const change of [{ model: 'fixture' }, { httpStatus: 500 }, { streamStatus: 'interrupted' }, { providerCompleted: false },
-    { imageToolOutput: false }, { animationFacts: facts.slice(0,1) }, { calls: [{ tool: 'command_run', url_type: 'file:' }] }]) {
+    { imageToolOutput: false }, { animationFacts: facts.slice(0,1) }]) {
     assert.throws(() => assertFileAnimationEvidence([{ ...record, ...change }]));
+  }
+  for (const tool of ['command_run', 'shared_terminal_create', 'shared_terminal_send_input']) {
+    assert.throws(() => assertFileAnimationEvidence([{ ...record, calls: [{ tool }, ...record.calls] }]), /proxy or server/u);
   }
   assert.throws(() => assertFileAnimationEvidence([{...record,animationFacts:record.animationFacts.filter(fact=>!fact.click_confirmed)}]));
   assert.throws(() => assertFileAnimationEvidence([{...record,animationFacts:record.animationFacts.map(fact=>fact.animation_state==='running'?{...fact,document_id:'another'}:fact)}]));
