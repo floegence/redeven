@@ -168,7 +168,11 @@ async function qualify() {
   if (pressureEngine === 'webkit') {
     browser = await webkit.launch({ headless: flowerPan, env: browserEnv });
   } else if (pressure) {
-    browser = await chromium.launch({ headless: flowerPan, env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || (flowerPan ? 'chromium' : undefined) });
+    // Use full Chromium with an isolated pointer. A desktop mouse move with
+    // buttons=0 can otherwise cancel the trusted CDP drag mid-sample.
+    const channel = process.env.REDEVEN_FRAME_BROWSER_CHANNEL || 'chromium';
+    browser = await chromium.launch({ headless: true, env: browserEnv, channel });
+    report.launch = { channel, headless: true };
   } else {
     const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
     browser = await chromium.launch({ env: browserEnv, channel: process.env.REDEVEN_FRAME_BROWSER_CHANNEL || undefined, args: [`--ignore-certificate-errors-spki-list=${pin}`] });
