@@ -841,7 +841,12 @@ it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('follows li
     active.output = 'long\n'.repeat(90) + 'latest';
     run.progress.revision = 'c';
     const scroller = panel.element();
+    const offsets = new Set<number>();
+    const sample = () => offsets.add(scroller.scrollTop);
+    scroller.addEventListener('scroll',sample);
     await expect.poll(() => scroller.scrollTop).toBeGreaterThan(200);
+    await expect.poll(() => offsets.size).toBeGreaterThan(1);
+    scroller.removeEventListener('scroll',sample);
     scroller.scrollTop = 0;
     const jump = progress.getByRole('button',{name:'回到最新进度'});
     await expect.element(jump).toBeVisible();
@@ -861,6 +866,8 @@ it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('follows li
   expect(progress.element().querySelectorAll('li')[4]).toBe(liveCommand);
   expect(liveSteps.compareDocumentPosition(runs.element().querySelector('.pr-output')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await expect.element(progress.getByRole('button',{name:/执行过程/})).toHaveAttribute('aria-expanded','false');
+  if (appearance === 'dark') expect(liveSteps.querySelector('.pr-activity-fold')!.getAnimations()).toHaveLength(0);
+  await capture(host);
   await progress.getByRole('button',{name:/执行过程/}).click();
   await progress.getByRole('button',{name:/pnpm test -- navigation/}).click();
   await expect.element(progress.getByText('12 passed')).toBeVisible();
@@ -977,6 +984,38 @@ it('keeps a long delegation in run details when its goal matches the chat title'
   await panel.getByText('运行详情').click();
   await expect.element(panel.getByText(task)).toBeVisible();
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+});
+
+it('opens another conversation’s live decision without switching the current draft or revealing its history', async () => {
+  await page.viewport(1280,800);
+  fixture = example(false);
+  const source = fixture.summaries[1];
+  const execution = {turn_id:'review',run_id:'remote-run'};
+  const interaction: FlowerRuntimeInteraction = {...execution,kind:'input',id:'location',resolved:false,
+    input:{summary:'',questions:[{id:'city',kind:'write',prompt:'Which city?'}]}};
+  const pages = new Map(fixture.summaries.map(seed => [seed.thread_id,publishedTranscript(seed, [
+    {...execution,created_at:'2026-12-01T12:00:00Z',revision:1,key:{kind:'item',id:'first'},item:{kind:'user',canonical_ordinal:1,text:'History for ' + seed.thread_id}},
+  ],0,{current:seed===source ? {...execution,activity:'active',attention:{input_count:1},interactions:[interaction]} : {activity:'idle'}})]));
+  fixture.conversation = {
+    reading:{...pages.get(source.thread_id)!.reading,page:(id,...args)=>pages.get(id)!.reading.page(id,...args)},
+    loadHistory:(id,...args)=>pages.get(id)!.loadHistory(id,...args),
+  };
+  fixture.attention=[{thread_id:source.thread_id,project_role_id:'role-0',title:'Destination',run_status:'waiting_user',active_run_id:execution.run_id}];
+  const host = mount();
+  await expect.element(page.getByText('History for thread-0')).toBeVisible();
+  const editor = host.querySelector<HTMLTextAreaElement>('.pr-composer textarea')!;
+  await page.elementLocator(editor).fill('Keep this draft');
+  await page.getByRole('button',{name:'Worker status',exact:true}).click();
+  const panel = page.getByRole('tabpanel');
+  await panel.getByText('Destination',{exact:true}).click();
+  await expect.element(panel.getByText('Which city?')).toBeVisible();
+  await expect.element(panel.getByRole('textbox')).toBeEnabled();
+  expect(panel.element().textContent).not.toContain('History for thread-1');
+  expect(host.querySelectorAll('.pr-composer')).toHaveLength(1);
+  await panel.getByRole('button',{name:'Workers',exact:true}).click();
+  expect(host.querySelector('.pr-composer textarea')).toBe(editor);
+  expect(editor.value).toBe('Keep this draft');
+  await expect.element(page.getByText('History for thread-0')).toBeVisible();
 });
 
 it('returns to the first conversation without hiding warm content or rebuilding the layout', async () => {
@@ -1208,10 +1247,19 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await page.elementLocator(toggle()).click();
   await expect.poll(() => toggle().ariaExpanded).toBe('false');
   await capture(host);
-  fixture.attention=[{thread_id:seed.thread_id,project_role_id:'role-0',title:'仓库选择',run_status:'waiting_user',active_run_id:execution.run_id}];
+  const target = width === 390 ? fixture.works[0] : undefined;
+  fixture.attention=[{thread_id:seed.thread_id,project_role_id:'role-0',title:'仓库选择',run_status:'waiting_user',active_run_id:execution.run_id,
+    work_item_id:target?.work_item_id}];
   await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
   const panel=page.getByRole('tabpanel');
-  await panel.getByText('仓库选择',{exact:true}).click();
+  if (target) {
+    await panel.getByText('待回复',{exact:true}).click();
+    await expect.element(panel.getByRole('heading',{name:target.goal})).toBeVisible();
+  } else {
+    await panel.getByText('仓库选择',{exact:true}).click();
+    await expect.element(panel.getByRole('heading',{name:'仓库选择'})).toBeVisible();
+  }
+  expect(host.querySelectorAll('.flower-input-request-surface')).toHaveLength(1);
   expect.soft(panel.element().querySelector('.pr-worker-back')).not.toBeNull();
   expect(panel.element().querySelector('.flower-input-request-surface')).not.toBeNull();
   await panel.getByText(answer,{exact:true}).click();
@@ -1243,6 +1291,10 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await publish(4);
   await expect.element(page.getByText(result)).toBeVisible();
   await expect.poll(manager).toBe('done');
+  if (target) {
+    await expect.element(panel.getByRole('heading',{name:target.goal})).toBeVisible();
+    await panel.getByRole('button',{name:'全部 Worker'}).click();
+  }
   await expect.element(panel.getByRole('heading',{name:/全部 Worker/})).toBeVisible();
   await page.getByRole('button',{name:'Worker 状态',exact:true}).click();
   await capture(host);

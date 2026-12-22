@@ -31,6 +31,7 @@ it.each(['no-preference', 'reduce'])('creates hidden components from More and re
   const initial = state().widgets.length;
   const initialNotes = state().stickyNotes?.length ?? 0;
   await userEvent.click(more());
+  await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
   await drag('widget:redeven.files', 'canvas');
   await expect.poll(() => state().widgets.length).toBe(initial + 1);
   await expect.poll(() => document.getElementById('redeven-workbench-more')).toBeNull();

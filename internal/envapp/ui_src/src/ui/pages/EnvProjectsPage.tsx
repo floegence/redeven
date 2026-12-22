@@ -184,7 +184,14 @@ function recoverableRead(reason: unknown) {
 }
 
 type TerminalTarget = import('../widgets/TerminalRediPane').TerminalProjectTarget;
-function ScopedExecution(props: { project: string; decisionOnly?: boolean; writable: boolean; thread:string; questions:ProjectQuestions }) {
+function DecisionRefresh(props: {reload: () => void}) {
+  const i18n = useI18n();
+  return <div class="pr-decision-refresh" role="status">{i18n.t('projectRole.unavailable')}
+    <Button size="sm" variant="ghost" onClick={props.reload}>{i18n.t('common.actions.refresh')}</Button>
+  </div>;
+}
+
+function ScopedExecution(props: { project: string; decisionOnly?: ProjectAttention; writable: boolean; thread:string; questions:ProjectQuestions }) {
   const env = useEnvContext();
   const i18n = useI18n();
   const drafts = env.flowerDraftCoordinator ?? createFlowerComposerDraftCoordinator();
@@ -192,14 +199,18 @@ function ScopedExecution(props: { project: string; decisionOnly?: boolean; writa
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
     decisionPlacement: 'timeline',
+    get decisionOnly() { return props.decisionOnly && {run:props.decisionOnly.active_run_id}; },
     get scope() { return 'project:' + props.project + ':execution:' + props.thread; },
     get threadID() { return props.thread; },
     renderTurnAttachment: (thread,turn,run) => <props.questions.Cards thread={thread} turn={turn} run={run}/>,
     renderEmpty: ({setup}) => <div class="pr-role-start">{props.writable && setup}</div>,
-    get fullAccessScope() { return {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')}; },
+    get fullAccessScope() { return props.decisionOnly ? undefined : {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')}; },
     allowFork: false,
-    render: parts => <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
-      <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" composerElsewhere={props.decisionOnly} />
+    render: parts => props.decisionOnly ? <div class="flower-surface flower-surface-companion pr-decision-dock">
+      {parts.conversation}{parts.actionOverlays}
+      <DecisionRefresh reload={props.questions.reload}/>
+    </div> : <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
+      <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" />
       {parts.actionOverlays}
     </div>,
   };
@@ -345,7 +356,7 @@ function ProjectFlowerConversation(props: {
   active: boolean;
   item?: WorkItem;
   workerStatus: () => JSX.Element;
-  decisionTarget: FlowerEmbeddedConversation['decisionTarget'];
+  decisionTarget: (thread:string, run?:string) => HTMLElement | undefined;
   questions: ProjectQuestions;
   projectID: string;
   configure:boolean;
@@ -594,7 +605,7 @@ function ProjectFlowerConversation(props: {
     decisionTarget: props.decisionTarget,
     renderTimelineEnd: threadID => (
       <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && threadID === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
-        <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!activeParts()?.conversationBusy?.()} team={props.team} repositories={props.repositories}
+        <ProjectDeliveryReview target={()=>props.decisionTarget(thread)} project={props.projectID} thread={thread} busy={!!activeParts()?.conversationBusy?.()} team={props.team} repositories={props.repositories}
           inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
       }</Show>
     ),
@@ -846,7 +857,7 @@ export default function EnvProjectsPage() {
   const open = (id: string) => batch(() => {
     setArchiveOpen(false);
     panels.reset();
-    setInspectedID(''); chooseRun(''); setRequestThread('');
+    setInspectedID(''); chooseRun(''); setRequestID('');
     positions = {};
     setHomes(undefined); setSeparate(false);
     setPreferences(id ? readUIStorageJSON<ThreadPreferences>(preferenceKey(id),{}) : {});
@@ -1366,19 +1377,22 @@ export default function EnvProjectsPage() {
   const requests = createMemo(()=>questions.open().filter(q=>!q.work_item_id || !items().some(item=>item.work_item_id===q.work_item_id)));
   const native = createMemo(()=>questions.attention().filter(t=>!t.work_item_id || !items().some(item=>item.work_item_id===t.work_item_id)));
   const count = () => requests().length + native().length + items().filter(item=>priority(item)===0).length;
-  const [requestThread, setRequestThread] = createSignal('');
-  const [decisionDock, setDecisionDock] = createSignal<{thread:string; run?:string; element:HTMLElement}>();
-  const decisionTarget = (thread:string, run:string) => {
+  // Capture the route before reconciliation can update a thread in place.
+  const requestKey = (row:ProjectAttention) => JSON.stringify([row.thread_id,row.active_run_id,row.run_status,row.delivery_preview]);
+  const [requestID, setRequestID] = createSignal('');
+  const [decisionDock, setDecisionDock] = createSignal<{thread:string; run?:string; preview?:boolean; element:HTMLElement}>();
+  const decisionTarget = (thread:string, run?:string) => {
     const dock = decisionDock();
-    if (panels.active() !== 'runs' || dock?.thread !== thread || (dock.run && dock.run !== run)) return;
+    if (panels.active() !== 'runs' || dock?.thread !== thread || !!dock.preview !== (run === undefined) || (!dock.preview && dock.run && dock.run !== run)) return;
     return dock.element;
   };
-  const requestDetail = createMemo(() => questions.attention().find(row => row.thread_id === requestThread()));
+  const requestDetail = createMemo(() => requestID() ? questions.attention().find(row => requestKey(row) === requestID()) : undefined);
+  createEffect(() => { if (requestID() && !requestDetail()) setRequestID(''); });
   const inDetail = () => !!inspected() || !!requestDetail();
   const requestLabel = (thread: ProjectAttention) => thread.title || displayName(team().find(member=>member.id===thread.project_role_id)) || labels().requests;
   function inspectRequest(thread: ProjectAttention) {
     batch(() => {
-      setInspectedID(''); chooseRun(''); setRequestThread(thread.thread_id);
+      setInspectedID(''); chooseRun(''); setRequestID(requestKey(thread));
       panels.open('runs'); questions.reload();
     });
   }
@@ -1393,30 +1407,28 @@ export default function EnvProjectsPage() {
     const current = () => props.thread.thread_id === selectedRoleThread()?.thread_id;
     const writable = () => canExecute() && team().some(member=>member.id===props.thread.project_role_id && !member.disabled);
     return <Show when={writable()} fallback={<span role="status">{i18n.t('projectRole.unavailable')}</span>}>
-      <Show when={!props.thread.delivery_preview} fallback={
-        <ProjectDeliveryReview project={selected()} thread={props.thread.thread_id} busy={false} team={team()} repositories={workspace()?.repositories ?? []}
-          inspectRole={(id,trigger)=>{const member=team().find(row=>row.id===id); if(member) edit('role',member,trigger);}}
-          inspectRepositories={()=>panels.open('repositories')} received={work=>{openDelivery(work);questions.reload();}}/>
-      }>
-        <Show when={current()} fallback={
-          <ScopedExecution project={selected()} thread={props.thread.thread_id} questions={questions} writable={writable()} decisionOnly/>
+      <Show when={current()} fallback={
+        <Show when={props.thread.delivery_preview} fallback={
+          <ScopedExecution project={selected()} thread={props.thread.thread_id} questions={questions} writable={writable()} decisionOnly={props.thread}/>
         }>
-          <div class="flower-surface flower-surface-companion pr-decision-dock" ref={element=>{
-            createEffect(()=>{
-              setDecisionDock({thread:props.thread.thread_id,run:props.thread.active_run_id,element});
-              onCleanup(()=>setDecisionDock(previous=>previous?.element===element ? undefined : previous));
-            });
-          }}>
-            <div class="pr-decision-refresh" role="status">{i18n.t('projectRole.unavailable')}
-              <Button size="sm" variant="ghost" onClick={questions.reload}>{i18n.t('common.actions.refresh')}</Button>
-            </div>
-          </div>
+          <ProjectDeliveryReview project={selected()} thread={props.thread.thread_id} busy={false} team={team()} repositories={workspace()?.repositories ?? []}
+            inspectRole={(id,trigger)=>{const member=team().find(row=>row.id===id); if(member) edit('role',member,trigger);}}
+            inspectRepositories={()=>panels.open('repositories')} received={work=>{openDelivery(work);questions.reload();}}/>
         </Show>
+      }>
+        <div class="flower-surface flower-surface-companion pr-decision-dock" ref={element=>{
+          createEffect(()=>{
+            setDecisionDock({thread:props.thread.thread_id,run:props.thread.active_run_id,preview:props.thread.delivery_preview,element});
+            onCleanup(()=>setDecisionDock(previous=>previous?.element===element ? undefined : previous));
+          });
+        }}>
+          <DecisionRefresh reload={questions.reload}/>
+        </div>
       </Show>
     </Show>;
   }
   function showWorkers() {
-    batch(()=>{setInspectedID(''); setRequestThread(''); chooseRun(''); panels.open('runs'); questions.reload();});
+    batch(()=>{setInspectedID(''); setRequestID(''); chooseRun(''); panels.open('runs'); questions.reload();});
   }
   function WorkerStatus() {
     const expanded = () => panels.active()==='runs';
@@ -1479,7 +1491,7 @@ export default function EnvProjectsPage() {
   function inspectWorks(works: WorkItem[], attempt = '') {
     if (!works.length) return;
     batch(() => {
-      setRequestThread('');
+      setRequestID('');
       setInspectedID(works[0].work_item_id);
       chooseRun(attempt);
       setFeatures(false);

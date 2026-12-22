@@ -7,7 +7,7 @@ import type {
 import { ActivityBarMoreIcon } from '../icons/ActivityBarDockIcons';
 import { PinIcon } from '../icons/PinIcon';
 import { useI18n } from '../i18n';
-import { NavigationMorePanel } from '../NavigationMorePanel';
+import { NavigationMorePanel } from '../DeferredNavigationMorePanel';
 import { setBarOrder, setBarPinned, type BarPlacement } from '../services/navigationPlacement';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { FloatingContextMenu } from '../widgets/FloatingContextMenu';

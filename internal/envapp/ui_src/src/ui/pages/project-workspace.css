@@ -1216,7 +1216,7 @@
 .pr-worker-phase:is([data-state=running],[data-state=review]) { color: var(--floe-accent-ink); background: color-mix(in srgb, currentColor 9%, transparent); }
 .pr-worker-phase .pr-equalizer { color: inherit; }
 .pr-decision-dock.flower-surface { display: block; min-height: 0; height: auto; margin-block: 12px; overflow: visible; }
-.pr-decision-dock:has(.flower-timeline-decision) .pr-decision-refresh { display: none; }
+.pr-decision-dock:has(.flower-timeline-decision,.flower-thread-approval-panel,.pr-review,[role=alert]) .pr-decision-refresh { display: none; }
 .pr-decision-refresh { font-size: var(--floe-type-supporting); color: var(--pr-quiet); }
 .pr-worker-back { margin-bottom: 8px; }
 .pr-question { min-width: 0; display: grid; gap: 10px; margin-block: 10px; padding: 14px; border: 1px solid var(--pr-edge); border-radius: 14px; background: var(--card); overflow-wrap: anywhere; }

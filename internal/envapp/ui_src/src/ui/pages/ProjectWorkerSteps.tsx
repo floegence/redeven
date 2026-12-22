@@ -42,7 +42,7 @@ export function ProjectWorkerSteps(props: {activity: WorkerActivity; ended: bool
       if (gap <= 0) return;
       panel.scrollTop += !motion.matches || gap < 3 ? gap : Math.max(2, gap * .28);
       ownScroll = panel.scrollTop;
-      if (distance() > 0) frame = requestAnimationFrame(tick);
+      if (distance() > 1) frame = requestAnimationFrame(tick);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(tick); };
     latest = () => { follow(true); schedule(); };

@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from 'solid-js';
+import { Portal } from 'solid-js/web';
 import { projectDevelopment } from '../i18n/locales/projectDevelopment';
 import { handoffText, projectExecution, renewalText } from '../i18n/locales/projectExecution';
 import { Button, Textarea } from '@floegence/floe-webapp-core/ui';
@@ -26,7 +27,7 @@ function useRouteLabel() {
 }
 
 export function ProjectDeliveryReview(props: {
-  project: string; thread: string; busy: boolean;
+  project: string; thread: string; busy: boolean; target?: () => HTMLElement | undefined;
   team: ProjectRoleIdentity[]; repositories: { id: string; name: string; path: string }[];
   inspectRole: (id: string, trigger: HTMLButtonElement) => void; inspectRepositories: () => void;
   received: (work: WorkItem) => void;
@@ -99,7 +100,7 @@ export function ProjectDeliveryReview(props: {
     } finally { setPending(false); }
   }
   const refresh = () => retry(value => value + 1);
-  return <Show when={preview()} keyed fallback={<Show when={error()}>{message => <div role="alert" class="pr-review-line">{i18n.t(message())}<Button size="sm" variant="ghost" onClick={refresh}>{i18n.t('common.actions.retry')}</Button></div>}</Show>}>
+  const card = () => <Show when={preview()} keyed fallback={<Show when={error()}>{message => <div role="alert" class="pr-review-line">{i18n.t(message())}<Button size="sm" variant="ghost" onClick={refresh}>{i18n.t('common.actions.retry')}</Button></div>}</Show>}>
     {entry => <section class="pr-review pr-enter" aria-label={i18n.t('projectReview.title')}>
       <div class="pr-review-line"><ShieldCheck size={16} /><strong>{i18n.t('projectReview.title')}</strong><span>{displayName(member())}</span></div>
       <p class="pr-review-goal">{entry.goal}</p>
@@ -122,6 +123,7 @@ export function ProjectDeliveryReview(props: {
       </div>
     </section>}
   </Show>;
+  return <Show when={props.target?.()} keyed fallback={card()}>{target=><Portal mount={target}>{card()}</Portal>}</Show>;
 }
 
 function ProjectPatch(props: { patch: string }) {

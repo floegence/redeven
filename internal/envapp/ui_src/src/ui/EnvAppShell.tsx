@@ -129,7 +129,7 @@ import { buildAppPanelModel, projectAppAvailability } from './apps/appInventoryP
 import { presentApp } from './apps/appPresentation';
 import { createAppInventoryRefresh } from './apps/appInventoryRefresh';
 import { appInstalledSettingsResource } from './apps/appSettingsTarget';
-import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
+import { NavigationMorePanel, type NavigationMoreEntry } from './DeferredNavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
 import { ACTIVITY_BUILTINS, loadNavigationPlacements, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
 import { WorkbenchNavigation } from './workbench/WorkbenchNavigation';

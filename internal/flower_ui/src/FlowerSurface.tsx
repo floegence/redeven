@@ -669,6 +669,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   decisionPlacement?: 'timeline' | 'composer';
   /** A host may inspect this same live decision in a detail pane without a second responder. */
   decisionTarget?: (thread: string, run: string) => HTMLElement | undefined;
+  /** Inspect a pending decision in another thread without rendering its transcript or editor. */
+  decisionOnly?: { run?: string };
   renderTimelineEnd?: (threadID: string) => JSX.Element;
   renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
@@ -16792,6 +16794,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       {decisionContent()}
     </div>
   );
+  const embeddedDecisions = () => <>
+    {threadLevelApprovalPanel()}
+    <Show when={decisionMode() !== 'chat'}>{timelineDecision()}</Show>
+  </>;
+  const isolatedDecisions = () => (
+    <Show when={selectedThreadID() === props.embeddedConversation?.threadID &&
+      (!props.embeddedConversation?.decisionOnly?.run || selectedThread()?.active_run_id === props.embeddedConversation.decisionOnly.run)}>
+      {embeddedDecisions()}
+    </Show>
+  );
   const decisionContent = () => (
     <Switch>
       <Match when={decisionMode() === 'approval'}>
@@ -17736,11 +17748,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               fallback={selectedThreadFallbackState()}
             >
               <HistoryLoadingContext.Provider value={mainHistoryLoading}>{readingTimeline(false)}</HistoryLoadingContext.Provider>
-              {threadLevelApprovalPanel()}
+              <Show when={!timelineDecisions()}>{threadLevelApprovalPanel()}</Show>
             </Show>
-            <Show when={timelineDecisions() && decisionMode() !== 'chat'}>
-              <Show when={props.embeddedConversation?.decisionTarget?.(selectedThreadID(), selectedThread()?.active_run_id ?? '')} keyed fallback={timelineDecision()}>
-                {target => <Portal mount={target}>{timelineDecision()}</Portal>}
+            <Show when={timelineDecisions()}>
+              <Show when={props.embeddedConversation?.decisionTarget?.(selectedThreadID(), selectedThread()?.active_run_id ?? '')} keyed fallback={embeddedDecisions()}>
+                {target => <Portal mount={target}>{embeddedDecisions()}</Portal>}
               </Show>
             </Show>
             {props.embeddedConversation?.renderTimelineEnd?.(selectedThreadID())}
@@ -18264,7 +18276,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </button>
       </Show>
       <Show when={props.embeddedConversation} fallback={conversationPanel()}>
-        {embedded => embedded().render({ conversation: conversationPanel(), composer: composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
+        {embedded => embedded().render({ conversation: embedded().decisionOnly ? isolatedDecisions() : conversationPanel(),
+          composer: embedded().decisionOnly ? null : composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
           statusToggle, actionOverlays: <><Show when={terminalPane()}>{threadStatusCard()}</Show>{subagentDropdown()}</>, get trailingActions() { return props.headerTrailingActions; },
           threadID: selectedThreadID, threadTitle: selectedThreadTitle, sending: () => draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerDraftOperation().sessionKey).value),
           focusComposer: requestComposerFocus, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
