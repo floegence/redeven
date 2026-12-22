@@ -57,6 +57,7 @@ func TestRediWorkerSandboxCommand(t *testing.T) {
 }
 func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	var item, repoID string
+	startNew := !command && !switchModel
 	extra := ""
 	if command {
 		extra = `,"verification_command":"grep -q first result.txt && echo VERIFIED"`
@@ -80,7 +81,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 			if !command && !strings.Contains(text, "SELECTED_GUIDE") {
 				t.Error("missing selected material alongside repository")
 			}
-			if strings.Contains(text, "PRIVATE_ROLE_MESSAGE") || strings.Contains(text, "worker_agent_delegate") || !strings.Contains(text, "NATIVE_REPOSITORY_GUIDANCE") || body["model"] != "gpt-5.1" {
+			if strings.Contains(text, "PRIVATE_ROLE_MESSAGE") || strings.Contains(text, "worker_agent_delegate") || strings.Contains(text, "worker_start") || strings.Contains(text, "worker_continue") || !strings.Contains(text, "NATIVE_REPOSITORY_GUIDANCE") || body["model"] != "gpt-5.1" {
 				t.Errorf("wrong worker context: %s", boundedWorkerTestBody(text))
 			}
 			switch workerCalls.Add(1) {
@@ -140,6 +141,10 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 				}
 			}
 			if calls.Add(1) == 1 {
+				if startNew && previous.Load() == "" {
+					writeEncodingIntegrationCall(w, "worker_start", "start-"+uuid.NewString(), fmt.Sprintf(`{"goal":"Review fixture","acceptance_criteria":"Verify test output","repository_id":%q,"worker_agent_id":"redi","task":"Bounded fixture assignment"%s}`, repoID, extra))
+					return
+				}
 				writeEncodingIntegrationCall(w, "worker_continue", "dispatch-"+uuid.NewString(), fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"redi","previous_run_id":%q,"task":"Bounded fixture assignment"%s}`, item, repoID, previous.Load(), extra))
 				return
 			}
@@ -243,7 +248,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 			t.Fatal(err)
 		}
 		item = bound.ID
-	} else {
+	} else if !startNew {
 		item, err = store.OpenWorkItem(ctx, owner, project, role, thread.ThreadID, repoID, "Review fixture", "Verify test output")
 		if err != nil {
 			t.Fatal(err)
@@ -300,6 +305,14 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	case <-live:
 	case <-ctx.Done():
 		t.Fatalf("worker not started %s", boundedWorkerTestBody(last.Load()))
+	}
+	if startNew {
+		items, err := store.ConversationWork(ctx, owner, project, role, source)
+		if err != nil || len(items) != 1 || items[0].Goal != "Review fixture" || items[0].Criteria != "Verify test output" || items[0].RepositoryID != repoID || items[0].LastRun == "" {
+			close(release)
+			t.Fatalf("worker_start must link one exact item before execution: %+v, %v", items, err)
+		}
+		item = items[0].ID
 	}
 	entries, err := os.ReadDir(filepath.Join(opts.StateDir, "task-files"))
 	if err != nil {

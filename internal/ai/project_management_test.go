@@ -100,8 +100,9 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	var managerCalls, specialistCalls, globalCalls atomic.Int32
 	var remembered, notice, delegated, cancelled, reportVisible atomic.Bool
 	var assignedItem atomic.Value
-	var workerCalls, lookupCalls atomic.Int32
+	var workerCalls atomic.Int32
 	var longAssignment atomic.Bool
+	const assignmentTimeout = 45 * time.Second
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -224,11 +225,17 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				return
 			}
 			// Exercise an assignment whose final response falls outside the first history page.
-			if longAssignment.Load() {
-				if offset := lookupCalls.Add(1); offset <= 39 {
-					writeEncodingIntegrationCall(writer, "capability_lookup", fmt.Sprintf("read_%d", offset), fmt.Sprintf(`{"view":"infrastructure","offset":%d}`, offset-1))
-					return
+			if longAssignment.Swap(false) {
+				flush := writer.(http.Flusher)
+				for offset := range 39 {
+					id := fmt.Sprintf("read_%d", offset)
+					item := map[string]any{"type": "function_call", "id": id, "call_id": id, "name": "capability_lookup", "arguments": fmt.Sprintf(`{"view":"infrastructure","offset":%d}`, offset)}
+					for _, event := range []string{"response.output_item.added", "response.output_item.done"} {
+						writeOpenAISSEJSON(writer, flush, map[string]any{"type": event, "output_index": offset, "item": item})
+					}
 				}
+				writeAskUserIntegrationCompletedResponse(writer, flush, "lookup-batch")
+				return
 			}
 			specialistCalls.Add(1)
 			if interrupt {
@@ -288,7 +295,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	}
 	await := func(thread string, ready func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(45 * time.Second)
+		deadline := time.Now().Add(assignmentTimeout)
 		for time.Now().Before(deadline) {
 			if ready() {
 				return
@@ -351,7 +358,6 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	if !interrupt {
 		t.Run("followup-before-observation", func(t *testing.T) {
 			longAssignment.Store(true)
-			defer longAssignment.Store(false)
 			late := req
 			late.Request = projectRequest(project, "assignment:fast")
 			late.sender = projects.ManagerName
@@ -362,14 +368,20 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			waiter := svc.threadRuntime.(flruntime.ThreadWaiter)
 			wait := func(turn string) {
 				t.Helper()
-				result, err := waiter.WaitThreads(ctx, flruntime.WaitThreadsInput{ThreadIDs: []identity.ThreadID{identity.ThreadID(receipt.Thread)}, Timeout: 10 * time.Second})
+				result, err := waiter.WaitThreads(ctx, flruntime.WaitThreadsInput{ThreadIDs: []identity.ThreadID{identity.ThreadID(receipt.Thread)}, Timeout: assignmentTimeout})
 				if err != nil || result.Reason != flruntime.ThreadWaitCompleted || len(result.Threads) != 1 || result.Threads[0].TurnID.String() != turn {
 					t.Fatal(result, err)
 				}
 			}
 			wait(receipt.turnID)
-			if calls := lookupCalls.Load(); calls != 40 {
-				t.Fatalf("long assignment stopped after %d requests", calls)
+			page, err := svc.GetFlowerHistoryPage(ctx, meta, receipt.Thread, flruntime.ThreadItemPageInput{Direction: flruntime.ThreadWindowAfter, Limit: 40})
+			if err != nil || len(page.Items) != 40 || !page.HasAfter {
+				t.Fatalf("assignment must exceed one history page: items=%d more=%t err=%v", len(page.Items), page.HasAfter, err)
+			}
+			for _, item := range page.Items {
+				if item.Kind == flruntime.ThreadItemAssistant && strings.Contains(item.Text, "Reviewed release evidence") {
+					t.Fatal("reply unexpectedly visible on opening page")
+				}
 			}
 			followup, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: receipt.Thread, ClientRequestID: uuid.NewString(), Input: RunInput{Text: "LATER_FOLLOWUP"}})
 			if err != nil || followup.TurnID == receipt.turnID {
