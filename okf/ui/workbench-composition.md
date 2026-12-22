@@ -23,7 +23,7 @@ Local-scroll props expose `data-floe-canvas-wheel-interactive="true"` and role. 
 
 ## Surface lifetime
 
-Retain pointer-transparent dense canvas cursor layer between pans. Canvas owns capture and grabbing cursor.
+Retain the pointer-transparent cursor layer between pans. Capture and move the canvas immediately. After the first pan frame, suppress decorative motion across the document only while the same gesture remains active. This keeps WebKit root style invalidation off the first frame.
 
 Preserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation](activity-navigation-restoration.md) pins/windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` to avoid WebKit hidden-tree traversal via ancestor `:is()`/`:not()`.
 

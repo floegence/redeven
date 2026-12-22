@@ -553,7 +553,9 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
       clientX: 106,
       clientY: 101,
     });
+    expect(document.documentElement.hasAttribute('data-floe-hot-interaction')).toBe(false);
     await flushWorkbenchInteraction();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 
     expect(onViewportInteractionEnd).not.toHaveBeenCalled();
     expect(onViewportInteractionPulse).toHaveBeenCalledTimes(2);
@@ -591,6 +593,18 @@ describe('RedevenWorkbenchSurface interaction contract', () => {
     expect(onViewportInteractionStart).toHaveBeenCalledTimes(1);
     expect(onViewportInteractionEnd).toHaveBeenCalledTimes(1);
     expect(onViewportInteractionPulse).toHaveBeenCalledTimes(2);
+
+    // A short gesture can finish before the first paint, then reuse the same pointer.
+    const press = { pointerId: 71, clientX: 100, clientY: 100 };
+    dispatchPointerEvent('pointerdown', panSurface, press);
+    dispatchPointerEvent('pointermove', window, { ...press, clientX: 120 });
+    if (end === 'blur') window.dispatchEvent(new Event('blur'));
+    else dispatchPointerEvent(end, window, press);
+    dispatchPointerEvent('pointerdown', panSurface, press);
+    await flushWorkbenchInteraction();
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    expect(document.documentElement.hasAttribute('data-floe-hot-interaction')).toBe(false);
+    dispatchPointerEvent('pointerup', window, press);
   });
 
   it('settles viewport interaction after blank-canvas wheel zoom gestures go quiet', async () => {

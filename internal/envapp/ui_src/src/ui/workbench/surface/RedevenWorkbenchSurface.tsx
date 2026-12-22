@@ -1,5 +1,5 @@
 import { createEffect, createMemo, onCleanup } from 'solid-js';
-import { startHotInteraction, type UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
+import { deferAfterPaint, startHotInteraction, type UIFirstSelectionEvent } from '@floegence/floe-webapp-core';
 import {
   WorkbenchSurface,
   workbenchCompositionMessages,
@@ -289,6 +289,7 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       startClientX: number;
       startClientY: number;
       release: () => void;
+      motionRequested?: boolean;
       endMotion?: () => void;
     } | null = null;
     const releasePan = () => {
@@ -355,7 +356,15 @@ export function RedevenWorkbenchSurface(props: RedevenWorkbenchSurfaceProps) {
       ) {
         return;
       }
-      candidate.endMotion ??= startHotInteraction({ kind: 'drag', cursor: 'grabbing', lockDocumentStyles: false });
+      if (!candidate.motionRequested) {
+        candidate.motionRequested = true;
+        // WebKit invalidates styles across retained documents when the root
+        // attribute changes. Paint the first movement before paying that cost.
+        deferAfterPaint(() => {
+          if (viewportPanCandidate !== candidate) return;
+          candidate.endMotion = startHotInteraction({ kind: 'drag', cursor: 'grabbing', lockDocumentStyles: false });
+        });
+      }
       props.onViewportInteractionPulse?.();
     };
     const handleCanvasViewportPointerEndCapture = (event: PointerEvent) => {
