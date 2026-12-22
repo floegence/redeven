@@ -52,7 +52,7 @@ export function createTerminalRedi(props: Props) {
   const references = createTerminalReferenceSource({
     title: () => props.title, viewport: () => disposed ? undefined : props.viewport(),
     locale: i18n.locale, copy: () => terminalReferenceText[i18n.locale()],
-    mode: preferences.referenceMode, save: preferences.setReferenceMode,
+    mode: preferences.referenceMode,
   });
   const [attached, attach] = createSignal(true);
   const [mounted, setMounted] = createSignal(false);
@@ -247,63 +247,38 @@ export function createTerminalRedi(props: Props) {
         project_id: sharing.project(),
       };
     },
-    render: (permission, running) => (
+    render: (permission, running, reattach) => (
       <div class="tr-context" data-terminal-context={props.id}>
-        <Show
-          when={!props.useProject}
-          fallback={
-            <Show
-              when={attached()}
-              fallback={
-                <button class="tr-attach" type="button" disabled={sharing.busy()} onClick={enableSharing}>
-                  <Plus size={13} />
-                  {copy().share}
-                </button>
-              }
-            >
-              <div class="tr-chip">
-                <Terminal size={14} />
-                <bdi>{props.title}</bdi>
-                <button
-                  type="button"
-                  aria-label={grant() ? copy().stop : copy().plain}
-                  title={grant() ? copy().stop : copy().plain}
-                  disabled={sharing.busy()}
-                  onClick={stopSharing}
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            </Show>
-          }
-        >
-          <Show when={!thread()}>
-            <button
-              type="button"
-              class="flower-status-row"
-              data-status-dismiss
-              title={props.title}
-              onClick={() => props.locate(props.id)}
-            >
-              <Terminal />
-              <span class="truncate">
-                <bdi>{props.title}</bdi>
-              </span>
-            </button>
-          </Show>
-          <Switch
-            size="sm"
-            class="tr-share-option"
-            labelPosition="left"
-            checked={attached()}
-            label={copy().share}
-            description={thread() ? props.title : undefined}
-            aria-label={copy().share + ' · ' + props.title}
-            disabled={sharing.busy() || (!grant() && sending() && !sharing.stoppedTurn(props.id, thread()))}
-            onChange={(value) => (value ? enableSharing() : stopSharing())}
-          />
+        <Show when={!props.useProject && !thread()}>
+          <button
+            type="button"
+            class="flower-status-row"
+            data-status-dismiss
+            title={props.title}
+            onClick={() => props.locate(props.id)}
+          >
+            <Terminal />
+            <span class="truncate">
+              <bdi>{props.title}</bdi>
+            </span>
+          </button>
         </Show>
-        <Show when={attached() && !grant()}>
+        <Switch
+          size="sm"
+          class="tr-share-option"
+          labelPosition="left"
+          checked={attached() && (!reattach || !!grant())}
+          label={copy().share}
+          description={props.useProject || thread() ? props.title : undefined}
+          aria-label={copy().share + ' · ' + props.title}
+          disabled={sharing.busy() || (!grant() && sending() && !sharing.stoppedTurn(props.id, thread()))}
+          onChange={(value) => {
+            if (!value) return stopSharing();
+            reattach?.();
+            enableSharing();
+          }}
+        />
+        <Show when={attached() && !reattach && !grant()}>
           <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
             <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
             <Show when={details() === null || details()?.occupied}>

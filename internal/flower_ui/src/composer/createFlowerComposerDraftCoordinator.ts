@@ -73,7 +73,7 @@ export type FlowerComposerDraftValue = Readonly<{
   references: readonly FlowerComposerDraftReference[];
   /** Prevent edit-time recapture until an explicit companion opening or New action. */
   page_context_captured?: boolean;
-  terminal_reference_offered?: boolean;
+  terminal_reference_state?: 'captured' | 'detached';
   mode: FlowerComposerDraftMode;
   /** Defaults frozen when editing begins; not an explicit preference write. */
   inherited_defaults?: Omit<FlowerConversationPreferences, 'revision'>;
@@ -332,7 +332,7 @@ export function createFlowerComposerDraftCoordinator(
       omit_embedded_context: value.omit_embedded_context,
       references: value.references.map(reference => ({ ...reference })),
       page_context_captured: value.page_context_captured,
-      terminal_reference_offered: value.terminal_reference_offered,
+      terminal_reference_state: value.terminal_reference_state,
       attachments: value.attachments.map(attachment => ({
         local_id: attachment.local_id, source: attachment.source,
         name: attachment.name, mime_type: attachment.mime_type, size_bytes: attachment.size_bytes,

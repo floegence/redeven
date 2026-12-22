@@ -17,7 +17,7 @@ Key lazy status by thread. Switching preserves Activity and composer without rep
 
 [Shared terminals](../ai/terminal-tool-runtime.md#shared-interactive-shells) accept interleaved user and Redi input. Show one sharing switch. Respect thread and Project permissions. Stop before private input. Earlier observations remain. Confirm shell termination. Closing a pane preserves sharing. Existing terminals exclude scrollback.
 
-Header, sidebar and menu Ask Redi resume the linked draft/thread in place. Freeze [quote](flower-composer-references.md#terminal-snapshots) before docking one pane in four directions. History may attach running work. Selection quotes into open chat independently of sharing.
+Header, sidebar and menu Ask Redi resume the linked draft/thread in place. Freeze [screen and selection](flower-composer-references.md#terminal-snapshots) before docking one pane in four directions. History may attach running work. Selection quotes into open chat independently of sharing.
 
 The [pane](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) shares drafts, composer, transport, transcript and approvals. Isolate loading, use terminal palette and animate only content. Project drafts retain source through assignment until deliberate navigation. Reconnect exact session and confirmed thread only. Layout grants nothing.
 

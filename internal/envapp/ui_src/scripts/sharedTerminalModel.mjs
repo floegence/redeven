@@ -1095,15 +1095,10 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await app.mouse.up();
   await app.mouse.click(cell.x + cell.w * 5, line, { button: 'right' });
   await ask.click({ timeout: 5000 });
-  await chat
-    .locator('.flower-composer-reference-chip[data-reference-kind="snapshot"]')
-    .first()
-    .waitFor({ timeout: 3000 });
-  assert(
-    (
-      await chat.locator('.flower-composer-reference-chip[data-reference-kind="snapshot"]').first().textContent()
-    ).includes('Selection'),
-  );
+  const quotes = chat.locator('.flower-composer-reference-chip[data-reference-kind="snapshot"] .flower-composer-reference-chip-label');
+  await quotes.nth(1).waitFor({ timeout: 3000 });
+  assert.equal(await quotes.count(), 2);
+  assert.equal(await quotes.nth(1).textContent(), 'Selected Text');
   await until('draft reference settles above the editor', () =>
     editor.evaluate(
       (el) =>

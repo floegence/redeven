@@ -37,7 +37,7 @@ export const DEFAULT_TERMINAL_MOBILE_INPUT_MODE: TerminalMobileInputMode = 'floe
 export const DEFAULT_TERMINAL_WORK_INDICATOR_ENABLED = false;
 
 const referenceModeKey = 'terminal:ask_reference';
-const [referenceMode, setReferenceMode] = createSignal<TerminalReferenceMode>('ask');
+const [referenceMode, setReferenceMode] = createSignal<TerminalReferenceMode>('automatic');
 const [terminalFollowInput, setTerminalFollowInput] = createSignal(true);
 
 let initialized = false;
@@ -93,8 +93,8 @@ export function ensureTerminalPreferencesInitialized(persist: PersistApi) {
   if (initialized) return;
   initialized = true;
   persistRef = persist;
-  const mode = persist.load<string>(referenceModeKey, 'ask');
-  setReferenceMode(mode === 'automatic' || mode === 'selected' || mode === 'off' ? mode : 'ask');
+  const mode = persist.load<string>(referenceModeKey, 'automatic');
+  setReferenceMode(mode === 'selected' || mode === 'off' ? mode : 'automatic');
   setTerminalFollowInput(persist.load<boolean>(TERMINAL_FOLLOW_INPUT_PERSIST_KEY, true) !== false);
 
 

@@ -108,7 +108,6 @@
 }
 .tr-header,
 .tr-controls,
-.tr-chip,
 .tr-loading {
   display: flex;
   align-items: center;
@@ -155,15 +154,13 @@
   max-width: 100%;
   font-weight: 550;
 }
-.tr-history button bdi,
-.tr-chip bdi {
+.tr-history button bdi {
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
   min-width: 0;
 }
-.tr-header svg,
-.tr-chip svg {
+.tr-header svg {
   flex: none;
 }
 :is(.tr-controls, .tr-header, .tr-context, .tr-welcome) button {
@@ -285,34 +282,12 @@
   max-width: 100%;
   text-align: left;
 }
-.tr-chip {
-  width: fit-content;
-  max-width: 100%;
-  padding: 0 3px 0 7px;
-  gap: 5px;
-  flex-wrap: wrap;
-  color: var(--foreground);
-  border-radius: 7px;
-  background: var(--muted);
-}
-.tr-chip > svg {
-  color: var(--tr-accent);
-}
-.tr-chip bdi {
-  max-width: min(24ch, 50cqi);
-}
-.tr-context .tr-attach,
 .tr-context small {
   color: var(--muted-foreground);
-}
-.tr-context small {
   display: block;
   font-size: 11px;
   margin: 4px 2px 0;
   white-space: normal;
-}
-.tr-chip button {
-  font-weight: 500;
 }
 .terminal-work-area [data-floe-split-pane] {
   container: terminal-pane / inline-size;
@@ -423,7 +398,6 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.tr-chat .flower-terminal-offer { max-block-size: min(9rem, 35cqh); }
 @container redi-chat (width < 260px) {
   .tr-chat .flower-composer-reference-chip {
     min-width: 0;
@@ -431,7 +405,6 @@
     gap: 0;
   }
   .tr-chat .flower-composer-reference-chip-preview svg { flex: none; }
-  .tr-chat .flower-terminal-offer button { padding-inline: 0.25rem; }
 }
 
 @container redi-chat (width < 240px) {

@@ -42,7 +42,7 @@ function reconcileTerminalSettingsSnapshot(previous: RuntimeWorkbenchLayoutSnaps
 export function TerminalSettingsPanel(props: { resource?: string; openDesignThread?: (thread:string) => void }) {
   const i18n = useI18n(), env = useEnvContext(), ctx = useEnvSettingsPage();
   const refs = () => terminalReferenceText[i18n.locale()];
-  const modes = ['ask', 'automatic', 'selected', 'off'] as const;
+  const modes = ['automatic', 'selected', 'off'] as const;
   const host = useSettingsPanelHost();
   const catalog = useTerminalSessionCatalog();
   const attachments = useTerminalSettingsAttachments();

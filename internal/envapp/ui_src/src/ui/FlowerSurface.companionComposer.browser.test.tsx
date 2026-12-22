@@ -193,14 +193,14 @@ it('treats a measured zero-width control viewport as no space rather than restor
 });
 
 it('offers a live terminal reference without a file root and freezes only on selection', async () => {
-  const read = vi.fn(() => ({ label: 'Screen · Example', text: 'pnpm test\n  failure 🪷', truncated: false }));
+  const read = vi.fn(() => ({ chipLabel: 'Example', label: 'Screen · Example', text: 'pnpm test\n  failure 🪷', truncated: false }));
   const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listWorkingDirectoryEntries: undefined }, {
     presentation: 'full', engaged: true, transcriptVisible: true,
     embeddedConversation: {
       scope: 'ordinary:terminal:example', ordinaryDraft: true, controlledThread: true, locateTerminal: vi.fn(),
       terminal: { sourceID: 'example', attached: false, capture: () => undefined, render: () => null,
         references: { key: 'example', title: 'Example', kinds: () => ['screen'], read,
-          copy: terminalReferenceText['en-US'], save: vi.fn() } },
+          copy: terminalReferenceText['en-US'] } },
       render: parts => <div class="tr-chat"><div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
         <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />{parts.actionOverlays}
       </div></div>,
@@ -218,7 +218,7 @@ it('offers a live terminal reference without a file root and freezes only on sel
   await userEvent.keyboard('{Tab}');
   await expect.poll(() => editor().value).toBe('请分析');
   expect(read).toHaveBeenCalledExactlyOnceWith('screen');
-  await expect.element(page.getByText('Screen · Example', {exact:true})).toBeVisible();
+  await expect.element(page.getByText('Example', {exact:true})).toBeVisible();
   await userEvent.keyboard('@{Enter}');
   await expect.poll(() => read.mock.calls.length).toBe(2);
   expect(runtime.querySelectorAll('.flower-composer-reference-chip')).toHaveLength(1);
@@ -233,7 +233,7 @@ it('keeps history opt-in, selections and repository mentions independent in a Pr
   const references = createTerminalReferenceSource({
     viewport: () => ({ referenceView: () => ({ history: true, screen: () => live }),
       getVisibleScreenText: () => visible, hasSelection: () => !!selected, getSelectionText: () => selected }),
-    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic', save: vi.fn(),
+    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic',
   });
   references.setRequest(references.prepare());
   const source = adapter(true);
@@ -249,16 +249,17 @@ it('keeps history opt-in, selections and repository mentions independent in a Pr
   });
   Object.assign(runtime.style, { width: '610px', height: '670px' });
   const chips = () => runtime.querySelectorAll('.flower-composer-reference-chip');
-  await expect.element(page.getByText('Choose a view to quote')).toBeVisible();
-  expect(chips()).toHaveLength(0);
-  visible = 'scrolled again';
-  await page.getByRole('button', { name: 'Visible history' }).click();
   await expect.poll(() => chips().length).toBe(1);
-  selected = '  selection';
+  expect(chips()[0].querySelector('.flower-composer-reference-chip-label')?.textContent).toBe('Build');
+  expect(runtime.querySelector('[data-terminal-offer]')).toBeNull();
   const field = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(field, 'Inspect @history');
+  await page.getByRole('option', { name: /Visible history/ }).click();
+  visible = 'scrolled again';
+  selected = '  selection';
   await userEvent.fill(field, 'Inspect @selection');
-  await page.getByRole('option', { name: /Selection/ }).click();
-  await expect.poll(() => chips().length).toBe(2);
+  await page.getByRole('option', { name: /Selected Text/ }).click();
+  await expect.poll(() => chips().length).toBe(3);
   selected = '';
   references.setRequest(references.prepare('  selection'));
   await userEvent.fill(field, 'Inspect @');
@@ -271,36 +272,68 @@ it('keeps history opt-in, selections and repository mentions independent in a Pr
   const input = vi.mocked(source.launchTurn).mock.calls[0][0];
   expect(input.terminal_share).toBeUndefined();
   expect(input.prompt).toBe('Inspect');
-  expect(input.context_action).toMatchObject({ context: ['  frozen history 🪷', '  selection', 'live screen'].map(text => ({
+  expect(input.context_action).toMatchObject({ context: ['live screen', '  frozen history 🪷', '  selection'].map(text => ({
     kind: 'reference_snapshot', reference_snapshot: { kind: 'terminal', text },
   })) });
 });
 
-it('keeps an empty terminal draft empty after its automatic selection is removed and Ask is repeated', async () => {
+it.each([false, true])('freezes both references and respects removal on repeated Ask (explicit selection %s)', async explicit => {
   let selected = 'first selection';
   const references = createTerminalReferenceSource({
     viewport: () => ({ referenceView: () => ({ history: false, screen: () => 'later output' }),
       getVisibleScreenText: () => '', hasSelection: () => !!selected, getSelectionText: () => selected }),
-    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic', save: vi.fn(),
+    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic',
   });
-  references.setRequest(references.prepare());
+  references.setRequest(references.prepare(explicit ? selected : undefined));
   selected = '';
-  const runtime = renderSurfaceWithAdapterProps(adapter(true), {
+  const capture = vi.fn(() => ({ terminal_ref: 'a', input: true }));
+  const source = adapter(true);
+  const runtime = renderSurfaceWithAdapterProps(source, {
     presentation: 'full', engaged: true, transcriptVisible: true,
     embeddedConversation: {
       scope: 'ordinary:terminal:repeat', ordinaryDraft: true, controlledThread: true,
-      terminal: { sourceID: 'a', attached: false, capture: () => undefined, render: () => null, references: references.source },
+      terminal: { sourceID: 'a', attached: true, capture, render: () => null, references: references.source },
       render: parts => <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
         <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />{parts.actionOverlays}
       </div>,
     },
   });
   Object.assign(runtime.style, { width: '580px', height: '540px' });
-  await expect.element(page.getByRole('button', { name: /^Selection · Build/ })).toBeVisible();
-  await userEvent.click(runtime.querySelector<HTMLButtonElement>('.flower-composer-reference-chip-remove')!);
+  const labels = () => Array.from(runtime.querySelectorAll('.flower-composer-reference-chip-label'), node => node.textContent);
+  await expect.poll(labels).toEqual(['Build', 'Selected Text']);
+  expect(runtime.querySelector('[data-terminal-offer]')).toBeNull();
+  const remove = (index: number) => userEvent.click(runtime.querySelectorAll<HTMLButtonElement>('.flower-composer-reference-chip-remove')[index]);
+  if (explicit) {
+    const field = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    await userEvent.fill(field, 'Explain');
+    references.setRequest(references.prepare('second selection'));
+    await expect.poll(labels).toEqual(['Build', 'Selected Text', 'Selected Text']);
+    expect(field.value).toBe('Explain');
+    await userEvent.click(field);
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(source.launchTurn).toHaveBeenCalledOnce());
+    const input = vi.mocked(source.launchTurn).mock.calls[0][0];
+    expect(input.prompt).toBe('Explain');
+    expect(input.terminal_share).toEqual({ terminal_ref: 'a', input: true });
+    expect(input.context_action).toMatchObject({ context: ['later output', 'first selection', 'second selection'].map(text => ({
+      kind: 'reference_snapshot', reference_snapshot: { kind: 'terminal', text },
+    })) });
+    return;
+  }
+  await remove(1);
+  expect(labels()).toEqual(['Build']);
+  await remove(0);
   references.setRequest(references.prepare());
   await expect.poll(() => references.source.request).toBeUndefined();
-  expect(runtime.querySelector('.flower-composer-reference-chip')).toBeNull();
+  expect(labels()).toEqual([]);
   references.setRequest(references.prepare('explicit selection'));
-  await expect.element(page.getByRole('button', { name: /^Selection · Build/ })).toBeVisible();
+  await expect.poll(labels).toEqual(['Selected Text']);
+  const field = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(field, 'Only this excerpt');
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(source.launchTurn).toHaveBeenCalledOnce());
+  const input = vi.mocked(source.launchTurn).mock.calls[0][0];
+  expect(input.terminal_share).toBeUndefined();
+  expect(capture).not.toHaveBeenCalled();
+  expect(input.context_action).toMatchObject({ context: [{ reference_snapshot: { text: 'explicit selection' } }] });
 });

@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   access: () => ({ phase: 'ready', generation: 0 }), permission: () => true,
   sessions: () => [{ id: 'session-a', name: 'Session A' }, { id: 'session-b', name: 'Session B' }],
   editors: [] as EditorProps[],
-  preferences: { referenceMode: () => 'ask', setReferenceMode: vi.fn(), userTheme: () => 'system', fontSize: () => 12, fontFamilyId: () => 'jetbrains', mobileInputMode: () => 'floe', followInput: () => true, workIndicatorEnabled: () => true,
+  preferences: { referenceMode: () => 'automatic', setReferenceMode: vi.fn(), userTheme: () => 'system', fontSize: () => 12, fontFamilyId: () => 'jetbrains', mobileInputMode: () => 'floe', followInput: () => true, workIndicatorEnabled: () => true,
     setUserTheme: vi.fn(), setFontSize: vi.fn(), setFontFamily: vi.fn(), setMobileInputMode: vi.fn(), setFollowInput: vi.fn(), setWorkIndicatorEnabled: vi.fn() },
 }));
 vi.mock('@floegence/floe-webapp-core', () => ({ useResolvedFloeConfig: () => ({ persist: {} }), useTheme: () => ({ resolvedTheme: () => 'light' }) }));
@@ -81,7 +81,7 @@ const limits = { max_lines: 5000, max_bytes: 1024 * 1024 };
 it('configures new-chat reference privacy from the terminal defaults', async () => {
   await mount();
   const control = host.querySelector<HTMLSelectElement>('select[aria-label="Terminal references in new chats"]')!;
-  expect([...control.options].map(option => option.value)).toEqual(['ask', 'automatic', 'selected', 'off']);
+  expect([...control.options].map(option => option.value)).toEqual(['automatic', 'selected', 'off']);
   control.value = 'selected';
   control.dispatchEvent(new Event('change', { bubbles: true }));
   expect(state.preferences.setReferenceMode).toHaveBeenCalledWith('selected');
