@@ -35,13 +35,21 @@ type terminalStart struct {
 	retry                  bool
 }
 
-// A live shell can appear in several conversations. Keep only navigation
-// metadata, most recent first. No turn keys, model frames or input handles.
+// Navigation can outlive consent. Only sharedThread names a continuing
+// share, scoped by the owner's terminalLink and this exact live instance.
+// No turn keys, frames, input handles or observation references survive.
 type terminalConversations struct {
-	shell    *termgo.Session
-	threads  []string
-	keyboard bool
-	title    string
+	shell                  *termgo.Session
+	threads                []string
+	sharedThread, revision string
+	allowInput             bool
+	keyboard               bool
+	title                  string
+}
+
+func (list *terminalConversations) share(thread string, input bool) {
+	list.threads = append([]string{thread}, slices.DeleteFunc(list.threads, func(id string) bool { return id == thread })...)
+	list.sharedThread, list.allowInput, list.revision = thread, input, uuid.NewString()
 }
 
 func (b *terminalSharing) rememberLocked(g *terminalGrant) {
@@ -50,7 +58,7 @@ func (b *terminalSharing) rememberLocked(g *terminalGrant) {
 	if list.shell != g.shell {
 		list = terminalConversations{shell: g.shell}
 	}
-	list.threads = append([]string{g.task.thread}, slices.DeleteFunc(list.threads, func(id string) bool { return id == g.task.thread })...)
+	list.share(g.task.thread, g.input != nil)
 	list.title, list.keyboard = g.shell.GetName(), g.keyboard
 	b.recent[key] = list
 }
@@ -67,6 +75,9 @@ func (b *terminalSharing) forgetThread(thread string) {
 			continue
 		}
 		list.threads = slices.Delete(list.threads, idx, idx+1)
+		if list.sharedThread == thread {
+			list.sharedThread, list.revision = "", uuid.NewString()
+		}
 		if len(list.threads) == 0 {
 			delete(b.recent, key)
 		} else {
@@ -81,6 +92,60 @@ type terminalLink struct {
 	project, id string
 }
 
+// A shell may have one Redi conversation, even between turns. Other
+// conversations must explicitly transfer the share or wait for a stop.
+func (b *terminalSharing) busyLocked(key terminalLink, thread string) bool {
+	if b.pending[key.id] != nil || b.grants[key.id] != nil {
+		return true
+	}
+	for k, link := range b.recent {
+		if k.id == key.id && link.sharedThread != "" && (k != key || link.sharedThread != thread) {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *terminalSharing) unshareLocked(key terminalLink, thread string) {
+	link, ok := b.recent[key]
+	if ok && link.sharedThread == thread {
+		link.sharedThread, link.revision = "", uuid.NewString()
+		b.recent[key] = link
+		b.signalLocked()
+	}
+}
+
+// Resolve candidates outside the sharing lock. A concurrent stop, transfer,
+// replacement or close must win over the result of any catalog lookup.
+type terminalCandidate struct {
+	key      terminalLink
+	revision string
+	shell    *termgo.Session
+	keyboard bool
+}
+
+func (b *terminalSharing) candidates(ctx context.Context, meta *session.Meta, t terminalTask, explicit *terminalStart) []terminalCandidate {
+	b.mu.Lock()
+	var list []terminalCandidate
+	if b.tasks[t.thread] != t {
+		for key, l := range b.recent {
+			if key.owner == t.owner && key.project == t.project && l.sharedThread == t.thread && (explicit == nil || explicit.target != l.shell) {
+				list = append(list, terminalCandidate{key: key, revision: l.revision, shell: l.shell})
+			}
+		}
+	}
+	b.mu.Unlock()
+	valid := list[:0]
+	for _, item := range list {
+		shell, keyboard, err := b.host.SharedTerminal(ctx, meta, t.project, item.key.id)
+		if err == nil && shell == item.shell {
+			item.keyboard = keyboard
+			valid = append(valid, item)
+		}
+	}
+	return valid
+}
+
 func (b *terminalSharing) prepare(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, mode FlowerPermissionType) (*terminalStart, error) {
 	intent := *req.TerminalShare
 	if !liveInteractivePrincipal(meta) || sandboxedPermission(mode) || intent.Terminal == "" || intent.Input && mode == FlowerPermissionReadonly {
@@ -93,7 +158,7 @@ func (b *terminalSharing) prepare(ctx context.Context, meta *session.Meta, req S
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.forgetClosedLocked()
-	if b.pending[target.ID] != nil || b.grants[target.ID] != nil {
+	if b.busyLocked(terminalLink{meta.PersonalOwner(), intent.Project, target.ID}, req.ThreadID) {
 		return nil, ErrTerminalShareUnavailable
 	}
 	start := &terminalStart{b: b, target: target, intent: intent, owner: meta.PersonalOwner(), thread: req.ThreadID, revision: uuid.NewString()}
@@ -134,7 +199,7 @@ func (p *terminalStart) bind(turn string) error {
 	return nil
 }
 
-// Called under the same lock as take, stop and the provider snapshot. Exactly
+// Called under the same lock as transfer, stop and the provider snapshot. Exactly
 // one live admission can consume a start, even if its HTTP receipt is lost.
 func (p *terminalStart) grantLocked(task terminalTask, shell *termgo.Session, keyboard bool) error {
 	if p == nil || p.consumed {
@@ -229,6 +294,9 @@ func (s *Service) stageThreadRequest(ctx context.Context, meta *session.Meta, re
 		pending.abort()
 		return nil, err
 	}
-	s.floretEffects.put(identity.ThreadID(req.ThreadID), key, floretEffectRequest{interactive: interactive, meta: *meta, req: req, effect: effect, terminal: pending})
+	s.floretEffects.put(identity.ThreadID(req.ThreadID), key, floretEffectRequest{
+		userMessage: !req.automationInternal && req.AppDraftID == "" && req.Input.StructuredResponse == nil,
+		interactive: interactive, meta: *meta, req: req, effect: effect, terminal: pending,
+	})
 	return pending, nil
 }

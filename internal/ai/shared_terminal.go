@@ -26,8 +26,8 @@ type SharedShellHost interface {
 	CreateSharedShell(context.Context, *session.Meta, string, string, string) (*termgo.Session, error)
 }
 
-// Only interactive provider surfaces may become targets of a user's sharing
-// action. No task, input handle or observation is reconstructed from history.
+// Only a live interactive surface can activate a conversation share.
+// No task, input handle or observation is reconstructed from history.
 type terminalTask struct {
 	owner                 session.PersonalDataOwner
 	entry                 *session.LocalEntryLease
@@ -147,10 +147,8 @@ func (b *terminalSharing) release(thread, turn string) {
 
 func (b *terminalSharing) endLocked(t terminalTask) {
 	delete(b.tasks, t.thread)
-	if len(b.changes[t.thread]) > 0 {
-		delete(b.changes, t.thread)
-		b.signalLocked()
-	}
+	delete(b.changes, t.thread)
+	b.signalLocked()
 	for id, g := range b.grants {
 		if g.task == t {
 			b.removeLocked(id)
@@ -193,6 +191,10 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 		task.project = work.Binding.Scope
 	}
 	b := r.host.sharing
+	var candidates []terminalCandidate
+	if r.followTerminalShares {
+		candidates = b.candidates(ctx, r.sessionMeta, task, start)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if previous, ok := b.tasks[r.threadID]; ok && previous != task {
@@ -201,11 +203,29 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	if !task.current() {
 		return missing
 	}
+	fresh := b.tasks[r.threadID] != task
 	b.tasks[r.threadID] = task
+	if fresh {
+		b.signalLocked()
+	}
 	if err := start.grantLocked(task, target, keyboard); err != nil {
 		return err
 	}
-	task = b.tasks[r.threadID]
+	if fresh && ctx.Err() == nil {
+		for _, item := range candidates {
+			link := b.recent[item.key]
+			if link.sharedThread != task.thread || link.revision != item.revision || link.shell != item.shell {
+				continue
+			}
+			// A turn may narrow the standing permission. It can never widen it
+			// or carry the creating turn's history or input reference forward.
+			if _, err := b.activateLocked(task, item.shell, link.allowInput && task.input && item.keyboard, false, item.keyboard); err != nil {
+				// The catalog reports an unavailable share for this turn. Other
+				// shells and unrelated tools remain usable.
+				continue
+			}
+		}
+	}
 	var lines []string
 	for id, g := range b.grants {
 		if g.task == task {
@@ -233,7 +253,7 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	}
 	if len(lines) > 0 {
 		sort.Strings(lines)
-		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref)", Text: strings.Join(lines, "\n")})
+		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref). Observe afresh before input. Never reuse an earlier observation or replay an earlier command.", Text: strings.Join(lines, "\n")})
 	}
 	return nil
 }
@@ -242,7 +262,15 @@ var ErrTerminalShareUnavailable = errors.New("shared terminal unavailable for th
 var errSharedUncertain = errors.New("terminal input delivery uncertain; inspect the terminal and do not replay input")
 
 func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, write, history, keyboard bool) (*terminalGrant, error) {
-	if !task.current() || b.tasks[task.thread] != task || b.pending[shell.ID] != nil || b.grants[shell.ID] != nil || !shell.IsActive() || write && (!task.input || !keyboard) {
+	g, err := b.activateLocked(task, shell, write, history, keyboard)
+	if err == nil {
+		b.rememberLocked(g)
+	}
+	return g, err
+}
+
+func (b *terminalSharing) activateLocked(task terminalTask, shell *termgo.Session, write, history, keyboard bool) (*terminalGrant, error) {
+	if !task.current() || b.tasks[task.thread] != task || b.busyLocked(terminalLink{task.owner, task.project, shell.ID}, task.thread) || !shell.IsActive() || write && (!task.input || !keyboard) {
 		return nil, ErrTerminalShareUnavailable
 	}
 	g := &terminalGrant{keyboard: keyboard, task: task, shell: shell, history: history, revision: uuid.NewString()}
@@ -255,7 +283,6 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 	}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	b.grants[g.shell.ID] = g
-	b.rememberLocked(g)
 	for _, c := range b.changes[task.thread] {
 		if c.terminal == shell.ID && c.reason == sharingStopped {
 			change := b.recordChangeLocked(task, shell.ID, sharedAgain)
@@ -464,14 +491,65 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		// A disappearing shell or changed foreground program must never prevent revocation.
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		if p := b.pending[req.Terminal]; p != nil && p.revision == req.Revision && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID {
+		key := terminalLink{owner, req.ProjectID, req.Terminal}
+		link := b.recent[key]
+		// A Stop from the idle view may race with a new turn. Honor it only
+		// for this exact relationship, never for a later explicit share.
+		if req.Turn == "" && req.Revision != "" && link.revision == req.Revision && link.sharedThread == req.Thread && req.Thread != "" {
+			b.unshareLocked(key, req.Thread)
+			if g := b.grants[req.Terminal]; g != nil && g.shell == link.shell && g.task.thread == req.Thread && g.task.owner == owner && g.task.project == req.ProjectID {
+				b.withdrawLocked(g, sharingStopped)
+			}
+			if p := b.pending[req.Terminal]; p != nil && p.target == link.shell && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID {
+				p.removeLocked()
+			}
+		} else if p := b.pending[req.Terminal]; p != nil && p.revision == req.Revision && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID {
 			p.removeLocked()
+			b.unshareLocked(key, req.Thread)
 		} else {
 			g := b.grants[req.Terminal]
 			if g == nil || g.revision != req.Revision || g.task.owner != owner || g.task.project != req.ProjectID || g.task.thread != req.Thread || (req.Turn != "" && g.task.turn != req.Turn) {
 				return nil, ErrTerminalShareUnavailable
 			}
 			b.withdrawLocked(g, sharingStopped)
+		}
+		return b.snapshotLocked(owner, req.ProjectID), nil
+	}
+	if req.Action == "share" || req.Action == "transfer" {
+		// Explicit consent in the status panel can only target a previously
+		// linked conversation. No active grant or pending send can be displaced.
+		shell, keyboard, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
+		if err != nil || !keyboard {
+			return nil, ErrTerminalShareUnavailable
+		}
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.forgetClosedLocked()
+		key := terminalLink{owner, req.ProjectID, req.Terminal}
+		link := b.recent[key]
+		if link.shell != shell || req.Revision == "" || link.revision != req.Revision || req.Thread == "" || !slices.Contains(link.threads, req.Thread) ||
+			(req.Action == "transfer") != (link.sharedThread != "") || link.sharedThread == req.Thread || b.busyLocked(key, link.sharedThread) || ctx.Err() != nil || !liveInteractivePrincipal(meta) {
+			return nil, ErrTerminalShareUnavailable
+		}
+		if t, active := b.tasks[req.Thread]; active && t.owner == owner && t.project == req.ProjectID {
+			if t.turn != req.Turn || !t.input || !t.current() {
+				return nil, ErrTerminalShareUnavailable
+			}
+			// Roll back the old association if the live grant cannot be issued.
+			previous := link
+			link.sharedThread = ""
+			b.recent[key] = link
+			if _, err := b.grantLocked(t, shell, true, false, keyboard); err != nil {
+				b.recent[key] = previous
+				return nil, err
+			}
+		} else {
+			if req.Turn != "" {
+				return nil, ErrTerminalShareUnavailable
+			}
+			link.share(req.Thread, true)
+			b.recent[key] = link
+			b.signalLocked()
 		}
 		return b.snapshotLocked(owner, req.ProjectID), nil
 	}
@@ -490,7 +568,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		if link.shell == shell && len(link.threads) > 0 {
 			thread = link.threads[0]
 		}
-		occupied := b.grants[shell.ID] != nil || b.pending[shell.ID] != nil
+		occupied := b.busyLocked(terminalLink{owner, req.ProjectID, shell.ID}, thread)
 		b.mu.Unlock()
 		// A navigation hint is never a source of authority or conversation content.
 		if reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader); ok && thread != "" {
@@ -595,32 +673,27 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			"revision": g.revision, "history": g.history,
 		}
 	}
-	// Only a connected, still-authorized turn may receive a fresh grant.
-	stopped := make(map[string]map[string]string)
-	for thread, changes := range b.changes {
-		t := b.tasks[thread]
-		if t.owner != owner || t.project != project || !t.input || (t.cloud != nil && t.cloud.Lifetime.Err() != nil) {
-			continue
-		}
-		for _, c := range changes {
-			if c.reason != sharingStopped {
-				continue
-			}
-			if stopped[c.terminal] == nil {
-				stopped[c.terminal] = make(map[string]string)
-			}
-			stopped[c.terminal][thread] = t.turn
-		}
-	}
 	linked := map[string]any{}
 	for key, list := range b.recent {
 		if key.owner != owner || key.project != project {
 			continue
 		}
-		occupied := b.pending[key.id] != nil || b.grants[key.id] != nil
-		link := map[string]any{"threads": slices.Clone(list.threads), "title": list.title, "can_operate": list.keyboard, "occupied": occupied}
-		if !occupied && list.keyboard && stopped[key.id] != nil {
-			link["stopped"] = stopped[key.id]
+		occupied := b.busyLocked(key, list.sharedThread)
+		link := map[string]any{"threads": slices.Clone(list.threads), "title": list.title, "can_operate": list.keyboard, "occupied": occupied,
+			"shared_thread": list.sharedThread, "revision": list.revision}
+		if t, active := b.tasks[list.sharedThread]; !occupied && active && t.owner == owner && t.project == project {
+			link["unavailable"] = true
+		}
+		if !occupied && list.keyboard {
+			stopped := map[string]string{}
+			for _, thread := range list.threads {
+				if t, ok := b.tasks[thread]; ok && t.owner == owner && t.project == project && t.input && t.current() && thread != list.sharedThread {
+					stopped[thread] = t.turn
+				}
+			}
+			if len(stopped) > 0 {
+				link["stopped"] = stopped
+			}
 		}
 		linked[key.id] = link
 	}

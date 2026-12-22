@@ -63,7 +63,7 @@ func (e *TerminalRetryRequired) Error() string {
 }
 func (e *TerminalRetryRequired) Unwrap() error { return ErrTerminalShareUnavailable }
 
-func (b *terminalSharing) retryChoices(ctx context.Context, meta *session.Meta, original TerminalShareIntent, mode FlowerPermissionType, target RetryThreadRequest) *TerminalRetryRequired {
+func (b *terminalSharing) retryChoices(ctx context.Context, meta *session.Meta, thread string, original TerminalShareIntent, mode FlowerPermissionType, target RetryThreadRequest) *TerminalRetryRequired {
 	prompt := &TerminalRetryRequired{TurnID: target.TurnID, RunID: target.RunID, Reason: "unavailable", Targets: []TerminalRetryTarget{}}
 	if b == nil || !liveInteractivePrincipal(meta) || sandboxedPermission(mode) {
 		prompt.Reason = "permission"
@@ -74,7 +74,7 @@ func (b *terminalSharing) retryChoices(ctx context.Context, meta *session.Meta, 
 	b.forgetClosedLocked()
 	for _, candidate := range candidates {
 		id := candidate.ID
-		busy := b.grants[id] != nil || b.pending[id] != nil
+		busy := b.busyLocked(terminalLink{meta.PersonalOwner(), original.Project, id}, thread)
 		if id == original.Terminal {
 			prompt.Reason = "available"
 			if busy {
@@ -161,7 +161,7 @@ func (s *Service) stageRetry(ctx context.Context, meta *session.Meta, db *thread
 		authority.ExecutionConfigJSON = string(raw)
 		return nil, s.persistExecutionAuthorityRecord(ctx, authority, authority.RequestKey, "")
 	}
-	prompt := s.sharing.retryChoices(ctx, meta, *original, mode, target)
+	prompt := s.sharing.retryChoices(ctx, meta, req.ThreadID, *original, mode, target)
 	if choice == nil || !slices.ContainsFunc(prompt.Targets, func(t TerminalRetryTarget) bool { return t.Terminal == choice.Terminal && (!choice.Input || t.Input) }) {
 		return nil, prompt
 	}
@@ -169,7 +169,7 @@ func (s *Service) stageRetry(ctx context.Context, meta *session.Meta, db *thread
 	req.Options.PermissionType = authority.PermissionType
 	pending, err := s.stageThreadRequest(ctx, meta, req, nil, mode)
 	if errors.Is(err, ErrTerminalShareUnavailable) {
-		return nil, s.sharing.retryChoices(ctx, meta, *original, mode, target)
+		return nil, s.sharing.retryChoices(ctx, meta, req.ThreadID, *original, mode, target)
 	}
 	if err != nil {
 		return nil, err

@@ -186,6 +186,9 @@
   border-top: 1px solid var(--rt-line);
 }
 .rt-footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-right: auto;
 }
 @media (prefers-reduced-motion: no-preference) {

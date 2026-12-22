@@ -180,7 +180,10 @@ func exerciseTerminalRetry(t *testing.T, scenario string) {
 		expired := *meta
 		expired.LocalEntry = &session.LocalEntryLease{Current: func() bool { return false }}
 		denied(retry, &expired, "permission")
-		occupied, err := svc.sharing.prepare(ctx, meta, SendUserTurnRequest{ThreadID: "another", TerminalShare: &TerminalShareIntent{Terminal: shell.ID}}, FlowerPermissionFullAccess)
+		if _, err := svc.sharing.prepare(ctx, meta, SendUserTurnRequest{ThreadID: "another", TerminalShare: &TerminalShareIntent{Terminal: shell.ID}}, FlowerPermissionFullAccess); !errors.Is(err, ErrTerminalShareUnavailable) {
+			t.Fatalf("idle share stolen: %v", err)
+		}
+		occupied, err := svc.sharing.prepare(ctx, meta, SendUserTurnRequest{ThreadID: id, TerminalShare: &TerminalShareIntent{Terminal: shell.ID}}, FlowerPermissionFullAccess)
 		if err != nil {
 			t.Fatal(err)
 		}

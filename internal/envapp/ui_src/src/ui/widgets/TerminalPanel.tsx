@@ -5283,7 +5283,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         </Show>}
         onPreviewSession={previewSidebarSessionSelection}
         onResetSessionPreview={sessionSelection.resetPreview}
-        sharingLabel={id => sharing.grant(id) ? sharing.label(id) : undefined}
+        sharingLabel={id => sharing.binding(id) ? sharing.label(id) : undefined}
         sharingActive={id => sharing.known() && !!sharing.grant(id)}
         onSelectSession={commitSidebarSessionSelection}
         onOpenKeyboardMenu={openTerminalSidebarKeyboardMenu}

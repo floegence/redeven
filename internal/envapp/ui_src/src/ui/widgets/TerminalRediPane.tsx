@@ -48,6 +48,7 @@ export function createTerminalRedi(props: Props) {
   const sharing = props.sharing,
     copy = sharing.copy;
   const grant = () => sharing.grant(props.id);
+  const binding = () => sharing.binding(props.id);
   const preferences = useTerminalPreferences();
   const references = createTerminalReferenceSource({
     title: () => props.title, viewport: () => disposed ? undefined : props.viewport(),
@@ -99,7 +100,7 @@ export function createTerminalRedi(props: Props) {
   const focusComposer = () => requestFocus((n) => n + 1);
   function ask(request: ReturnType<typeof references.prepare>) {
     batch(() => {
-      if (props.useProject) openProject(grant()?.thread_id || '');
+      if (props.useProject) openProject(binding()?.thread_id || '');
       else {
         if (grant() && !sending()) selectThread(grant().thread_id);
         focusComposer();
@@ -124,7 +125,12 @@ export function createTerminalRedi(props: Props) {
       const request = id ? undefined : references.prepare();
       batch(() => {
         setThread(id);
+        // Starting a draft cannot reverse Stop. Live access must be turned
+        // back on explicitly, even when the draft includes a screen excerpt.
         if (!id) parts()?.newConversation?.();
+        else if (sharing.linked()[props.id]?.threads.includes(id)) {
+          attach(binding()?.thread_id === id);
+        }
         references.setRequest(request);
       });
     }
@@ -135,7 +141,7 @@ export function createTerminalRedi(props: Props) {
   createEffect(() => {
     if (!opened() || props.useProject || mounted() || (!grant() && (details() === undefined || refreshing()))) return;
     const pending = env.flowerDraftCoordinator?.unsentOrdinaryScopes().has('__new_thread__:' + embedded.scope);
-    const target = grant()?.thread_id || (!pending && details()?.thread_id);
+    const target = binding()?.thread_id || (!pending && details()?.thread_id);
     if (target) {
       setThread(target);
       remember(target, details()?.thread_id === target ? details()?.title : undefined);
@@ -189,9 +195,9 @@ export function createTerminalRedi(props: Props) {
   });
   createEffect(
     on(
-      () => grant()?.revision,
+      () => binding()?.revision,
       (_, before) => {
-        const g = grant();
+        const g = binding();
         if (g) {
           attach(true);
           sharing.resetStop(props.id);
@@ -208,7 +214,7 @@ export function createTerminalRedi(props: Props) {
   };
   const unavailable = (permission?: string) => permission === 'workspace' || permission === 'auto_approval';
   const enableSharing = () => {
-    if (sharing.stoppedTurn(props.id, thread())) {
+    if (!binding() && sharing.linked()[props.id]?.threads.includes(thread())) {
       sharing.reconnect(props.id, thread());
       return;
     }
@@ -217,7 +223,7 @@ export function createTerminalRedi(props: Props) {
     check((n) => n + 1);
   };
   const stopSharing = () => {
-    const current = grant();
+    const current = binding();
     if (current) void sharing.change(props.id, 'stop', current);
     else attach(false);
   };
@@ -230,6 +236,7 @@ export function createTerminalRedi(props: Props) {
     },
     references: references.source,
     capture(permission, running, queue, currentThread) {
+      if (sharing.busy()) return copy().unknown;
       if (!attached()) return;
       if (disposed) return copy().blocked;
       if (queue) return copy().queue;
@@ -239,6 +246,7 @@ export function createTerminalRedi(props: Props) {
         if (g.pending || !running || g.thread_id !== currentThread) return copy().occupied;
         return;
       }
+      if (binding()) return binding()?.thread_id === currentThread ? undefined : copy().occupied;
       if (running || details()?.occupied) return copy().occupied;
       if (!details() || unavailable(permission)) return copy().blocked;
       return {
@@ -267,7 +275,7 @@ export function createTerminalRedi(props: Props) {
           size="sm"
           class="tr-share-option"
           labelPosition="left"
-          checked={attached() && (!reattach || !!grant())}
+          checked={attached() && (!reattach || !!binding())}
           label={copy().share}
           description={props.useProject || thread() ? props.title : undefined}
           aria-label={copy().share + ' · ' + props.title}
@@ -278,7 +286,7 @@ export function createTerminalRedi(props: Props) {
             enableSharing();
           }}
         />
-        <Show when={attached() && !reattach && !grant()}>
+        <Show when={attached() && !reattach && !binding()}>
           <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
             <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
             <Show when={details() === null || details()?.occupied}>
@@ -370,14 +378,14 @@ export function createTerminalRedi(props: Props) {
           </button>
         }
         items={() => [
-          { id: 'new', label: copy().new, disabled: sending() || !!grant(), icon: () => <SquarePen data-redi-command="" size={14} /> },
+          { id: 'new', label: copy().new, disabled: sending() || !!binding(), icon: () => <SquarePen data-redi-command="" size={14} /> },
           ...recent().map((id) => ({
             id: 'history:' + id,
             label: titleOf(id),
-            disabled: sending() || (!!grant() && grant().thread_id !== id),
+            disabled: sending() || (!!binding() && binding()?.thread_id !== id),
             icon: () => <History size={14} />,
           })),
-          ...(!grant() && details() && tasks().length
+          ...(!binding() && details() && tasks().length
             ? [
                 { id: 'divider', separator: true, label: '' },
                 {
@@ -464,7 +472,7 @@ export function createTerminalRedi(props: Props) {
     </aside>
   );
   function prepare(selected?: string) {
-    if (!selected?.trim() && (grant() || (!props.useProject && thread()))) return;
+    if (!selected?.trim() && (binding() || (!props.useProject && thread()))) return;
     return references.prepare(selected);
   }
   return { id: props.id, Header, Body, ask, prepare, focusComposer };

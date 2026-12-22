@@ -611,6 +611,13 @@ export async function exerciseClientExit(client, report) {
     await panel.locator('[data-terminal-shared] [data-terminal-share]').first().click();
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     await app.locator('.flower-composer textarea:visible').waitFor({ timeout: 8000 });
+    const stress = process.env.REDEVEN_TERMINAL_STREAM_STRESS === '1';
+    if (stress) {
+      const command = process.platform === 'darwin' ? 'top -s 1 -pid $$ -stats pid,command,cpu,time' : 'top -d 0.2 -p $$';
+      await send(await observe(), command + "; printf 'TOP-EXIT-%s\\n' $$");
+      await until('first turn running top', async () => (await observe()).screen.some((line) => /Processes:|Tasks:/.test(line)));
+    }
+    const stale = await observe();
     state.finished = true;
     state.pending.answer();
     const complete = async (turnID) => {
@@ -636,7 +643,7 @@ export async function exerciseClientExit(client, report) {
       for (const id of ids) {
         const row = group.locator('[data-status-terminal="' + id + '"]');
         await until('idle session after release', async () =>
-          (await row.textContent({ timeout: 2000 })).includes('Not shared'),
+          (await row.textContent({ timeout: 2000 })).includes('Shared with Redi'),
         );
         assert(await row.isEnabled());
       }
@@ -647,13 +654,17 @@ export async function exerciseClientExit(client, report) {
     await completed.locator('[data-status-terminal]').click();
     const idle = app.locator('[data-terminal-preview="' + terminal_ref + '"]');
     await idle.locator('canvas').waitFor({ timeout: 6000 });
-    assert.equal(await idle.getByRole('button', { name: 'Stop sharing' }).count(), 0);
+    assert.equal(await idle.getByRole('button', { name: 'Stop sharing' }).count(), 1);
+    assert.equal(await idle.locator('.rt-footer [role=status]').innerText(), 'Shared with Redi');
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'between-turns.png'), animations: 'disabled' });
     await idle.getByRole('button', { name: 'Focus terminal' }).click();
     await until('idle terminal keyboard', () =>
       idle.locator('[data-terminal-input-bridge]').evaluate((el) => el === globalThis.document.activeElement),
     );
-    await app.keyboard.insertText('export idle_check=1');
-    await app.keyboard.press('Enter');
+    if (!stress) {
+      await app.keyboard.insertText('export idle_check=1');
+      await app.keyboard.press('Enter');
+    }
     await app.locator('.rt-window [data-floe-floating-window-control="close"]').click();
     report.checks.push('completed turn retains a usable shell in conversation status without a model grant');
     // Submit through the real composer, then let Redi finish the entire task
@@ -661,16 +672,29 @@ export async function exerciseClientExit(client, report) {
     state.pending = null;
     state.finished = false;
     await app.getByText('SHARED DONE', { exact: true }).first().waitFor({ timeout: 8000 });
-    await app.locator('.flower-composer textarea:visible').fill('Use another shared terminal.');
+    await app.locator('.flower-composer textarea:visible').fill(stress ? 'Close top and inspect traffic in the same shell.' : 'Use this shell again.');
     await app.locator('[data-flower-primary-action="send"]:visible').click();
-    await call('floeterm_observe_screen', { terminal_ref }, true);
+    await until('next turn first provider call', () => state.pending);
+    assert(state.pending.context.includes('terminal_ref=' + terminal_ref + ' input=true history=false'));
+    await call('floeterm_send_input', { terminal_ref, observation_ref: stale.observation_ref, text: 'wrong-turn' }, true);
+    const renewed = await observe();
+    assert(renewed.observation_ref && renewed.observation_ref !== stale.observation_ref);
+    if (stress) {
+      assert(renewed.screen.some((line) => /Processes:|Tasks:/.test(line)));
+      await call('floeterm_send_input', { terminal_ref, observation_ref: renewed.observation_ref, text: 'q' });
+      await until('top exited on q', async () => (await observe()).screen.includes('TOP-EXIT-' + report.shellPID));
+    }
+    await send(await observe(), "printf 'SAME-%s-%s\\n' $shared $$");
+    await until('normal chat same PTY after turn boundary', async () => (await observe()).screen.includes('SAME-' + marker));
+    report.checks.push('ordinary chat reacquires the same session and shell PID, fresh observations only, no inherited history');
+    if (stress) report.checks.push('top started in the first turn, observed and quit with q from the next ordinary chat turn');
     const second = (await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref;
     assert.notEqual(second, terminal_ref);
     const current = (await client.api(route)).current;
     assert.notEqual(current.turn_id, turn.turn_id);
     if (client.watch) {
       const sessions = await client.watch();
-      assert(sessions[second]?.input && !sessions[terminal_ref]);
+      assert(sessions[second]?.input && sessions[terminal_ref]?.input && sessions[terminal_ref].turn_id === current.turn_id);
     }
     const more = [];
     for (let i = 0; i < 2; i++)
@@ -864,7 +888,7 @@ export async function exerciseClientExit(client, report) {
       async () => (await readFile(markerFile, 'utf8').catch(() => '')) === '5491-' + pid,
     );
     report.checks.push(
-      'composer starts fresh turn, no inherited grants, offline final answer, saved observation and original keyboard after completion',
+      'composer starts fresh turn, renewed thread shares, offline final answer, saved observation and original keyboard after completion',
     );
     const rowIndex = observed.screen.findIndex((line) => line.startsWith('FINISHED-5491-'));
     await exerciseSplit(client, report, state, second, call, until, catalog, rowIndex);
@@ -1075,10 +1099,30 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   report.checks.push(
     'all four shell links across two completed turns survive full client exit, status opens exact shell',
   );
+  // Retire this idle share before binding the shell to a different chat.
+  await trigger.click();
+  await app.getByRole('menuitem', { name: 'Stop sharing', exact: true }).first().click({ timeout: 5000 });
+  await until('idle stop', async () => (await trigger.getAttribute('aria-label')) === 'Ask Redi');
+  await toggle.click();
+  const reattach = panel.locator('[data-share-again="' + id + '"]:visible').first();
+  await reattach.click({ timeout: 5000 });
+  await until('idle re-share', async () => (await trigger.getAttribute('aria-label')) === 'Shared with Redi');
+  await toggle.click();
+  await trigger.click();
+  await app.getByRole('menuitem', { name: 'Stop sharing', exact: true }).first().click({ timeout: 5000 });
+  await until('second idle stop', async () => (await trigger.getAttribute('aria-label')) === 'Ask Redi');
+  report.checks.push('stop between turns, explicit re-share, stop again before starting a separate chat');
   await header(panel).locator('.tr-history button').click();
   await app.getByRole('menuitem', { name: 'New chat', exact: true }).click({ timeout: 3000 });
   await header(panel).getByRole('button', { name: 'Open chat' }).waitFor({ state: 'hidden', timeout: 5000 });
   await chat.getByRole('button', { name: 'What is this terminal waiting for?' }).waitFor({ timeout: 5000 });
+  await toggle.click();
+  const permission = chat.locator('.flower-status-panel input[role="switch"]');
+  await permission.waitFor({ state: 'attached', timeout: 5000 });
+  assert.equal(await permission.isChecked(), false, 'new draft must respect explicit stop');
+  await chat.locator('.flower-status-panel .tr-share-option').click({ timeout: 4000 });
+  await until('explicit sharing in new chat', () => permission.isChecked());
+  await toggle.click();
   await editor.fill('Read the existing terminal from this split.');
   // Use the terminal's actual renderer selection and the same embedded draft.
   const canvas = screen.locator('canvas[data-terminal-semantic-canvas]');

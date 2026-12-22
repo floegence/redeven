@@ -11,7 +11,11 @@ import { fetchSessionHTTP } from '../services/sessionHTTP';
 
 type Task = { thread_id: string; turn_id: string; can_input: boolean; title?: string };
 type Grant = Task & { can_operate: boolean; input: boolean; revision: string; pending?: boolean };
+type Binding = Pick<Task, 'thread_id' | 'turn_id'> & { revision?: string };
 type Link = {
+  shared_thread?: string;
+  unavailable?: boolean;
+  revision?: string;
   threads: string[];
   title: string;
   can_operate: boolean;
@@ -136,7 +140,12 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
             setSessions(state.sessions);
             // A stop from another window must detach an open composer too.
             for (const [id, link] of Object.entries(state.linked ?? {})) {
-              if (link.stopped && !untrack(linked)[id]?.stopped) setStopped((ids) => new Set(ids).add(id));
+              const previous = untrack(linked)[id];
+              if ((link.revision && !link.shared_thread && previous?.revision !== link.revision) ||
+                  (link.stopped && !link.shared_thread && !previous?.stopped)) {
+                setStopped((ids) => new Set(ids).add(id));
+              }
+              if (link.shared_thread && previous?.revision !== link.revision) resetStop(id);
             }
             setLinked(state.linked ?? {});
           }
@@ -155,17 +164,27 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     });
   });
   const grant = (id: string) => sessions()[id];
-  const resetStop = (id: string) =>
+  function resetStop(id: string) {
     setStopped((ids) => {
       if (!ids.has(id)) return ids;
       const next = new Set(ids);
       next.delete(id);
       return next;
     });
+  }
+  // The per-turn grant is the sole authority for model I/O. Idle bindings
+  // identify a conversation and a revocable relationship, never a turn.
+  const binding = (id: string): Binding | undefined => {
+    const g = grant(id);
+    const link = linked()[id];
+    if (g?.pending || !link?.shared_thread || !link.revision) return g;
+    // Stop targets consent even if the current turn finishes in flight.
+    return { thread_id: link.shared_thread, turn_id: '', revision: link.revision };
+  };
   const change = async (
     id: string,
-    action: 'control' | 'observe' | 'stop',
-    task: Pick<Task, 'thread_id' | 'turn_id'> | Grant,
+    action: 'control' | 'observe' | 'stop' | 'share' | 'transfer',
+    task: Binding,
   ) => {
     if (busy()) return false;
     const key = scope();
@@ -178,14 +197,15 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         terminal_ref: id,
         thread_id: task.thread_id,
         turn_id: task.turn_id,
-        revision: 'revision' in task ? task.revision : undefined,
+        revision: task.revision,
       });
       if (key !== scope() || !source || source !== environments.get(env)?.get(key)) return false;
       // A watch may have advanced while this HTTP reply was in flight. Never
       // resurrect an older grant or overwrite unrelated grants.
       if (source.current !== before && source.current?.revision !== next.revision) {
         const current = source.current;
-        if (!current || current.sessions[id]?.revision !== next.sessions[id]?.revision) return false;
+        if (!current || current.sessions[id]?.revision !== next.sessions[id]?.revision ||
+            current.linked?.[id]?.revision !== next.linked?.[id]?.revision) return false;
         // The watch can confirm removal before Stop returns. Keep the newer
         // snapshot, but still detach the composer in every subscribed pane.
         if (action === 'stop' && !current.sessions[id]) source.notifyStop(id);
@@ -206,10 +226,13 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const stoppedTurn = (id: string, thread: string) => linked()[id]?.stopped?.[thread];
   const reconnect = (id: string, thread: string) => {
     const turn = stoppedTurn(id, thread);
-    if (known() && turn) void change(id, 'control', { thread_id: thread, turn_id: turn });
+    const link = linked()[id];
+    if (!known() || !link?.revision || link.occupied || !link.threads.includes(thread) || link.shared_thread === thread) return;
+    void change(id, link.shared_thread ? 'transfer' : 'share', { thread_id: thread, turn_id: turn ?? '', revision: link.revision });
   };
   const confirmClose = (id: string, close: () => void) => {
-    if (grant(id)) setClosing({ id, close, revision: grant(id).revision });
+    const revision = binding(id)?.revision;
+    if (revision) setClosing({ id, close, revision });
     else close();
   };
   const DialogView = () => (
@@ -239,8 +262,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
                     disabled={busy() || !known()}
                     onClick={async () => {
                       const target = item(),
-                        g = grant(target.id);
-                      if (g && g.revision !== target.revision) {
+                        g = binding(target.id);
+                      if (g?.revision && g.revision !== target.revision) {
                         setFailed(target.id);
                         setClosing({ ...target, revision: g.revision });
                         return;
@@ -262,11 +285,12 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     </Dialog>
   );
   const label = (id: string) => {
-    const current = grant(id);
+    const current = binding(id);
     if (!current) return i18n.t('terminal.askFlower');
     if (!known()) return copy().unknown;
-    if (current.pending) return copy().waiting;
-    return copy().shared;
+    if (grant(id)?.pending) return copy().waiting;
+    if (linked()[id]?.unavailable) return copy().unavailable;
+    return grant(id) ? copy().shared : copy().bound;
   };
   const Controls = (props: {
     id: string;
@@ -274,9 +298,9 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     disabled: boolean;
     ask: (edge: SplitWorkspaceEdge) => void;
   }) => {
-    const target = () => grant(props.id);
+    const target = () => binding(props.id);
     const items = () => {
-      const g = grant(props.id);
+      const g = target();
       const chat = {
         id: 'chat',
         label: copy().chat,
@@ -296,7 +320,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       ];
     };
     const choose = (item: string) => {
-      const g = grant(props.id);
+      const g = target();
       setFailed('');
       if (item === 'chat') {
         const current = target();
@@ -326,7 +350,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           if (project() && !target()) props.ask('bottom');
         }}
       >
-        <RediIcon size={16} still />
+        <RediIcon size={17} scene={grant(props.id) ? 'working' : 'listen'} still={!grant(props.id)} />
         <span>{triggerLabel()}</span>
         <Show when={!project() || target()}>
           <ChevronDown size={11} />
@@ -339,7 +363,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           class="tr-controls"
           data-thread-id={grant(props.id)?.thread_id}
           data-turn-id={grant(props.id)?.turn_id}
-          data-terminal-shared={target() ? '' : undefined}
+          data-terminal-bound={target() ? '' : undefined}
+          data-terminal-shared={grant(props.id) ? '' : undefined}
         >
           <Show when={!project() || target()} fallback={trigger()}>
             <Dropdown
@@ -376,6 +401,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     failed,
     project,
     grant,
+    binding,
     change,
     busy,
     copy,

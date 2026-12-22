@@ -24,6 +24,12 @@ func (s *Service) installTerminalSharing() {
 			case terminal.SessionLifecycleClosed:
 				b.forgetClosedLocked()
 			case terminal.SessionLifecycleCloseFailedHidden:
+				for key := range b.recent {
+					if key.id == e.SessionID {
+						delete(b.recent, key)
+						b.signalLocked()
+					}
+				}
 				if g := b.grants[e.SessionID]; g != nil {
 					b.withdrawLocked(g, sharingStopped)
 				}
@@ -57,6 +63,7 @@ func (b *terminalSharing) recordChangeLocked(t terminalTask, id, reason string) 
 
 func (b *terminalSharing) withdrawLocked(g *terminalGrant, reason string) {
 	t := g.task
+	b.unshareLocked(terminalLink{t.owner, t.project, g.shell.ID}, t.thread)
 	if !t.current() {
 		b.endLocked(t)
 		return

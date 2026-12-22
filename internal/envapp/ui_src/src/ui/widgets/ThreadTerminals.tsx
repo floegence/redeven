@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Terminal,
 } from 'lucide-solid';
+import { RediIcon } from '../icons/RediIcon';
 import { useI18n } from '../i18n';
 import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
@@ -56,23 +57,17 @@ export function ThreadTerminals(props: {
   const label = (id: string) => grant(id)?.title?.trim() || sharing.linked()[id]?.title?.trim() || id.slice(-8);
   const suffix = (id: string) =>
     ids().some((other) => other !== id && label(other) === label(id)) ? ' · ' + id.slice(-6) : '';
-  const status = (id: string) =>
-    !sharing.known()
-      ? copy().unknown
-      : grant(id)?.pending
-        ? copy().waiting
-        : !grant(id)
-          ? sharing.linked()[id]?.occupied
-            ? copy().inUse
-            : stoppedTurn(id)
-              ? copy().stopped
-              : copy().idle
-          : copy().shared;
+  const shared = (id: string) => sharing.binding(id)?.thread_id === props.threadID;
+  const canShare = (id: string) => available(id) && !shared(id) && !!sharing.linked()[id]?.revision && sharing.linked()[id]?.can_operate;
+  const status = (id: string) => {
+    if (!sharing.known()) return copy().unknown;
+    if (shared(id)) return sharing.label(id);
+    return sharing.linked()[id]?.occupied || sharing.binding(id) ? copy().inUse : copy().stopped;
+  };
   const toggle = (id: string) => {
     if (available(id)) select(selected() === id ? '' : id);
   };
   const description = (id: string) => copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status(id);
-  const stoppedTurn = (id: string) => sharing.stoppedTurn(id, props.threadID);
   const Status = () => (
     <section class="rt-catalog" data-status-terminals={props.threadID}>
       <h3>
@@ -100,25 +95,25 @@ export function ThreadTerminals(props: {
                   <bdi class="rt-suffix">{suffix(id)}</bdi>
                 </Show>
               </span>
-              <small classList={{ 'sr-only': !grant(id) && available(id) && !stoppedTurn(id) }}>
+              <small>
                 {status(id)}
               </small>
               <ChevronRight />
             </button>
-            <Show when={stoppedTurn(id)}>
+            <Show when={canShare(id)}>
               <button
                 type="button"
                 class="rt-action rt-return"
                 data-share-again={id}
-                title={copy().stopped}
+                title={sharing.binding(id) ? copy().transfer : copy().privacy}
                 disabled={sharing.busy() || !available(id)}
                 onClick={() => sharing.reconnect(id, props.threadID)}
               >
                 <RotateCcw size={13} />
-                {copy().shareAgain}
+                {sharing.binding(id) ? copy().transfer : copy().shareAgain}
               </button>
             </Show>
-            <Show when={sharing.failed() === id && stoppedTurn(id)}>
+            <Show when={sharing.failed() === id && canShare(id)}>
               <small role="alert">{copy().failed}</small>
             </Show>
           </>
@@ -192,13 +187,13 @@ function TerminalPreview(props: {
   const width = () => Math.ceil((frame()?.geometry.cols ?? 80) * metrics().cellWidthCssPx);
   const height = () => Math.ceil((frame()?.geometry.rows ?? 24) * metrics().cellHeightCssPx);
   const scale = () => Math.min(1, (size()?.width || width()) / width(), (size()?.height || height()) / height());
-  const owner = untrack(grant);
-  const idle = !owner;
-  const linked = createMemo(() => idle && !link()?.occupied && !!link()?.threads.includes(props.threadID));
-  const [editing, edit] = createSignal('');
+  const shared = () => sharing.binding(id)?.thread_id === props.threadID;
+  const openedShared = untrack(shared);
+  const linked = createMemo(() => !grant() && !link()?.occupied && !!link()?.threads.includes(props.threadID));
+  const [editing, edit] = createSignal(false);
   const canEdit = () => sharing.known() && (linked() ? link()?.can_operate : grant()?.can_operate);
   const interactive = createMemo(
-    () => !!editing() && !!canEdit() && (linked() || grant()?.revision === editing()),
+    () => editing() && !!canEdit() && (linked() || grant()?.thread_id === props.threadID),
   );
   const trigger = document.activeElement;
   onCleanup(() => {
@@ -208,10 +203,10 @@ function TerminalPreview(props: {
   });
   const revision = createMemo(() => grant()?.revision);
   createEffect(() => {
-    const epoch = revision();
+    revision();
     retry();
     const g = untrack(grant);
-    if (idle ? !linked() || !!g : !g || !epoch || g.thread_id !== props.threadID || g.turn_id !== owner?.turn_id) {
+    if ((openedShared && !shared()) || (g ? g.thread_id !== props.threadID : !linked())) {
       props.close();
       return;
     }
@@ -219,7 +214,7 @@ function TerminalPreview(props: {
       renderer.setVisible(false);
       return;
     }
-    if (editing()) edit('');
+    if (editing()) edit(false);
     if (!sharing.known()) {
       setFrame(undefined);
       return;
@@ -276,7 +271,7 @@ function TerminalPreview(props: {
     renderer.resize();
     renderer.apply(p);
   });
-  const release = () => edit('');
+  const release = () => edit(false);
   // Floe's titlebar and drag handles can focus themselves. Restore only
   // the editor that had focus before this pointer gesture, never on output.
   createEffect(() => {
@@ -422,7 +417,7 @@ function TerminalPreview(props: {
                       type="button"
                       class="rt-focus"
                       aria-label={copy().operate}
-                      onClick={() => edit(grant()?.revision ?? 'user')}
+                      onClick={() => edit(true)}
                     />
                   </Show>
                 </Show>
@@ -434,19 +429,27 @@ function TerminalPreview(props: {
               </div>
             </Show>
             <div class="rt-footer" aria-busy={sharing.busy()}>
-              <span role="status" title={!idle && interactive() ? copy().privacy : undefined}>
-                {!sharing.known() ? copy().unknown : idle ? copy().idle : copy().shared}
+              <span role="status" title={shared() ? copy().privacy : undefined}>
+                <Show when={shared() && sharing.known()}><RediIcon size={16} scene={grant() ? 'working' : 'listen'} /></Show>
+                {!sharing.known() ? copy().unknown : shared() ? sharing.label(id) : sharing.binding(id) ? copy().inUse : copy().stopped}
               </span>
-              <Show when={!idle}>
+              <Show when={shared()} fallback={
+                <Show when={link()?.revision && !sharing.binding(id) && link()?.can_operate}>
+                  <button class="rt-action" type="button" disabled={!sharing.known() || sharing.busy()}
+                    onClick={() => sharing.reconnect(id, props.threadID)}>
+                    <RotateCcw size={14} />{copy().shareAgain}
+                  </button>
+                </Show>
+              }>
                 <button
                   class="rt-action"
                   type="button"
                   aria-label={copy().stop}
                   title={copy().stop}
                   disabled={!sharing.known() || sharing.busy()}
-                  onClick={() => void sharing.change(id, 'stop', grant())}
+                  onClick={() => { const target = sharing.binding(id); if (target?.thread_id === props.threadID) void sharing.change(id, 'stop', target); }}
                 >
-                  <CircleStop size={15} />
+                  <CircleStop size={15} />{copy().stop}
                 </button>
               </Show>
             </div>

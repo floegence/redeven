@@ -409,7 +409,7 @@ func TestSharedTerminalFirstMessage(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	first := make(chan string, 4)
-	release := make(chan struct{})
+	release := make(chan struct{}, 4)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -476,7 +476,7 @@ func TestSharedTerminalFirstMessage(t *testing.T) {
 	if _, err = svc.SendUserTurn(ctx, meta, next); err == nil {
 		t.Fatal("queue accepted sharing")
 	}
-	close(release)
+	release <- struct{}{}
 	waitIdle := func() {
 		t.Helper()
 		for ctx.Err() == nil {
@@ -501,6 +501,7 @@ func TestSharedTerminalFirstMessage(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
+	release <- struct{}{}
 	waitIdle()
 	next.TerminalShare = nil
 	next.ClientRequestID = "plain"
@@ -514,9 +515,23 @@ func TestSharedTerminalFirstMessage(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 	svc.sharing.mu.Lock()
-	defer svc.sharing.mu.Unlock()
-	if svc.sharing.grants[shell.ID] != nil || svc.sharing.pending[shell.ID] != nil {
-		t.Fatal("chat inherited live sharing")
+	live := svc.sharing.grants[shell.ID]
+	svc.sharing.mu.Unlock()
+	release <- struct{}{}
+	if live == nil || live.input == nil || live.history || live.task.turn == ack.TurnID || live.shell != shell {
+		t.Fatal("ordinary chat lacks a fresh keyboard grant on the original shell")
+	}
+	waitIdle()
+	v, err := svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "watch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := v.(map[string]any)["linked"].(map[string]any)[shell.ID].(map[string]any)
+	if link["shared_thread"] != ack.ThreadID {
+		t.Fatal("ordinary follow-up lost the thread share")
+	}
+	if len(v.(map[string]any)["sessions"].(map[string]any)) != 0 {
+		t.Fatal("turn authority survived completion")
 	}
 }
 
@@ -612,6 +627,11 @@ func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
 	}
 	deny(meta, req)
 	b.release("one", "live")
+	stop := TerminalSharingRequest{Terminal: a.ID, Thread: "one", Action: "stop", Revision: snapshot(meta, "")["linked"].(map[string]any)[a.ID].(map[string]any)["revision"].(string)}
+	if _, err := svc.TerminalSharing(ctx, meta, stop); err != nil {
+		t.Fatal(err)
+	}
+	deny(meta, stop)
 	link("two", a)
 	deny(meta, req)
 	b.release("two", "")
@@ -641,10 +661,25 @@ func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
 	bad := req
 	bad.Thread = "three"
 	deny(meta, bad)
+	// A navigation link alone cannot take over another thread's share.
+	move := TerminalSharingRequest{Terminal: a.ID, Thread: "one", Action: "share", Revision: links[a.ID].(map[string]any)["revision"].(string)}
+	deny(meta, move)
+	move.Action = "transfer"
+	deny(other, move)
+	unknown := move
+	unknown.Thread = "unknown"
+	deny(meta, unknown)
+	if _, err := svc.TerminalSharing(ctx, meta, move); err != nil {
+		t.Fatal(err)
+	}
+	deny(meta, move)
+	if got := snapshot(meta, "")["linked"].(map[string]any)[a.ID].(map[string]any)["shared_thread"]; got != "one" {
+		t.Fatalf("transfer failed: %v", got)
+	}
 	b.forgetThread("one")
 	deny(meta, req)
 	state = snapshot(meta, "")
-	if len(state["linked"].(map[string]any)) != 1 {
+	if len(state["linked"].(map[string]any)) != 1 || state["linked"].(map[string]any)[a.ID].(map[string]any)["shared_thread"] != "" {
 		t.Fatal(state)
 	}
 	if err := host.DeleteSession(a.ID); err != nil {
@@ -812,5 +847,101 @@ func exerciseSharedTerminalContinuation(t *testing.T, resume bool) {
 	}
 	if calls.Load() != 3 {
 		t.Fatalf("expected a question, observation and answer, got %d calls", calls.Load())
+	}
+}
+
+// A failed, closed or revoked target must not disable another terminal or
+// turn an earlier observation into authority on the next user message.
+func TestSharedTerminalThreadConsent(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	meta, dir := sharedTerminalMeta(), t.TempDir()
+	host := terminal.NewManager("/bin/sh", dir, t.TempDir(), nil)
+	defer host.Cleanup()
+	b := newTerminalSharing(host)
+	svc := &Service{sharing: b}
+	first := terminalTask{thread: "thread", turn: "first", owner: meta.PersonalOwner(), entry: meta.LocalEntry, mode: FlowerPermissionFullAccess, input: true}
+	b.tasks[first.thread] = first
+	makeShell := func(write bool) *termgo.Session {
+		sh, err := host.CreateSharedShell(ctx, meta, "", "same title", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := b.grantLocked(first, sh, write, write, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.observation = "old"
+		return sh
+	}
+	one, two, view := makeShell(true), makeShell(true), makeShell(false)
+	b.release(first.thread, first.turn)
+	key := terminalLink{first.owner, "", one.ID}
+	original := b.recent[key]
+	stop := TerminalSharingRequest{Action: "stop", Thread: first.thread, Terminal: one.ID, Revision: original.revision}
+	launch := func(id string, who *session.Meta, mode FlowerPermissionType) string {
+		t.Helper()
+		r := &run{sessionMeta: who, endpointID: who.EndpointID, threadID: first.thread, host: runHostCapabilities{sharing: b, authorityThreadID: first.thread}, followTerminalShares: true, permissionType: mode}
+		visible := []string{floetermObserveScreen}
+		if mode != FlowerPermissionReadonly {
+			visible = append(visible, floetermSendInput)
+		}
+		snapshot := &flruntime.ModelContextSnapshot{}
+		err := r.shareContext(ctx, flruntime.ToolSurfaceRequest{ThreadID: identity.ThreadID(first.thread), TurnID: identity.TurnID(id)}, runToolSurface{PermissionType: mode, PermissionSnapshot: PermissionSnapshot{VisibleToolNames: visible}}, snapshot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(snapshot.Sections)
+	}
+	other := *meta
+	other.UserPublicID = "other"
+	for i, tc := range []struct {
+		user *session.Meta
+		mode FlowerPermissionType
+	}{{&other, first.mode}, {meta, FlowerPermissionWorkspace}, {meta, FlowerPermissionAutoApproval}} {
+		data := launch(fmt.Sprint(i), tc.user, tc.mode)
+		if len(b.grants) != 0 || strings.Contains(data, one.ID) {
+			t.Fatal("foreign or restricted task inherited access")
+		}
+		b.release(first.thread, "")
+	}
+	read := launch("read", meta, FlowerPermissionReadonly)
+	if len(b.grants) != 3 || strings.Contains(read, "input=true") || strings.Contains(read, "history=true") {
+		t.Fatal(read)
+	}
+	b.release(first.thread, "read")
+	if _, err := svc.TerminalSharing(ctx, meta, stop); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := launch("next", meta, first.mode)
+	if strings.Contains(snapshot, one.ID) || len(b.grants) != 2 || b.grants[two.ID].input == nil || b.grants[view.ID].input != nil || b.grants[two.ID].history || b.grants[two.ID].observation != "" {
+		t.Fatal(snapshot)
+	}
+	b.release(first.thread, "next")
+	share := TerminalSharingRequest{Action: "share", Thread: first.thread, Terminal: one.ID, Revision: b.recent[key].revision}
+	if _, err := svc.TerminalSharing(ctx, meta, share); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.TerminalSharing(ctx, meta, stop); !errors.Is(err, ErrTerminalShareUnavailable) {
+		t.Fatal("late stop affected a new share")
+	}
+	stop.Revision = b.recent[key].revision
+	if err := host.DeleteSession(two.ID); err != nil {
+		t.Fatal(err)
+	}
+	data := launch("last", meta, first.mode)
+	if strings.Contains(data, two.ID) || len(b.grants) != 2 || b.grants[one.ID].input == nil {
+		t.Fatal(data)
+	}
+	if _, err := svc.TerminalSharing(ctx, meta, stop); err != nil {
+		t.Fatal(err)
+	}
+	if b.grants[one.ID] != nil || b.grants[view.ID] == nil || b.recent[key].sharedThread != "" {
+		t.Fatal("idle stop racing admission failed")
+	}
+	b.release(first.thread, "last")
+	b.release("", "")
+	if len(b.recent) != 0 || len(b.grants) != 0 {
+		t.Fatal("shutdown retained shares")
 	}
 }

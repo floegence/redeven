@@ -98,6 +98,7 @@ type runOptions struct {
 
 type run struct {
 	terminalStart           *terminalStart
+	followTerminalShares    bool
 	parentPermissionThread  string
 	parentPermission        func(context.Context) (FlowerPermissionType, error)
 	reviewFailures          atomic.Int32

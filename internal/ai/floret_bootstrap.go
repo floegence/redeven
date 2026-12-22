@@ -40,6 +40,7 @@ type floretEffectAdapter struct {
 }
 
 type floretEffectRequest struct {
+	userMessage bool
 	interactive *interactiveTurn
 	sessionOnly *session.Meta
 	receipt     *threadstore.ExecutionAuthority
@@ -267,6 +268,9 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			pending.terminal.retry = request.RetrySource != ""
 		}
 		effect.builder.terminalStart = pending.terminal
+		// Only a new message admitted through the live composer can use thread
+		// shares. Restored work, answers, Retry and Resume never mint grants.
+		effect.builder.followTerminalShares = pending.userMessage && request.TurnKind == "" && request.RetrySource == "" && request.InteractionID == ""
 		if pending.req.withoutTerminal {
 			effect.builder.host.sharing = nil
 		}

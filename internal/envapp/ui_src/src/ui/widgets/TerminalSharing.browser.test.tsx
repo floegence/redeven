@@ -84,3 +84,42 @@ it('detaches the local composer on a stop from another client', async () => {
   expect(pane.grant('shell')).toBeUndefined();
   expect(pane.linked().shell?.stopped).toEqual({ thread: 'turn' });
 });
+
+
+it('tracks idle sharing separately from turn grants, with an exact stop and explicit re-share across windows', async () => {
+  let version = 0;
+  const actions: string[] = [];
+  const snapshot = () => ({
+    revision: String(version),
+    sessions: {},
+    linked: { shell: { revision: 'link-' + version, shared_thread: version === 1 ? '' : version === 3 ? 'other' : 'owner',
+      threads: ['owner', 'other'], can_operate: true, occupied: false } },
+  });
+  http.mockImplementation((_url, init) => {
+    const req = JSON.parse(init.body);
+    if (req.action === 'watch') return req.revision === String(version) ? new Promise(() => {}) : snapshot();
+    expect(req.revision).toBe('link-' + version);
+    expect(req.thread_id).toBe(version === 2 ? 'other' : 'owner');
+    expect(req.turn_id).toBe('');
+    actions.push(req.action);
+    version++;
+    return snapshot();
+  });
+  const [header, chat] = createRoot((dispose) => {
+    onTestFinished(dispose);
+    return [createTerminalSharing(() => true, () => undefined), createTerminalSharing(() => true, () => undefined)] as const;
+  });
+  await vi.waitFor(() => expect(chat.binding('shell')?.thread_id).toBe('owner'));
+  expect(header.label('shell')).toBe('Shared with Redi');
+  expect(header.grant('shell')).toBeUndefined();
+  await chat.change('shell', 'stop', chat.binding('shell')!);
+  expect(header.stopped('shell')).toBe(true);
+  expect(header.binding('shell')).toBeUndefined();
+  header.reconnect('shell', 'unknown');
+  header.reconnect('shell', 'owner');
+  await vi.waitFor(() => expect(chat.binding('shell')?.revision).toBe('link-2'));
+  expect(chat.stopped('shell')).toBe(false);
+  chat.reconnect('shell', 'other');
+  await vi.waitFor(() => expect(header.binding('shell')?.thread_id).toBe('other'));
+  await vi.waitFor(() => expect(actions).toEqual(['stop', 'share', 'transfer']));
+});

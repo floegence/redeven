@@ -596,6 +596,11 @@ async function verifyNewConversation(panel) {
   await expect(page.getByRole('button', { name: 'Refresh snapshot' })).toHaveCount(0);
   await dismiss();
   report.checks.push('read-only message history matches the composer preview after the terminal changes');
+  await status.click();
+  await expect(shareToggle).toBeChecked();
+  await chat.locator('.flower-status-panel .tr-share-option').click();
+  await expect(shareToggle).not.toBeChecked();
+  await status.click();
   // Leaving a draft and returning to it must preserve the text without creating a turn.
   const history = panel.locator('[data-redi-header="' + id + '"] .tr-history button');
   const newChat = async () => {
@@ -657,8 +662,7 @@ async function verifyNewConversation(panel) {
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
   await status.click();
   const option = chat.locator('.flower-status-panel input[role="switch"]');
-  await expect(option).toBeChecked();
-  await chat.locator('.flower-status-panel .tr-share-option').click();
+  // Switching drafts cannot undo an explicit stop in the original conversation.
   await expect(option).not.toBeChecked();
   await status.click();
   await editor.fill('Continue without the screen.');
@@ -759,7 +763,7 @@ async function attach() {
   ({ page } = await openEnvPage(context, new URL('/_redeven_proxy/env/', origin).href));
   const panel = await selectSurface(page, 'panel');
   const surface = await activateSession(panel, terminal);
-  await expect(panel.locator('[data-terminal-shared]').first()).toBeVisible();
+  await expect(panel.locator('[data-terminal-shared] [data-terminal-share="' + terminal + '"]:visible').first()).toBeVisible();
   return { panel, surface };
 }
 try {
@@ -1035,7 +1039,11 @@ try {
   await until(() => modelState.pending, 'browser-initiated turn');
   await browser.close();
   browser = undefined;
-  await next('floeterm_observe_screen', ref, true);
+  const followUp = await observe();
+  assert(followUp.input && followUp.observation_ref && followUp.observation_ref !== resumed.observation_ref);
+  assert(!('history_rows' in followUp));
+  await next('floeterm_observe_screen', { terminal_ref: extra }, true);
+  report.checks.push('only the shared sibling follows into a new ordinary chat turn while offline');
   terminal = (await next('floeterm_create_session', { title: 'Second shared fixture' })).terminal_ref;
   assert.notEqual(terminal, ref.terminal_ref);
   ref.terminal_ref = terminal;
