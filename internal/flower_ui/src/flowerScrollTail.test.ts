@@ -38,14 +38,17 @@ function createRafHarness() {
 function createViewport(initialScrollHeight = 500) {
   let contentHeight = initialScrollHeight;
   let tailSpace = 0;
+  let startSpace = 0;
   let viewportWidth = 500;
   let scrollTop = Math.max(0, initialScrollHeight - 100);
   const style = {
     setProperty: (name: string, value: string) => {
       if (name === '--flower-reading-tail-space') tailSpace = Number.parseFloat(value) || 0;
+      if (name === '--flower-follow-start-space') startSpace = Number.parseFloat(value) || 0;
     },
     removeProperty: (name: string) => {
       if (name === '--flower-reading-tail-space') tailSpace = 0;
+      if (name === '--flower-follow-start-space') startSpace = 0;
     },
   };
   const viewport = {
@@ -57,7 +60,7 @@ function createViewport(initialScrollHeight = 500) {
       return viewportWidth;
     },
     get scrollHeight() {
-      return contentHeight + tailSpace;
+      return contentHeight + tailSpace + startSpace;
     },
     style,
     get scrollTop() {
@@ -80,6 +83,7 @@ function createViewport(initialScrollHeight = 500) {
       viewportWidth = value;
     },
     tailSpace: () => tailSpace,
+    startSpace: () => startSpace,
   };
 }
 
@@ -564,7 +568,55 @@ describe('Redi scroll tail controller', () => {
     controller.dispose();
   });
 
-  it('cancels growth motion for reading, navigation, reduced motion, and folding', () => {
+  it('keeps only the missing fold range above the answer and consumes it on fresh overflow', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => true });
+    const metrics = createViewport(118);
+    let offset = 80;
+    const answer = { getBoundingClientRect: () => ({ top: offset + metrics.startSpace() - metrics.scrollTop(), height: 20 }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer);
+    controller.flushLayout();
+    controller.beginAutomaticFold(() => true);
+    for (const shift of [10, 18, 22, 44]) {
+      offset = 80 - shift;
+      metrics.setScrollHeight(118 - shift);
+      metrics.setScrollTop(Math.max(0, 18 - shift));
+      controller.flushLayout();
+      expect(answer.getBoundingClientRect().top).toBe(62);
+      expect(metrics.startSpace()).toBe(Math.max(0, shift - 18));
+      expect(metrics.tailSpace()).toBe(0);
+    }
+    controller.beginAutomaticFold(); controller.flushLayout();
+    metrics.setScrollHeight(90); controller.flushLayout();
+    expect(metrics.startSpace()).toBe(10);
+    metrics.setScrollHeight(130); controller.flushLayout();
+    expect(metrics.startSpace()).toBe(0);
+    expect(metrics.scrollTop()).toBe(30);
+    controller.dispose();
+  });
+
+  it('discards an unscrollable intermediate publication height and releases the lead on navigation', () => {
+    const raf = createRafHarness();
+    const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const metrics = createViewport(90);
+    let offset = 52;
+    const answer = { getBoundingClientRect: () => ({ top: offset + metrics.startSpace(), height: 12 }) } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (element: HTMLElement) => element === answer });
+    controller.bind(metrics.viewport);
+    controller.followAnswer(answer);
+    controller.flushLayout();
+    offset += 73; controller.flushLayout();
+    controller.beginAutomaticFold();
+    offset = 8; controller.flushLayout();
+    expect(metrics.startSpace()).toBe(44);
+    controller.bind(createViewport().viewport);
+    expect(metrics.startSpace()).toBe(0);
+    controller.dispose();
+  });
+
+  it('cancels growth motion for reading, navigation, reduced motion, and unanchored folding', () => {
     const raf = createRafHarness(); let reduced = false;
     const controller = createFlowerScrollTailController({ smoothContentGrowth: true, reducedMotionPreferred: () => reduced,
       requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });

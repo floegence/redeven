@@ -28,6 +28,7 @@ export type FlowerScrollTailController = Readonly<{
   preserveLayoutAnchor: (title?: HTMLElement) => void;
   retainTailExtent: () => (() => void) | undefined;
   preserveReplyPosition: () => void;
+  followAnswer: (element: HTMLElement) => void;
   activateReading: (title: HTMLElement) => void;
   beginAutomaticFold: (moving?: () => boolean, preview?: HTMLElement) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
@@ -97,6 +98,14 @@ export function createFlowerScrollTailController(
   let knownViewportWidth = 0;
   let readingTailSpace = 0;
   let streamingTailSpace = 0;
+  let followedAnswer: { element: HTMLElement; top?: number; height?: number } | undefined;
+  let startSpace = 0;
+  const setStartSpace = (height: number) => {
+    if (startSpace === height) return;
+    startSpace = height;
+    if (height) node?.style.setProperty('--flower-follow-start-space', height + 'px');
+    else node?.style.removeProperty('--flower-follow-start-space');
+  };
   let settle: { extent: number; progress: ReturnType<typeof createFlowerLayoutMotion> } | undefined;
   let replyPosition: {
     top: number; width: number; originalBottom: number;
@@ -325,6 +334,7 @@ export function createFlowerScrollTailController(
     if (title) anchor = readingAnchor(title);
   };
   const startFollowing = () => {
+    if (followedAnswer) followedAnswer.top = undefined;
     setHold(undefined);
     downwardInspection = undefined;
     replyPosition = undefined;
@@ -356,6 +366,7 @@ export function createFlowerScrollTailController(
     growthScrollEvent = false;
   };
   const stopFollowing = () => {
+    if (followedAnswer) followedAnswer.top = undefined;
     replyPosition = undefined;
     clearAutomaticFold();
     downwardInspection = undefined;
@@ -484,6 +495,30 @@ export function createFlowerScrollTailController(
     if (extent) node?.style.setProperty('--flower-reading-tail-space', `${extent}px`);
     else node?.style.removeProperty('--flower-reading-tail-space');
   };
+  const measureAnswerShift = (target: HTMLDivElement, tracking: boolean) => {
+    if (followedAnswer && !target.contains(followedAnswer.element)) followedAnswer = undefined;
+    if (!followedAnswer || !tracking) {
+      if (followedAnswer) followedAnswer.top = undefined;
+      return;
+    }
+    const bounds = followedAnswer.element.getBoundingClientRect();
+    if (!bounds.height) return;
+    const top = bounds.top - target.getBoundingClientRect().top + target.scrollTop - startSpace;
+    const previous = followedAnswer.top;
+    const shrink = Math.min(0, bounds.height - (followedAnswer.height ?? bounds.height));
+    followedAnswer.height = bounds.height;
+    if (previous === undefined || target.clientWidth !== knownViewportWidth || immediateTail) {
+      followedAnswer.top = top;
+      return;
+    }
+    const offset = growthScroll?.position ?? knownScrollTop;
+    const available = startSpace + Math.max(0, target.scrollHeight - target.clientHeight - offset);
+    const shift = Math.min(top - previous + shrink, available);
+    followedAnswer.top = Math.min(top, previous + available);
+    const correction = Math.max(-startSpace, -shift - offset);
+    if (correction) setStartSpace(startSpace + correction);
+    return shift + correction;
+  };
   const advanceGrowth = (timestamp: number) => {
     if (!growthScroll || !node) return;
     if (userScroll?.pending) {
@@ -604,16 +639,33 @@ export function createFlowerScrollTailController(
     const contracting = viewportHeight < knownViewportHeight && options.paceViewportContraction?.();
     const paceGrowth = sending || live || lastLayoutLive || request?.arrival || growthScroll || contracting;
     const previousNaturalHeight = knownNaturalScrollHeight;
-    const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight;
+    const tracking = canTrackTail() && (options.canFollowLatest?.() ?? true) && !options.preparing?.() && !presentationHidden;
+    if (startSpace && (options.preparing?.() || viewportWidth !== knownViewportWidth || !followedAnswer || !target.contains(followedAnswer.element))) {
+      setStartSpace(0);
+      scrollHeight = target.scrollHeight;
+    } else if (startSpace && scrollHeight > viewportHeight && !automaticFold && tracking) {
+      setStartSpace(Math.max(0, startSpace - (scrollHeight - viewportHeight)));
+      scrollHeight = target.scrollHeight;
+    }
+    const beforeSpace = startSpace;
+    const answerShift = measureAnswerShift(target, tracking && !sending && !smoothScroll && !request?.smooth && (live || lastLayoutLive || Boolean(automaticFold)));
+    if (startSpace !== beforeSpace) scrollHeight = target.scrollHeight;
+    const shift = answerShift ?? 0;
+    const unanchoredFold = automaticFold && answerShift === undefined;
+    const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight - Math.round(shift);
+    if (growthScroll && shift) {
+      growthScroll.position += shift;
+      growthScroll.bottom += shift;
+      if (growthScroll.sample) growthScroll.sample.bottom += shift;
+    }
     if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
-      || !canTrackTail() || !(options.canFollowLatest?.() ?? true) || options.preparing?.() || automaticFold || presentationHidden)) {
+      || !tracking || automaticFold)) {
       setStreamingTailSpace(0);
       scrollHeight = target.scrollHeight;
     } else if (streamingTailSpace && naturalDelta > 0) {
       setStreamingTailSpace(Math.max(0, streamingTailSpace - naturalDelta));
       scrollHeight = target.scrollHeight;
-    } else if (live && !immediateTail && !request?.smooth && !smoothScroll && canTrackTail() && (options.canFollowLatest?.() ?? true)
-      && !options.preparing?.() && !automaticFold && !presentationHidden && !options.reducedMotionPreferred()
+    } else if (live && !immediateTail && !request?.smooth && !smoothScroll && tracking && !automaticFold && !options.reducedMotionPreferred()
       && viewportWidth === knownViewportWidth && viewportHeight === knownViewportHeight
       && Math.abs(Math.max(0, previousNaturalHeight - viewportHeight - knownScrollTop)) <= nearBottomThreshold
       && naturalDelta < 0 && streamingTailSpace - naturalDelta <= nearBottomThreshold) {
@@ -624,7 +676,7 @@ export function createFlowerScrollTailController(
     // A single screen-sized batch of new tool titles can arrive between two
     // paints. Reveal it like a send, without restarting continuous growth.
     const revealBatch = request?.send || request?.arrival && !growthScroll && !smoothScroll;
-    if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
+    if (options.preparing?.() || unanchoredFold || presentationHidden) cancelSmoothScroll();
     else if ((request?.smooth || revealBatch && scrollHeight - viewportHeight - scrollTop > viewportHeight) && !options.reducedMotionPreferred()) {
       growthScroll = undefined;
       smoothScroll = { progress: createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS), startTop: scrollTop, send: request.send };
@@ -699,14 +751,16 @@ export function createFlowerScrollTailController(
         if (progress >= 1) smoothScroll = undefined;
       } else {
         smoothScroll = undefined;
-        const growing = viewportWidth === knownViewportWidth && (contracting || scrollHeight >= knownScrollHeight
-          && (growthScroll || scrollHeight > knownScrollHeight));
-        const animateGrowth = paceGrowth && (!settle || replyPosition) && !automaticFold && !presentationHidden && !options.preparing?.()
-          && !options.reducedMotionPreferred() && bottom > scrollTop && (sending || !immediateTail && growing);
+        const from = shift ? (growthScroll?.position ?? knownScrollTop + shift) : scrollTop;
+        const growth = scrollHeight - knownScrollHeight - shift;
+        const tolerance = shift ? 1 : 0;
+        const growing = viewportWidth === knownViewportWidth && (contracting || growth > tolerance || growthScroll && growth >= -tolerance);
+        const animateGrowth = paceGrowth && (!settle || replyPosition) && !unanchoredFold && !presentationHidden && !options.preparing?.()
+          && !options.reducedMotionPreferred() && bottom > from && (sending || !immediateTail && growing);
         if (animateGrowth) {
           // A shorter published row can clamp native scrollTop before the
           // retained tail is installed. Restore the in-flight position now.
-          nextTop = Math.max(scrollTop, replyPosition?.top ?? 0);
+          nextTop = Math.max(from, replyPosition?.top ?? 0);
           if (growthScroll) {
             if (bottom > growthScroll.bottom) growthScroll.response = GROWTH_RESPONSE_MS;
             growthScroll.bottom = bottom;
@@ -1220,6 +1274,8 @@ export function createFlowerScrollTailController(
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
     intent.detach();
+    setStartSpace(0);
+    followedAnswer = undefined;
     downwardInspection = undefined;
     replyPosition = undefined;
     releaseTailExtent();
@@ -1387,6 +1443,9 @@ export function createFlowerScrollTailController(
     followingLatest,
     contentPublished,
     viewport: () => node,
+    followAnswer: element => {
+      if (element !== followedAnswer?.element) followedAnswer = { element };
+    },
     beginAutomaticFold: (moving, preview) => {
       if (!node || options.preparing?.()) return;
       if (!canTrackTail()) {
@@ -1408,7 +1467,7 @@ export function createFlowerScrollTailController(
           if (automaticFold) flushLayout(false);
         });
       }
-      cancelSmoothScroll();
+      if (followedAnswer?.top === undefined) cancelSmoothScroll();
       cancelScheduledScroll();
       scheduleLayout();
     },
@@ -1489,6 +1548,8 @@ export function createFlowerScrollTailController(
     scrollToBottom,
     dispose: () => {
       intent.detach();
+      setStartSpace(0);
+      followedAnswer = undefined;
       replyPosition = undefined;
       releaseTailExtent();
       clearAutomaticFold();

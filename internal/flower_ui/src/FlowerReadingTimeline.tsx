@@ -350,6 +350,14 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         onBeforeClose: () => {
           if (automaticFold() || closing()) props.scroll.beginAutomaticFold(() => motion.state() === 'closing', automaticFold() ? body : undefined);
         },
+        closePresentation: current => {
+          const last = automaticFold() && members()?.at(-1);
+          if (!last || !body) return current;
+          const identity = readingIdentity(last.key);
+          const activity = Array.from(body.children).find(child => child.getAttribute('data-flower-reading-node') === identity);
+          const extent = activity ? activity.getBoundingClientRect().bottom - body.getBoundingClientRect().top : body.offsetHeight;
+          return extent > 0 && extent < current.height ? { ...current, height: extent } : current;
+        },
         closeDurationMs: height => flowerVisibleDisclosureCloseDuration(height, props.scroll.viewport()?.clientHeight ?? height),
         get closeEasing() { return automaticFold() ? 'cubic-bezier(0.4, 0, 0.3, 1)' : undefined; },
         get closeFadeOffset() { return automaticFold() ? 0.28 : undefined; },

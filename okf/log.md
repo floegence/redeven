@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Anchor [followed answers](ui/flower-follow.md) through automatic turn folds across Redi hosts. Verify short and overflowing layouts and [real tool publication](../scripts/check_flower_reply_publication.mjs) frame by frame.
 - Keep the [terminal screen and selected text](ui/flower-composer-references.md#terminal-snapshots) independent and current in Ask Redi until Send.
 - Reuse the [macOS Electron test runtime](desktop/desktop-test-lifecycle.md#electron-test-runtime-on-macos) across isolated checkouts.
 - Restore [waiting conversations](ui/flower-turn-launcher.md) without replaying composer motion and verify the first visible frames over HTTP/SSE.

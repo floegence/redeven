@@ -3993,6 +3993,21 @@
 
 /* A changing end spacer must not invalidate inherited styles in every
    paragraph. Only the viewport's own pseudo-element consumes this length. */
+@property --flower-follow-start-space {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:is(.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript)::before {
+  content: '';
+  display: block;
+  --flower-follow-start-space: inherit;
+  height: var(--flower-follow-start-space, 0px);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 @property --flower-reading-tail-space {
   syntax: '<length>';
   inherits: false;
@@ -12094,8 +12109,10 @@ button.flower-attachment-preview-trigger:disabled {
  * contents are pinned to opposite edges: the flower and label start at the same
  * inset on every tick, the metric ends at the same inset, and the numbers grow
  * into the space between them. Nothing recenters a live status. */
-.flower-subagent-detail-progress-dock:not(:has(*)) { display: none; }
 .flower-subagent-detail-progress-dock {
+  --flower-subagent-progress-height: 2rem;
+  box-sizing: content-box;
+  min-block-size: var(--flower-subagent-progress-height);
   display: flex;
   min-width: 0;
   flex: 0 0 auto;
@@ -12110,7 +12127,7 @@ button.flower-attachment-preview-trigger:disabled {
   display: flex;
   box-sizing: border-box;
   width: min(100%, 22rem);
-  min-height: 2rem;
+  min-height: var(--flower-subagent-progress-height);
   align-items: center;
   overflow: hidden;
   border: 1px solid var(--flower-subagent-window-border-soft);

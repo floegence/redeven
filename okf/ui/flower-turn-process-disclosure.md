@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ Anchor within real extent, retaining preceding rows near end and trigger focus o
 
 Hide empty automatic processes. When all siblings are known and only same-turn/run provisional prose remains, show it directly without header, fold or gap. Reserve tail actions without claiming finality. Disclose work, unknown edges, pending actions and errors. Honor choices including close reversal. Use quiet 13 px label and small chevron without rule. Target ≥32 px desktop, ≥44 px coarse.
 
-Share live/published viewport. Auto-fold activity-only rows inert, fading last heading before clipping. Shrink row/gap from displayed height even mid-entry (≤1/30 s per frame). Follow edge directly. Publication never restarts or reads members. Reverse on reopen. Settle reduced motion immediately.
+Share live/published viewport. Auto-fold activity-only rows inert, fading the last heading before clipping. Start at the smaller of the displayed height and the remaining work extent, excluding the transferred answer and its actions. Shrink row/gap even mid-entry (≤1/30 s per frame). [Follow](flower-follow.md) keeps existing answer text still (≤1 CSS px drift), or moving up with unfinished growth, never bouncing down. Publication never restarts or reads members. Reverse on reopen. Settle reduced motion immediately.
 
 Keep question and answer stationary through direct completion and delayed publication without trailing follow space. In mixed work limit per-frame publication drift of header, paragraph and tool gap to 1 CSS px. Preserve gaps from search to parallel fetch and preview to expanded first row. Show recorded labels, descriptions, cancellation reason and missing sources. Show Goal disposition before loading text/evidence on expansion.
 
@@ -37,7 +37,7 @@ Key single-line status/time/counts by meaning. Use tabular digits and [reveal](f
 
 Update controls immediately. Hold geometry until first sample. Expand from current edge to measured height over 180–360 ms. Reverse in place. Animate late page handoff once. Preserve deadline during streaming and bound missed-frame compensation.
 
-Transcript alone corrects scroll. Hold trigger within 1 CSS px where possible. Clamp to shrinking range each frame on viewport contact even if interrupted. Never invent space. Preserve prepend anchor and [follow intent](flower-streaming-stability.md#shared-conversation-presentation).
+Transcript alone corrects scroll. Hold the manual trigger within 1 CSS px where possible. Clamp to shrinking range each frame on viewport contact even if interrupted. Never extend the end to animate a fold. Preserve prepend anchor and [follow intent](flower-streaming-stability.md#shared-conversation-presentation).
 
 ## Elapsed time
 

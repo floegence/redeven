@@ -61,6 +61,15 @@ func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
 }
 
 func TestServerFlowerFoldedToolsInBrowser(t *testing.T) {
+	runFlowerToolReply(t)
+}
+
+func TestServerFlowerAutoFoldInBrowser(t *testing.T) {
+	runFlowerToolReply(t)
+}
+
+func runFlowerToolReply(t *testing.T) {
+	t.Helper()
 	state := t.TempDir()
 	files := []string{"first.txt", "second.txt"}
 	for _, name := range files {

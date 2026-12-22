@@ -27,7 +27,9 @@ For one frame during live growth, accept actual downward travel clipped at the l
 
 Refresh paused [documents](../../internal/flower_ui/src/flowerReadingDocument.ts) from the first mounted row. At a root page boundary sample one same-leaf continuation before publication to retain a moving answer at row 41. Preserve earlier paging. Limit siblings to 160 even during tool autopaging. Evict and restore member readers with their edge. Protect visible, focused, selected and manually expanded rows. Staging cannot evict published readers.
 
-Ease residual live contraction space to zero on completion without another resize. At settlement, measure the surviving visible paragraph relative to the scrollport. Subtract contraction above it before compensating a short reply for lost space below it. Further growth consumes that compensation. Scope styles to viewport and end pseudo-element.
+During unattended follow, measure the transferred Markdown block relative to the scrollport. Subtract movement above the answer and contraction within it before calculating new growth. Translate an in-flight growth target, position and velocity sample together. Do not credit an unscrollable intermediate publication height as travel. Pure [turn folding](flower-turn-process-disclosure.md#placement-and-motion) keeps the answer still while earlier content moves down. When the start edge prevents further travel, keep only the missing distance above the transcript. New overflow consumes it. Navigation and width changes discard it. SubAgent retains its progress slot only after use within the open thread.
+
+At settlement, measure the surviving visible paragraph before compensating a short reply for lost space below it. Ease residual streaming end space to zero without another resize. Keep start and end space local to the viewport. Never pace a manual disclosure as output or move a paused reader for automatic follow.
 
 # Boundaries
 

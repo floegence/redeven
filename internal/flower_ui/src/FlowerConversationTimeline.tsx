@@ -50,7 +50,7 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     if (!thread || thread.read_only_reason === 'workspace_history_only' || !bodies.canReadThinking()) return;
     return thread.thread_id;
   };
-  const publish = createAnswerPublication(() => session.current()?.document);
+  const publish = createAnswerPublication(() => session.current()?.document, scroll.followAnswer);
   return <AnswerPublication.Provider value={publish}><ThinkingRecordsContext.Provider value={{ records, copy: chat, scroll, thread: detailThread,
     read: bodies.readThinking, connection: bodies.connection, visible }}><div class="flower-transcript-flow">
     <Show when={session.current()} keyed>{owner => {

@@ -3,7 +3,62 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
-async function qualifyFoldedTools(page, url, thread, files) {
+async function streamToolAnswer(page, url) {
+  for (const progress of ['Finished', 'Finished both', 'Finished both reads.']) {
+    assert.equal((await page.request.post(url + '/advance')).status(), 204);
+    await page.locator('[data-flower-message-id] p').filter({ hasText: progress }).waitFor();
+    await page.evaluate(async () => { for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame); });
+  }
+}
+
+async function qualifyAutomaticFold(page, url) {
+  await streamToolAnswer(page, url);
+  const samples = await page.evaluate(async () => {
+    const viewport = document.querySelector('.flower-chat-transcript');
+    const preview = viewport.querySelector('.flower-reading-process-viewport');
+    const title = viewport.querySelector('.flower-turn-summary-button');
+    const frames = [];
+    const pulse = document.createElement('div');
+    pulse.style.cssText = 'position:fixed;top:0;left:0;height:1px;width:1px;visibility:hidden';
+    document.body.append(pulse);
+    const sample = () => {
+      const replies = [...viewport.querySelectorAll('[data-flower-message-id] p')].filter(row => row.textContent === 'Finished both reads.');
+      const rect = replies[0]?.getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      frames.push({ bottom: rect?.bottom, header: title.getBoundingClientRect().top, preview: preview.offsetHeight,
+        visible: replies.length === 1 && rect.height > 0 && rect.bottom <= bounds.bottom + 1 && rect.top >= bounds.top - 1
+          && replies[0].checkVisibility({ opacityProperty: true, visibilityProperty: true }) && title.isConnected,
+        settled: preview.hidden && Boolean(viewport.querySelector('.flower-answer-actions')) });
+    };
+    const observer = new ResizeObserver(sample);
+    observer.observe(pulse);
+    try {
+      sample();
+      const completed = fetch('/advance', { method: 'POST' });
+      const deadline = performance.now() + 5000;
+      while (performance.now() < deadline) {
+        await new Promise(requestAnimationFrame);
+        pulse.style.width = pulse.style.width === '1px' ? '2px' : '1px';
+        if (frames.length >= 5 && frames.slice(-4).every(frame => frame.settled)) break;
+      }
+      if ((await completed).status !== 204) throw new Error('Failed to finish the tool reply');
+      return frames;
+    } finally {
+      observer.disconnect();
+      pulse.remove();
+    }
+  });
+  const start = samples[0], end = samples.at(-1);
+  const travel = end.header - start.header;
+  assert.ok(start.preview > 0 && end.settled && !end.preview, JSON.stringify({ start, end }));
+  assert.ok(samples.every((frame, index) => frame.visible && (!index || frame.header >= samples[index - 1].header - 1)), JSON.stringify(samples));
+  assert.ok(Math.abs(travel - start.preview) <= 1, JSON.stringify({ start, end }));
+  const drift = Math.max(...samples.map(frame => Math.abs(frame.bottom - start.bottom)));
+  assert.ok(drift <= 1, JSON.stringify(samples));
+  return { automaticFrames: samples.length, travel, drift };
+}
+
+async function qualifyFoldedTools(page, url, thread, files, automatic) {
   const sent = await page.request.post(url + '/_redeven_proxy/api/ai/threads/' + thread + '/turns', {
     data: { client_request_id: 'folded-tools', input: { text: 'Read both sample files.' } },
   });
@@ -36,6 +91,7 @@ async function qualifyFoldedTools(page, url, thread, files) {
   });
   assert.ok(frames.every(frame => frame.label && frame.label.includes(files[1]) && frame.height > 0 && frame.height === frames[0].height && !frame.space), JSON.stringify(frames));
   assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  if (automatic) return qualifyAutomaticFold(page, url);
   await button.click();
   const members = page.locator('.flower-reading-process-viewport [data-flower-reading-node]');
   for (const file of files) await members.filter({ hasText: file }).last().waitFor();
@@ -69,11 +125,7 @@ async function qualifyFoldedTools(page, url, thread, files) {
   });
   assert.ok(reads.includes('activity_structure') && reads.includes('activity_value'));
   const initialReads = reads.length;
-  for (const progress of ['Finished', 'Finished both', 'Finished both reads.']) {
-    assert.equal((await page.request.post(url + '/advance')).status(), 204);
-    await page.locator('[data-flower-message-id] p').filter({ hasText: progress }).waitFor();
-    await page.evaluate(async () => { for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame); });
-  }
+  await streamToolAnswer(page, url);
   assert.equal((await page.request.post(url + '/advance')).status(), 204);
   await page.locator('[data-flower-reading-item] p').filter({ hasText: 'Finished both reads.' }).waitFor();
   await page.locator('.flower-answer-actions').last().waitFor({ state: 'attached' });
@@ -171,8 +223,9 @@ export async function qualifyDraftPublication(page, { url, thread, peer, parts: 
     assert.deepEqual(errors, []);
     return metrics;
   }
-  if (test === 'TestServerFlowerFoldedToolsInBrowser') {
-    const metrics = await qualifyFoldedTools(page, url, thread, segments);
+  const automatic = test === 'TestServerFlowerAutoFoldInBrowser';
+  if (automatic || test === 'TestServerFlowerFoldedToolsInBrowser') {
+    const metrics = await qualifyFoldedTools(page, url, thread, segments, automatic);
     assert.deepEqual(errors, []);
     return metrics;
   }

@@ -7,6 +7,7 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const publication = 'TestServerFlowerDraftPublicationInBrowser';
 const foldedTools = 'TestServerFlowerFoldedToolsInBrowser';
+const automaticFold = 'TestServerFlowerAutoFoldInBrowser';
 const waitingThread = 'TestServerFlowerWaitingThreadInBrowser';
 
 export function assertPublicationPassed(output, testName = publication) {
@@ -20,7 +21,8 @@ if (import.meta.main) {
       cwd: path.join(root, 'internal/envapp/ui_src'), stdio: 'inherit',
     });
     execFileSync(process.execPath, ['scripts/qualify_flower_cpu.mjs', '--build', '--dist=' + dist], { cwd: root, stdio: 'inherit' });
-    for (const [schedule, testName] of [['delayed', publication], ['intermediate', publication], ['folded-tools', foldedTools], ['waiting-thread', waitingThread]]) {
+    for (const [schedule, testName] of [['delayed', publication], ['intermediate', publication], ['folded-tools', foldedTools],
+      ['automatic-fold', automaticFold], ['waiting-thread', waitingThread]]) {
       const output = execFileSync('go', ['test', '-v', './internal/codeapp/appserver', '-run', '^' + testName + '$', '-count=1'], {
         cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
         env: { ...process.env, GOWORK: 'off', REDEVEN_DRAFT_PUBLICATION_DIST: dist, REDEVEN_DRAFT_PUBLICATION_RUNNER: 'vitest',

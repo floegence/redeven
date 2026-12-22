@@ -232,6 +232,124 @@ it('retains the pressed disclosure when a live heading leaves without a replacem
 
 const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation', 'project', 'terminal'];
 
+const followCases = [
+  ...livePanes.map(pane => ({ pane, mode: 'publication' })),
+  ...['short', 'boundary', 'reflow', 'inline', 'finishing', 'reduced'].map(mode => ({ pane: 'main', mode })),
+  { pane: 'subagent', mode: 'reduced' },
+];
+
+it.each(followCases)('anchors unattended output through the turn fold in $pane ($mode)', async ({ pane, mode }) => {
+  await page.viewport(1180, 960);
+  const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
+  const turn = { ...process, tool_count: 1 };
+  const children = new Map<string, ReadingNode[]>([['turn', [tool('fetch')]]]);
+  const { root, seed, show, turnButton } = await openTurn(children, () => turn, false, [], undefined, pane);
+  const paragraphs = mode === 'short' ? 1 : mode === 'boundary' ? 9 : 23;
+  const earlier = { ...text('earlier', 'Earlier reply.\n\n'.repeat(paragraphs), 1), turn_id: 'earlier', run_id: 'old' };
+  const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', canonical_ordinal: 2, text: 'Compare these options.' } };
+  const draft = { ...thought, id: 'answer', ordinal: 4, kind: 'assistant' as const, text: 'Persistent paragraph.\n\nOriginal last paragraph.' };
+  let revision = 1;
+  const publish = async (stage: 'writing' | 'provisional' | 'growth' | 'done') => {
+    const done = stage === 'done';
+    const final = text(draft.id, draft.text, draft.ordinal);
+    children.set('turn', [tool('fetch'), ...(stage === 'provisional' ? [final] : [])]);
+    await show(publishedTranscript(seed, [earlier, question, turn, ...(done ? [{ ...final, item: { ...final.item!, final: true } }] : [])], 0, {
+      leaf: stage, children, current: { view_version: ++revision, turn_id: 'turn', run_id: 'run',
+        ...(done ? { activity: 'idle', last_outcome: 'completed', items: [] } : { activity: 'active', run_progress: { phase: stage === 'provisional' ? 'finalizing' : 'streaming' }, items: stage === 'provisional' ? [] : [{ ...draft }] }) },
+      turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 5000, waiting_ms: 0, work_duration_ms: 5000,
+        ...(done && { outcome: 'completed', ended_at: '2026-12-06T09:00:05Z', final_boundary_complete: true }) } },
+    }));
+  };
+  await publish('writing');
+  const reply = '[data-flower-message-id="answer"]';
+  const last = () => [...root.querySelectorAll(reply + ' p')].filter(row => row.textContent === 'Original last paragraph.');
+  await expect.poll(() => last().length).toBe(1);
+  await document.fonts.ready;
+  const viewport = last()[0].closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+  const preview = turnButton().closest('.flower-turn-row')!.querySelector<HTMLElement>('.flower-reading-process-viewport')!;
+  const prior = root.querySelector<HTMLElement>(mode === 'inline' ? reply + ' p' : '[data-flower-message-id="earlier"] p')!;
+  const reflow = mode === 'reflow' || mode === 'inline';
+  if (reflow) prior.style.paddingBottom = '24px';
+  const settled = () => Math.abs(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight) <= 1;
+  await expect.poll(() => preview.offsetHeight).toBe(44);
+  await expect.poll(settled, { timeout: 5000 }).toBe(true);
+  if (mode === 'boundary') root.style.height = (root.offsetHeight + viewport.scrollTop - 18) + 'px';
+  if (mode === 'reduced') await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  await paint(); await paint();
+  const sample = () => {
+    const rows = last();
+    const bounds = viewport.getBoundingClientRect();
+    const rect = rows[0]?.getBoundingClientRect();
+    return { question: root.querySelector('[data-flower-message-id="question"]')!.getBoundingClientRect().top,
+      header: turnButton().getBoundingClientRect().top, bottom: rect?.bottom ?? -Infinity, preview: preview.offsetHeight,
+      visible: rows.length === 1 && !!rect && rect.height > 0 && rect.bottom <= bounds.bottom + 1 && rect.top >= bounds.top - 1
+        && rows[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) };
+  };
+  const initial = sample();
+  const positions = [initial];
+  const pulse = document.createElement('div');
+  pulse.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none';
+  document.body.append(pulse);
+  const observer = new ResizeObserver(() => positions.push(sample()));
+  observer.observe(pulse);
+  let handle = requestAnimationFrame(function tick() {
+    pulse.style.width = pulse.style.width === '1px' ? '2px' : '1px';
+    handle = requestAnimationFrame(tick);
+  });
+  try {
+    if (mode === 'boundary') expect(viewport.scrollTop).toBeCloseTo(18, 0);
+    if (reflow) {
+      prior.style.removeProperty('padding-bottom');
+      await paint(); await paint();
+    }
+    if (mode === 'publication' || mode === 'boundary') {
+      await publish('provisional');
+      await expect.poll(() => preview.contains(last()[0])).toBe(true);
+      await paint();
+    }
+    if (mode === 'finishing') {
+      draft.text += '\n\nNew paragraph.'.repeat(3);
+      await publish('growth');
+      await paint();
+      expect(settled()).toBe(false);
+    }
+    await publish('done');
+    await expect.poll(() => preview.hidden && settled(), { timeout: 5000 }).toBe(true);
+    await paint(); await paint();
+    positions.push(sample());
+    const end = positions.at(-1)!;
+    const deltas = positions.slice(1).map((entry, index) => positions[index].bottom - entry.bottom);
+    let highestBottom = initial.bottom, lowestHeader = initial.header, lowestQuestion = initial.question;
+    let rebound = 0, reversal = 0;
+    for (const entry of positions) {
+      highestBottom = Math.min(highestBottom, entry.bottom);
+      lowestHeader = Math.max(lowestHeader, entry.header);
+      lowestQuestion = Math.max(lowestQuestion, entry.question);
+      rebound = Math.max(rebound, entry.bottom - highestBottom);
+      reversal = Math.max(reversal, lowestHeader - entry.header, lowestQuestion - entry.question);
+    }
+    const report = JSON.stringify({ initial, end, rebound, reversal, deltas });
+    expect(positions.every(entry => entry.visible), report).toBe(true);
+    expect(rebound, report).toBeLessThanOrEqual(1);
+    if (mode === 'finishing') {
+      expect(initial.bottom - end.bottom).toBeGreaterThan(90);
+      expect(Math.max(...deltas), report).toBeLessThan((initial.bottom - end.bottom) / 2);
+    } else {
+      expect(Math.max(...positions.map(entry => Math.abs(entry.bottom - initial.bottom))), report).toBeLessThanOrEqual(1);
+      expect(reversal, report).toBeLessThanOrEqual(1);
+      const released = initial.preview + (mode === 'inline' ? 24 : 0);
+      expect(end.header - initial.header).toBeCloseTo(released, 0);
+      expect(end.question - initial.question).toBeCloseTo(released, 0);
+    }
+    expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+  } finally {
+    cancelAnimationFrame(handle);
+    observer.disconnect();
+    pulse.remove();
+    if (mode === 'reduced') await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  }
+});
+
 const checkpoint = (running: boolean): ReadingNode => ({ ...process, key: { kind: 'compaction', id: 'checkpoint' }, revision: running ? 2 : 3,
   compaction: running ? { phase: 'start', status: 'running' } : { phase: 'complete', status: 'compacted' } });
 
@@ -1767,13 +1885,14 @@ it.each([
   const button = root.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   const row = button.closest<HTMLElement>('.flower-turn-row')!;
   const questionTop = () => root.querySelector('[data-flower-message-id="question"]')!.getBoundingClientRect().top;
-  const position = () => withAnswer ? root.querySelector('[data-flower-message-id="answer"] strong')?.getBoundingClientRect().top : row.getBoundingClientRect().bottom;
+  const anchorTop = () => withAnswer ? root.querySelector('[data-flower-message-id="answer"] strong')?.getBoundingClientRect().top : questionTop();
+  const position = () => withAnswer ? -questionTop() : row.getBoundingClientRect().bottom;
   if (mode === 'fast') {
     const growth = motionWith(row, 'height')!;
     growth.pause(); growth.currentTime = 50;
   } else await Promise.all(row.getAnimations({ subtree: true }).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {})));
   await paint();
-  const anchor = questionTop(), top = position()!;
+  const anchor = anchorTop()!, top = position();
   const capture = async (phase: string) => {
     if (mode === 'sample' && import.meta.env.VITE_FLOWER_DESIGN_SCREENSHOTS === '1') await page.screenshot({ element: root, path: `__screenshots__/flower-weather-${phase}.png` });
   };
@@ -1787,11 +1906,13 @@ it.each([
   const bounds = new ResizeObserver(() => {
     const current = position();
     if (current) positions.push(current);
+    const fixed = anchorTop();
+    if (fixed === undefined || Math.abs(fixed - anchor) > 1) violations.push('lost answer or question anchor');
   });
   bounds.observe(row);
   let frame = requestAnimationFrame(function tick() {
     const current = position();
-    if (!current || Math.abs(questionTop() - anchor) > 1 || !button.isConnected) violations.push('lost answer or question anchor');
+    if (!current || anchorTop() === undefined || !button.isConnected) violations.push('lost answer or question anchor');
     if (current && current > top - travel / 3 && !title()?.textContent?.includes(target)) violations.push('tool title removed before fade');
     frame = requestAnimationFrame(tick);
   });
@@ -1814,7 +1935,9 @@ it.each([
       const samples: number[] = [];
       for (let index = 0; index <= intervals; index++) {
         fold.currentTime = duration * index / intervals;
-        samples.push(position()!);
+        await paint();
+        samples.push(position());
+        expect(Math.abs(anchorTop()! - anchor)).toBeLessThanOrEqual(1);
         const opacity = Number(getComputedStyle((fold.effect as KeyframeEffect).target!).opacity);
         if (index === 0) expect(opacity).toBe(1);
         if (index < intervals && top - samples[index] > travel / 3) expect(opacity).toBe(0);
@@ -1839,7 +1962,8 @@ it.each([
     }
     await expect.poll(() => row.querySelector<HTMLElement>('.flower-reading-process-viewport')?.hidden, { timeout: 2000 }).toBe(true);
     await paint();
-    const end = position()!;
+    const end = position();
+    expect(Math.abs(anchorTop()! - anchor)).toBeLessThanOrEqual(1);
     positions.push(end);
     expect(top - end).toBeCloseTo(travel, 0);
     if (mode === 'sample') { await capture('after'); return; }
@@ -1943,6 +2067,8 @@ it.each([
     return range.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
   };
   const start = offset();
+  const originalTop = answer()!.getBoundingClientRect().top;
+  const originalHeader = header.getBoundingClientRect().top;
   const offsets = [start];
   const processBody = header.closest('.flower-turn-row')!.querySelector<HTMLElement>('.flower-reading-process-viewport')!;
   const lastHeading = processBody.querySelector<HTMLElement>('.flower-tool-sequence-toggle')!;
@@ -1971,6 +2097,8 @@ it.each([
     await expect.poll(() => processBody.hidden).toBe(true);
     await paint();
     const end = offset();
+    expect(answer()!.getBoundingClientRect().top).toBeCloseTo(originalTop, 0);
+    expect(header.getBoundingClientRect().top - originalHeader).toBeCloseTo(44, 0);
     expect(start - end).toBeCloseTo(44, 0);
     expect(offsets.filter(value => value < start - 1 && value > end + 1).length, offsets.join(', ')).toBeGreaterThan(1);
     expect(offsets.every((value, index) => !index || value <= offsets[index - 1] + 1), offsets.join(', ')).toBe(true);

@@ -1,6 +1,6 @@
 import { FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import type { JSX } from 'solid-js';
-import { Show, createEffect, createSignal, createUniqueId, onCleanup } from 'solid-js';
+import { Show, children, createEffect, createMemo, createSignal, createUniqueId, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { ChevronDown, Clock } from '@floegence/floe-webapp-core/icons';
 
@@ -61,6 +61,10 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
   let directory: HTMLElement | undefined;
   const directoryID = createUniqueId();
   const multiple = () => (props.agentCount ?? 0) > 1;
+  const progress = children(() => props.progressDock);
+  const progressThread = createMemo<string | undefined>(previous => {
+    if (props.open && (progress() || previous === props.threadID)) return props.threadID;
+  });
   const [menuOpen, setMenuOpen] = createSignal(false);
   const dismiss = () => {
     if (!menuOpen()) return;
@@ -210,9 +214,9 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
                 label={props.scrollToLatestLabel} activate={props.onScrollToLatest} />
             </Show>
           </div>
-          <Show when={props.progressDock}>
-            <div class="flower-subagent-detail-progress-dock">
-              {props.progressDock}
+          <Show when={progressThread()}>
+            <div class="flower-subagent-detail-progress-dock" style={{ visibility: progress() ? undefined : 'hidden' }}>
+              {progress()}
             </div>
           </Show>
         </div>
