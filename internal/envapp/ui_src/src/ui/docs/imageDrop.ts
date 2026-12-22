@@ -6,7 +6,12 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 // The guide and the transaction use the same document boundary. Standalone
 // figures stay in their own paragraph. Inline images stay inline.
 type Source = { doc: ProseNode; start: number; node: ProseNode; block: boolean };
-export function imageDrop(upload: (file: File, at: number) => void, invalid: () => void) {
+export function imageDrop(
+  upload: (file: File, at: number) => void,
+  invalid: () => void,
+  fits: (doc: ProseNode) => boolean,
+) {
+  const copying = (event: DragEvent) => (/Mac|iPhone|iPad/.test(navigator.platform) ? event.altKey : event.ctrlKey);
   let source: Source | undefined;
   let guide: HTMLElement | undefined;
   let host: HTMLElement | undefined;
@@ -94,7 +99,7 @@ export function imageDrop(upload: (file: File, at: number) => void, invalid: () 
     if (!source && !e.dataTransfer?.types.includes('Files')) return false;
     e.preventDefault();
     const spot = target(view, e);
-    if (!spot || (source && spot.at >= source.start && spot.at <= source.start + source.node.nodeSize)) {
+    if (!spot || (source && !copying(e) && spot.at >= source.start && spot.at <= source.start + source.node.nodeSize)) {
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
       hide();
       return true;
@@ -113,7 +118,7 @@ export function imageDrop(upload: (file: File, at: number) => void, invalid: () 
       height: spot.height + 'px',
       transform: 'translate(' + (spot.x - base.left) + 'px,' + (spot.y - base.top) + 'px)',
     });
-    if (e.dataTransfer) e.dataTransfer.dropEffect = source ? 'move' : 'copy';
+    if (e.dataTransfer) e.dataTransfer.dropEffect = source && !copying(e) ? 'move' : 'copy';
     return true;
   }
   function drop(view: EditorView, e: DragEvent) {
@@ -131,10 +136,13 @@ export function imageDrop(upload: (file: File, at: number) => void, invalid: () 
       return true;
     }
     const { start, node, block } = move;
-    if (spot.at >= start && spot.at <= start + node.nodeSize) return true;
-    const tr = closeHistory(view.state.tr).delete(start, start + node.nodeSize);
+    const copy = copying(e);
+    if (!copy && spot.at >= start && spot.at <= start + node.nodeSize) return true;
+    const tr = closeHistory(view.state.tr);
+    if (!copy) tr.delete(start, start + node.nodeSize);
     const pos = tr.mapping.map(spot.at);
     tr.insert(pos, node);
+    if (copy && !fits(tr.doc)) return true;
     view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos + (block ? 1 : 0))).setMeta('uiEvent', 'drop'));
     view.focus();
     return true;

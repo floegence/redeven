@@ -75,6 +75,19 @@ describe('Document switching', () => {
     expect(w.head()?.id).toBe('third');
     expect(w.failure()).toBeUndefined();
   });
+  it('keeps the active page when a library navigation supersedes a document link', async () => {
+    const { w } = await setup();
+    const resolve = delayedRead();
+    const pending = w.open('linked');
+    await Promise.resolve();
+    const signal = http.mock.calls.at(-1)![1].signal as AbortSignal;
+    w.cancelOpen();
+    expect(signal.aborted).toBe(true);
+    resolve({ ...doc, id: 'linked' });
+    expect(await pending).toBe(false);
+    expect(w.head()?.id).toBe('one');
+    expect(w.failure()).toBeUndefined();
+  });
   it('retains edits started while a different file was loading', async () => {
     const { w } = await setup();
     const resolve = delayedRead();

@@ -7,7 +7,7 @@ import {
   addColAfterCommand,
 } from '@milkdown/kit/preset/gfm';
 import { isInTable, selectedRect, deleteColumn, deleteRow, goToNextCell } from '@milkdown/kit/prose/tables';
-import type { EditorState } from '@milkdown/kit/prose/state';
+import { TextSelection, type EditorState } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { AlignLeft, AlignCenter, AlignRight } from 'lucide-solid';
 
@@ -105,7 +105,9 @@ export function appendOnTab(ctx: Ctx, v: EditorView, event: KeyboardEvent) {
     event.ctrlKey ||
     event.metaKey ||
     event.isComposing ||
-    !v.state.selection.empty ||
+    v.composing ||
+    !(v.state.selection instanceof TextSelection) ||
+    !v.state.selection.$from.sameParent(v.state.selection.$to) ||
     !isInTable(v.state) ||
     goToNextCell(1)(v.state)
   )

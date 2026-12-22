@@ -465,6 +465,7 @@ export function DocsLibrary(
       props.consumed?.(req);
       if (req.scope !== props.scope) return;
       if ('library' in req) {
+        w.cancelOpen();
         showLibrary();
         setKind(req.library);
         setCollapsed(false);

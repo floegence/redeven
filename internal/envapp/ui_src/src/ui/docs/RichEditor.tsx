@@ -6,6 +6,8 @@ import { ActionStrip, type ToolAction } from './ActionStrip';
 import {
   Editor,
   defaultValueCtx,
+  documentSerializerCtx,
+  markdownSourceKey,
   editorViewCtx,
   editorViewOptionsCtx,
   parserCtx,
@@ -169,7 +171,18 @@ export function RichEditor(props: {
     return true;
   }
   let menuCell: { doc: EditorView['state']['doc']; pos: number } | undefined;
-  const images = imageDrop(addImage, () => props.failure('imageLimit'));
+  const images = imageDrop(
+    addImage,
+    () => props.failure('imageLimit'),
+    (doc) => {
+      const v = view();
+      if (!v) return false;
+      const markdown = editor.ctx.get(documentSerializerCtx)(doc, markdownSourceKey.getState(v.state));
+      if (bytes(markdown) <= limit) return true;
+      props.failure('large');
+      return false;
+    },
+  );
   const editor = Editor.make()
     .config((ctx) => {
       keepFenceInfo(ctx);

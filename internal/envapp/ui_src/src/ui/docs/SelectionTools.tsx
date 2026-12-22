@@ -61,6 +61,7 @@ export function SelectionTools(props: {
     let origin: HTMLElement | undefined;
     let dragging = false;
     let anchor: DOMRect | undefined;
+    let dismissed: string | undefined;
     function measure() {
       const keyboard = bar.contains(document.activeElement);
       const input = main.querySelector<HTMLTextAreaElement>('.docs-source');
@@ -95,6 +96,11 @@ export function SelectionTools(props: {
           ];
         origin = rich;
       }
+      const rangeKey = input
+        ? input.selectionStart + ':' + input.selectionEnd
+        : view?.state.selection.from + ':' + view?.state.selection.to;
+      if (dismissed === rangeKey && !keyboard) return;
+      dismissed = undefined;
       anchor = rect;
       const bounds = main.getBoundingClientRect();
       const scroll = main.querySelector('.docs-scroll')!.getBoundingClientRect();
@@ -121,6 +127,7 @@ export function SelectionTools(props: {
     function down(e: PointerEvent) {
       if (!bar.contains(e.target as Node)) {
         setWriting(false);
+        dismissed = undefined;
         dragging = true;
         setPosition(undefined);
       }
@@ -146,8 +153,13 @@ export function SelectionTools(props: {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        const restore = bar.contains(document.activeElement);
+        dismissed =
+          origin instanceof HTMLTextAreaElement
+            ? origin.selectionStart + ':' + origin.selectionEnd
+            : view?.state.selection.from + ':' + view?.state.selection.to;
         setWriting(false);
-        if (bar.contains(document.activeElement)) origin?.focus({ preventScroll: true });
+        if (restore) origin?.focus({ preventScroll: true });
         cancelAnimationFrame(frame);
         setPosition(undefined);
       }

@@ -538,6 +538,18 @@ async function imageFlow(page) {
   await img.dispatchEvent('dragend', { dataTransfer });
   await expect(second.locator('img[alt="Revenue"]')).toHaveCount(1);
   await expect(img).toHaveCount(1);
+  const first = body.locator('p').first();
+  const dest = await first.boundingBox();
+  const copy = { dataTransfer, clientX: dest.x + 20, clientY: dest.y + 12, ctrlKey: true, altKey: true };
+  await img.dispatchEvent('dragstart', copy);
+  await first.dispatchEvent('dragover', copy);
+  await expect(guide).toBeVisible();
+  await first.dispatchEvent('drop', copy);
+  await second.locator('img[alt="Revenue"]').dispatchEvent('dragend', copy);
+  await expect(img).toHaveCount(2);
+  await button(page.locator('.docs-format'), 'Undo').click();
+  await expect(img).toHaveCount(1);
+  await expect(second.locator('img[alt="Revenue"]')).toHaveCount(1);
   await saved(page);
   result.checks.push('Image drag preview, cancel, exact block placement, undo and alt/title-preserving Markdown');
 }
@@ -590,8 +602,11 @@ async function editorFlow() {
   await button(bar, 'Writing tools').focus();
   await page.keyboard.press('Enter');
   await expect(button(bar, 'Polish')).toBeInViewport();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(bar, 'Polish')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(body).toBeFocused();
+  await expect(bar).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await saved(page);
   await documentAction(page, 'Markdown');
@@ -644,7 +659,9 @@ async function editorFlow() {
   await shot('table-menu');
   await menu.getByRole('menuitem', { name: 'Delete row' }).click();
   await expect(table.locator('tr')).toHaveCount(3);
-  await table.locator('td').last().click();
+  await table.locator('td').nth(2).click();
+  await page.keyboard.press('Tab');
+  await expect.poll(() => page.evaluate(() => globalThis.getSelection().toString())).toBe('42');
   await page.keyboard.press('Tab');
   await expect(table.locator('tr')).toHaveCount(4);
   await page.keyboard.type('West');
