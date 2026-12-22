@@ -1,13 +1,12 @@
 import { useContextMenuActions } from '@floegence/floe-webapp-core/ui';
-import { toggleMark } from '@milkdown/kit/prose/commands';
+import { tableActions, tableState } from './tableTools';
+import { applyMark, formats, marks } from './selectionMarks';
 import { undo, redo, undoDepth, redoDepth } from '@milkdown/kit/prose/history';
 import { AllSelection, TextSelection } from '@milkdown/kit/prose/state';
 import {
-  Bold,
   Clipboard,
   Copy,
   ExternalLink,
-  Italic,
   Link,
   MessageSquarePlus,
   Redo2,
@@ -23,7 +22,7 @@ import { sourceAnchor, type TextSurface } from './textSurface';
 import { bytes } from './documentText';
 import type { Label } from './workspace';
 
-type Menu = { focusContainer: boolean; x: number; y: number; items: FloatingContextMenuItem[] };
+type Menu = { cell?: number; focusContainer: boolean; x: number; y: number; items: FloatingContextMenuItem[] };
 export function EditorMenu(props: {
   surface: TextSurface;
   editable: boolean;
@@ -42,6 +41,13 @@ export function EditorMenu(props: {
   const [menu, setMenu] = createSignal<Menu>();
   const [hint, setHint] = createSignal('');
   const close = () => setMenu();
+  createEffect(() => {
+    const position = menu()?.cell;
+    if (position === undefined) return;
+    const preview = props.surface.previewCell;
+    preview?.(position);
+    onCleanup(() => preview?.());
+  });
   createEffect(on([() => props.markdown, () => props.editable], close, { defer: true }));
   createEffect(() => {
     if (!hint()) return;
@@ -144,6 +150,22 @@ export function EditorMenu(props: {
       }
       action?.();
     }
+    let cellPosition: number | undefined;
+    const cell = origin.closest('td,th');
+    if (editable && view && state && props.surface.table && (key || cell)) {
+      const clicked = !key && cell ? TextSelection.near(state.doc.resolve(view.posAtDOM(cell, 0))) : undefined;
+      const table = tableState(clicked ? state.apply(state.tr.setSelection(clicked)) : state);
+      if (table) cellPosition = clicked?.from ?? state.selection.from;
+      if (table)
+        for (const [name, icon] of tableActions) {
+          if (table.can(name))
+            add(name, t(name), icon, () => {
+              if (clicked) view.dispatch(view.state.tr.setSelection(clicked));
+              props.surface.table?.(name);
+            });
+        }
+      group();
+    }
     if (props.redi && (!link || chosen) && (!passage || bytes(passage) <= 65536))
       add(
         'ask-flower',
@@ -215,13 +237,10 @@ export function EditorMenu(props: {
       );
     group();
     if (editable && state && view && chosen && !state.selection.empty) {
-      for (const [mark, label, icon, key] of [
-        ['strong', 'bold', Bold, 'B'],
-        ['emphasis', 'italic', Italic, 'I'],
-      ] as const) {
-        if (!state.schema.marks[mark]) continue;
-        const toggle = toggleMark(state.schema.marks[mark]);
-        if (toggle(state)) add(label, t(label), icon, () => toggle(view.state, view.dispatch), mod + key);
+      const available = formats(view);
+      for (const [mark, label, icon, key] of marks) {
+        if (available.some((item) => item.name === mark))
+          add(label, t(label), icon, () => applyMark(view, mark), key ? mod + key : undefined);
       }
       group();
     }
@@ -250,6 +269,7 @@ export function EditorMenu(props: {
     const y = anchor?.bottom ?? (event as MouseEvent).clientY;
     const line = range && Array.from(range.getClientRects()).find((r) => r.top <= y && r.bottom >= y);
     setMenu({
+      cell: cellPosition,
       focusContainer: !anchor,
       x,
       y: Math.min(y + 28, line?.bottom ?? y) + 5,

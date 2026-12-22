@@ -50,6 +50,45 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Document switching', () => {
+  function delayedRead() {
+    let resolve!: (snapshot: Snapshot) => void;
+    http.mockImplementationOnce(
+      () =>
+        new Promise<Snapshot>((done) => {
+          resolve = done;
+        }),
+    );
+    return (snapshot: Snapshot) => resolve(snapshot);
+  }
+  it('keeps the writing surface stable, honors the last choice and ignores a late read', async () => {
+    const { w } = await setup();
+    const resolve = delayedRead();
+    http.mockResolvedValueOnce({ ...doc, id: 'third' });
+    const pending = w.open('slow');
+    await Promise.resolve();
+    expect(w.editable()).toBe(true);
+    expect(w.busy()).toBe(false);
+    expect(await w.open('third')).toBe(true);
+    resolve({ ...doc, id: 'slow' });
+    expect(await pending).toBe(false);
+    expect(w.head()?.id).toBe('third');
+    expect(w.failure()).toBeUndefined();
+  });
+  it('retains edits started while a different file was loading', async () => {
+    const { w } = await setup();
+    const resolve = delayedRead();
+    const pending = w.open('slow');
+    await Promise.resolve();
+    w.update({ markdown: 'Still typing' });
+    resolve({ ...doc, id: 'slow' });
+    expect(await pending).toBe(false);
+    expect(w.head()?.id).toBe('one');
+    expect(w.draft().markdown).toBe('Still typing');
+    expect(await w.flush()).toBe(true);
+  });
+});
+
 describe('Default document title', () => {
   it('follows the first heading across autosaves until explicitly named', async () => {
     doc.title = '';

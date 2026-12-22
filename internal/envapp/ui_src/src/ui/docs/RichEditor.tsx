@@ -1,3 +1,6 @@
+import { imageDrop } from './imageDrop';
+import { alignActions, appendOnTab, runTable, tableActions, tableState } from './tableTools';
+import { keepFenceInfo, markdownKey } from './markdownKeys';
 import { BlockMenu, type BlockStyle } from './BlockMenu';
 import { ActionStrip, type ToolAction } from './ActionStrip';
 import {
@@ -29,6 +32,7 @@ import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { callCommand, getMarkdown, replaceAll, setMarkdown } from '@milkdown/kit/utils';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { Slice } from '@milkdown/kit/prose/model';
+import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import '@milkdown/kit/prose/view/style/prosemirror.css';
 import '@milkdown/kit/prose/tables/style/tables.css';
@@ -164,15 +168,33 @@ export function RichEditor(props: {
     });
     return true;
   }
+  let menuCell: { doc: EditorView['state']['doc']; pos: number } | undefined;
+  const images = imageDrop(addImage, () => props.failure('imageLimit'));
   const editor = Editor.make()
     .config((ctx) => {
+      keepFenceInfo(ctx);
       ctx.set(rootCtx, root);
       ctx.set(defaultValueCtx, props.initial);
       ctx.set(preserveSourceCtx, true);
       ctx.set(editorViewOptionsCtx, {
         editable: () => props.editable,
-        handleKeyDown: (v, e) => mention(v, e),
-        handleDOMEvents: { beforeinput: (v, e) => mention(v, e as InputEvent) },
+        decorations(state) {
+          const target = menuCell?.doc === state.doc ? menuCell : undefined;
+          if ((!target && !state.selection.empty) || !props.editable) return null;
+          const $from = target ? state.doc.resolve(target.pos) : state.selection.$from;
+          for (let depth = $from.depth; depth > 0; depth--) {
+            const role = $from.node(depth).type.spec.tableRole;
+            if (role === 'cell' || role === 'header_cell')
+              return DecorationSet.create(state.doc, [
+                Decoration.node($from.before(depth), $from.after(depth), {
+                  class: target ? 'docs-menu-cell' : 'docs-current-cell',
+                }),
+              ]);
+          }
+          return null;
+        },
+        handleKeyDown: (v, e) => mention(v, e) || markdownKey(ctx, v, e) || appendOnTab(ctx, v, e),
+        handleDOMEvents: { ...images.events, beforeinput: (v, e) => mention(v, e as InputEvent) },
         attributes: () => ({
           tabindex: '0',
           'aria-label': props.label('body'),
@@ -188,6 +210,7 @@ export function RichEditor(props: {
               const dom = document.createElement('img');
               dom.src = src;
               dom.alt = node.attrs.alt;
+              if (node.attrs.title) dom.title = node.attrs.title;
               return { dom };
             }
             const dom = document.createElement('span');
@@ -256,7 +279,11 @@ export function RichEditor(props: {
         ]);
         if (state.doc !== previous.doc) {
           setStamp((n) => n + 1);
-          setEmpty(!state.doc.textContent && state.doc.childCount === 1 && state.doc.firstChild?.content.size === 0);
+          setEmpty(
+            state.doc.childCount === 1 &&
+              state.doc.firstChild?.type.name === 'paragraph' &&
+              !state.doc.firstChild.content.size,
+          );
           if (!receiving)
             props.change(getMarkdown()(ctx), () => {
               // Reuse the parsed document on the interactive typing path.
@@ -310,8 +337,14 @@ export function RichEditor(props: {
         }
         setView(editor.action((ctx) => ctx.get(editorViewCtx)));
         const v = view()!;
-        props.surface(
-          richSurface(
+        props.surface({
+          previewCell(pos) {
+            if (destroyed || v.isDestroyed) return;
+            menuCell = pos === undefined ? undefined : { doc: v.state.doc, pos };
+            v.updateState(v.state);
+          },
+          table: (key) => runTable(editor.ctx, v, key),
+          ...richSurface(
             v,
             props.markdown,
             (_before, after) => {
@@ -327,7 +360,7 @@ export function RichEditor(props: {
             },
             (source) => editor.action((ctx) => ctx.get(remarkCtx).parse(source)),
           ),
-        );
+        });
         props.bind(
           capture,
           () => {
@@ -367,12 +400,13 @@ export function RichEditor(props: {
     if (v) v.setProps({ editable: () => editable });
   });
   onCleanup(() => {
+    images.clear();
     destroyed = true;
     props.bind();
     props.surface();
     if (view()) void editor.destroy();
   });
-  function addImage(file?: File) {
+  function addImage(file?: File, at?: number) {
     const v = view();
     if (!file || !v || !props.editable) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size >= 256 * 1024) {
@@ -388,7 +422,13 @@ export function RichEditor(props: {
         props.failure('large');
         return;
       }
-      editor.action(callCommand(insertImageCommand.key, { src, alt: file.name }));
+      if (at === undefined) editor.action(callCommand(insertImageCommand.key, { src, alt: file.name }));
+      else {
+        const { paragraph, image } = state.schema.nodes;
+        const block = paragraph.create(null, image.create({ src, alt: file.name }));
+        const tr = state.tr.insert(at, block);
+        v.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView());
+      }
       v.focus();
     };
     reader.onerror = () => props.failure('imageLimit');
@@ -428,11 +468,35 @@ export function RichEditor(props: {
       execute();
     },
   }));
+  const table = () => {
+    active();
+    const v = view();
+    return v && tableState(v.state);
+  };
+  const tableStrip: ToolAction[] = [
+    ...formatActions.slice(0, 2),
+    ...tableActions.map(([label, Icon]) => ({
+      label,
+      icon: () => <Icon />,
+      group: label === 'rowBefore' || label === 'deleteRow',
+      disabled: () => !table()?.can(label),
+      run: () => runTable(editor.ctx, view()!, label),
+    })),
+    ...alignActions.map(([label, Icon, alignment]) => ({
+      label,
+      icon: () => <Icon size={16} />,
+      group: label === 'sheetLeft',
+      pressed: () => table()?.alignment === alignment,
+      run: () => runTable(editor.ctx, view()!, label),
+    })),
+    ...formatActions.slice(4, 6),
+    ...formatActions.slice(-2),
+  ];
   return (
     <>
       <Show when={props.editable}>
         <div class="docs-format" role="group" aria-label={props.label('rich')}>
-          <ActionStrip t={props.label} tools={formatActions} preserveSelection />
+          <ActionStrip t={props.label} tools={table() ? tableStrip : formatActions} preserveSelection />
           <input
             type="file"
             hidden

@@ -46,6 +46,8 @@ export function sourceAnchor(input: HTMLTextAreaElement, offset?: number) {
 export type TextSurface = {
   node: HTMLElement;
   view?: EditorView;
+  previewCell?: (position?: number) => void;
+  table?: (action: import('./tableTools').TableAction) => boolean;
   selected: () => Span | undefined;
   rect: (at: number) => { left: number; top: number; bottom: number } | undefined;
   range: (span: Span) => Range | undefined;

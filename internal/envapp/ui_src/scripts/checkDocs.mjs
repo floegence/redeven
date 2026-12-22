@@ -447,6 +447,303 @@ async function writingTouch() {
   await page.context().close();
   result.checks.push('Touch paragraph menu and Redi handoff at 390px');
 }
+async function imageFlow(page) {
+  const body = editor(page),
+    source = page.locator('.docs-source');
+  await page.emulateMedia({ colorScheme: 'light' });
+  const src = await page.evaluate(() => {
+    const canvas = globalThis.document.createElement('canvas');
+    canvas.width = 580;
+    canvas.height = 160;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e8f0fe';
+    ctx.fillRect(0, 0, 580, 160);
+    ctx.fillStyle = '#3550be';
+    ctx.font = '600 18px system-ui';
+    ctx.fillText('Quarterly revenue', 24, 36);
+    [48, 68, 56, 73, 96, 82, 107, 132].forEach((v, i) => {
+      ctx.fillStyle = i === 7 ? '#3656ca' : '#839ced';
+      ctx.fillRect(28 + i * 68, 146 - v * 0.74, 39, v * 0.74);
+    });
+    return canvas.toDataURL();
+  });
+  await documentAction(page, 'Markdown');
+  const image = '![Revenue](' + src + ' "Trend")';
+  await source.fill(
+    ['# Highlights', '', 'Overview', '', '## Results', '', 'North grew by 15%.', '', image, '', 'Next quarter'].join(
+      '\n',
+    ),
+  );
+  await saved(page);
+  await button(page.locator('.docs-page main > header'), 'Visual editor').click();
+  const img = body.locator('img[alt="Revenue"]'),
+    target = body.locator('h2');
+  await expect(img).toBeVisible();
+  const box = await target.boundingBox();
+  const pt = { x: box.x + 22, y: box.y + 3 };
+  const dataTransfer = await page.evaluateHandle(() => new globalThis.DataTransfer());
+  const event = { dataTransfer, clientX: pt.x, clientY: pt.y };
+  await img.dispatchEvent('dragstart', { dataTransfer });
+  await target.dispatchEvent('dragover', event);
+  const guide = page.locator('.docs-image-guide');
+  await expect(guide).toBeVisible();
+  await expect(page.locator('.docs-selection')).not.toBeVisible();
+  const line = await guide.boundingBox();
+  assert.ok(line.width > box.width * 0.9 && line.y <= box.y);
+  const edge = await guide.evaluate((el) => parseFloat(globalThis.getComputedStyle(el, '::after').left));
+  assert.ok(Math.abs(edge - line.width) < 1);
+  await page.screenshot({ path: path.join(reports, 'flow-drop.png'), animations: 'disabled' });
+  await img.dispatchEvent('dragend', { dataTransfer });
+  await expect(guide).toBeHidden();
+  await expect(body.locator('h2 + p + p img[alt="Revenue"]')).toHaveCount(1);
+  if (browser.browserType().name() === 'chromium') {
+    await img.dragTo(target, { targetPosition: { x: 22, y: 3 } });
+  } else {
+    await img.dispatchEvent('dragstart', { dataTransfer });
+    await target.dispatchEvent('dragover', event);
+    await target.dispatchEvent('drop', event);
+    await img.dispatchEvent('dragend', { dataTransfer });
+  }
+  await expect(body.locator('h1 + p + p img[alt="Revenue"]')).toHaveCount(1);
+  await expect(img).toHaveCount(1);
+  await expect(guide).toBeHidden();
+  await button(page.locator('.docs-format'), 'Undo').click();
+  await expect(body.locator('h2 + p + p img[alt="Revenue"]')).toHaveCount(1);
+  await button(page.locator('.docs-format'), 'Redo').click();
+  await saved(page);
+  await documentAction(page, 'Markdown');
+  const resultText = await source.inputValue();
+  assert.equal(resultText.split(src).length, 2);
+  assert.ok(resultText.includes(image) && resultText.indexOf(image) < resultText.indexOf('## Results'));
+  await source.fill('Before ' + image + ' after\n\nSecond paragraph');
+  await saved(page);
+  await button(page.locator('.docs-page main > header'), 'Visual editor').click();
+  await expect(img).toBeVisible();
+  await body.focus();
+  await body
+    .locator('p')
+    .first()
+    .evaluate((p) => globalThis.getSelection().selectAllChildren(p));
+  await expect(button(page.locator('.docs-selection'), 'Bold')).toBeVisible();
+  await expect(button(page.locator('.docs-selection'), 'Inline code')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.docs-selection')).toBeHidden();
+  const second = body.locator('p').last();
+  const end = await second.boundingBox();
+  const inline = { dataTransfer, clientX: end.x + 20, clientY: end.y + 12 };
+  await img.dispatchEvent('dragstart', { dataTransfer });
+  await second.dispatchEvent('dragover', inline);
+  await expect(guide).toHaveAttribute('data-inline', '');
+  await second.dispatchEvent('drop', inline);
+  await img.dispatchEvent('dragend', { dataTransfer });
+  await expect(second.locator('img[alt="Revenue"]')).toHaveCount(1);
+  await expect(img).toHaveCount(1);
+  await saved(page);
+  result.checks.push('Image drag preview, cancel, exact block placement, undo and alt/title-preserving Markdown');
+}
+async function editorFlow() {
+  const page = await signIn(),
+    body = editor(page),
+    strip = page.locator('.docs-format'),
+    bar = page.locator('.docs-selection'),
+    source = page.locator('.docs-source');
+  const shot = (name) => page.screenshot({ path: path.join(reports, 'flow-' + name + '.png'), animations: 'disabled' });
+  const visual = () => button(page.locator('.docs-page main > header'), 'Visual editor').click();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await createResource(page, 'New document');
+  await body.click();
+  await page.keyboard.type('# Original');
+  await saved(page);
+  await createResource(page, 'New document');
+  await body.click();
+  await page.keyboard.type('# Editor');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- apples');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('plain text');
+  const paragraph = body.locator(':scope > p').filter({ hasText: 'plain text' });
+  await expect(paragraph).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await page.keyboard.insertText('```C++');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('const x = 1');
+  await expect(body.locator('pre[data-language="C++"] code')).toHaveText('const x = 1');
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.type('```');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('echo test');
+  await expect(body.locator('pre')).toHaveCount(2);
+  await paragraph.evaluate((p) => globalThis.getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 5));
+  for (const key of ['Bold', 'Italic', 'Strikethrough', 'Inline code', 'Copy', 'Add comment', 'Edit with Redi'])
+    await expect(button(bar, key)).toBeInViewport();
+  await shot('selection');
+  await button(bar, 'Bold').click();
+  await expect(paragraph.locator('strong')).toHaveText('plain');
+  await expect(button(bar, 'Bold')).toHaveAttribute('aria-pressed', 'true');
+  await button(bar, 'Bold').click();
+  await expect(paragraph.locator('strong')).toHaveCount(0);
+  await page.keyboard.press('Alt+F10');
+  await expect(button(bar, 'Bold')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(button(bar, 'Italic')).toBeFocused();
+  await button(bar, 'Writing tools').focus();
+  await page.keyboard.press('Enter');
+  await expect(button(bar, 'Polish')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(body).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await saved(page);
+  await documentAction(page, 'Markdown');
+  await expect(source).toHaveValue(/```C\+\+/);
+  const fixture = [
+    '# Quarterly review',
+    '',
+    'Team **brief** and [documentation](https://example.org).',
+    '',
+    '| Market | Units |',
+    '| :--- | ---: |',
+    '| North | 12 |',
+    '| South \\| East | `42` |',
+    '',
+    '~~~ts title="demo"',
+    'let x = 1',
+    '~~~',
+    '',
+    '## Follow-up',
+    '',
+    'Notes for Friday.',
+  ].join('\n');
+  await source.fill(fixture);
+  await saved(page);
+  await visual();
+  const table = body.locator('table');
+  await expect(table.locator('tr')).toHaveCount(3);
+  await table.locator('th').first().click();
+  await expect(button(strip, 'Insert row above')).toBeDisabled();
+  await expect(button(strip, 'Delete row')).toBeDisabled();
+  await table.locator('td').nth(1).click();
+  await expect(table.locator('.docs-current-cell')).toHaveText('12');
+  await shot('table');
+  await button(strip, 'Insert row below').click();
+  await expect(table.locator('tr')).toHaveCount(4);
+  await expect(table.locator('tr').nth(2).locator('td').last()).toHaveCSS('text-align', 'right');
+  await button(strip, 'Insert column right').click();
+  await expect(table.locator('th')).toHaveCount(3);
+  await table.locator('td').nth(2).click();
+  await button(strip, 'Center').click();
+  await expect(table.locator('th').last()).toHaveCSS('text-align', 'center');
+  await button(strip, 'Delete column').click();
+  await expect(table.locator('th')).toHaveCount(2);
+  await table.locator('tr').nth(2).locator('td').first().click({ button: 'right' });
+  const menu = page.locator('[data-context-menu-kind="docs-editor"]');
+  await expect(menu.getByRole('menuitem', { name: 'Delete row' })).toBeVisible();
+  await expect(menu).toHaveAttribute('data-floating-presence', 'open');
+  await expect(menu).toHaveCSS('opacity', '1');
+  await expect(table.locator('tr').nth(2).locator('td').first()).toHaveClass(/docs-menu-cell/);
+  await shot('table-menu');
+  await menu.getByRole('menuitem', { name: 'Delete row' }).click();
+  await expect(table.locator('tr')).toHaveCount(3);
+  await table.locator('td').last().click();
+  await page.keyboard.press('Tab');
+  await expect(table.locator('tr')).toHaveCount(4);
+  await page.keyboard.type('West');
+  await expect(table.locator('tr').last()).toContainText('West');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 790 });
+  await expect(button(strip, 'Insert row below')).toBeInViewport();
+  await shot('compact');
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await body.locator('pre code').click();
+  await body
+    .locator('pre code')
+    .evaluate((el) => globalThis.getSelection().collapse(el.firstChild, el.textContent.length));
+  await page.keyboard.type(';');
+  await saved(page);
+  await documentAction(page, 'Markdown');
+  const markup = await source.inputValue();
+  assert.ok(
+    markup.includes('title="demo"') &&
+      markup.includes('let x = 1;') &&
+      markup.includes('South \\| East') &&
+      markup.includes('`42`') &&
+      markup.includes('Team **brief** and [documentation](https://example.org).'),
+    markup,
+  );
+  await visual();
+  await expect(table.locator('td').last()).toHaveCSS('text-align', 'right');
+  await expect(table).toContainText('South | East');
+  result.checks.push(
+    'List exit, fenced code and metadata, selection marks and shortcuts, GFM table structure, alignment and Markdown round-trip',
+  );
+  await saved(page);
+  const events = await page.evaluateHandle(() => {
+    const log = [];
+    const root = globalThis.document.querySelector('.docs-page');
+    const observer = new globalThis.MutationObserver((ms) => {
+      for (const m of ms)
+        if (m.target.matches?.('.docs-row') && m.attributeName === 'disabled') log.push('disabled');
+        else if (m.target.matches?.('.docs-status') && m.target.textContent !== 'Saved') log.push(m.target.textContent);
+    });
+    observer.observe(root, { attributes: true, childList: true, subtree: true });
+    let frame;
+    const sample = () => {
+      if (!root.querySelector('.docs-format') || !root.querySelector('.docs-body .ProseMirror h1'))
+        log.push('empty frame');
+      frame = globalThis.requestAnimationFrame(sample);
+    };
+    sample();
+    return { log, observer, stop: () => globalThis.cancelAnimationFrame(frame) };
+  });
+  const row = page.locator('.docs-row').filter({ hasText: 'Original' });
+  const identity = await row.elementHandle();
+  const before = await row.boundingBox();
+  await row.click();
+  await expect(body.locator('h1')).toHaveText('Original');
+  await expect(strip).toBeVisible();
+  await expect(page.locator('.docs-status')).toHaveText('Saved');
+  assert.deepEqual(
+    await events.evaluate(({ log, observer, stop }) => {
+      stop();
+      observer.disconnect();
+      return log;
+    }),
+    [],
+  );
+  assert.ok(await identity.evaluate((el) => el.isConnected));
+  assert.deepEqual(await row.boundingBox(), before);
+  await page.locator('.docs-row').filter({ hasText: 'Quarterly review' }).click();
+  await expect(table).toContainText('West');
+  await expect(body.locator('pre')).toContainText('let x = 1;');
+  result.checks.push(
+    'Switching between documents keeps document rows mounted and stable without transient disabled state',
+  );
+  await documentAction(page, 'Markdown');
+  const uneven = '| A | B |\n| --- | --- |\n| x | y | z |\n| q |';
+  await source.fill(uneven);
+  await saved(page);
+  await visual();
+  await table.locator('td').last().click();
+  await documentAction(page, 'Markdown');
+  await expect(source).toHaveValue(uneven);
+  const pair =
+    '| Alpha | Price |\n| --- | --- |\n| A | 10 |\n\n| Beta | Price |\n| --- | --- |\n| B | [Link](https://example.org) |';
+  await source.fill(pair);
+  await saved(page);
+  await visual();
+  await table.first().locator('td').first().click();
+  await table.last().locator('a').click({ button: 'right' });
+  await expect(table.last().locator('.docs-menu-cell')).toHaveText('Link');
+  await expect(menu.getByRole('menuitem', { name: 'Delete row' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Insert column right' }).click();
+  await expect(table.last().locator('th')).toHaveCount(3);
+  await expect(table.first().locator('th')).toHaveCount(2);
+  await expect(table.locator('.docs-menu-cell')).toHaveCount(0);
+  await saved(page);
+  result.checks.push('Ragged GFM source preservation and precise context actions across two tables');
+  await imageFlow(page);
+  await page.context().close();
+}
 async function writingContext() {
   const page = await signIn();
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -3212,6 +3509,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await editorFlow();
   await writingContext();
   await writingTouch();
   await writingDesk();
@@ -3254,6 +3552,7 @@ try {
   const input = side.locator('textarea');
   await expect(toolbar).toBeVisible();
   await a.screenshot({ path: path.join(reports, 'selection.png') });
+  await button(toolbar, 'Writing tools').click();
   await button(toolbar, 'Polish').click();
   await expect(input).toHaveValue(/Polish/);
   await expect(side.locator('.docs-passage')).toHaveText('original');
@@ -3515,6 +3814,7 @@ try {
   await source.fill('First draft.\n\nMiddle stays.\n\nLast draft.');
   await saved(a);
   await source.evaluate((node) => node.setSelectionRange(0, 5));
+  await button(toolbar, 'Writing tools').click();
   await button(toolbar, 'Translate').click();
   await expect(input).toHaveValue(/Translate into/);
   await expect(side.locator('.docs-passage')).toHaveText('First');

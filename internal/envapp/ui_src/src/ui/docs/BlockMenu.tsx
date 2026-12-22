@@ -180,7 +180,7 @@ export function BlockMenu(props: {
               const buttons = Array.from(e.currentTarget.querySelectorAll('button'));
               const index = buttons.indexOf(e.target);
               e.preventDefault();
-              buttons[index + buttons.length + (e.key === 'ArrowLeft' ? -1 : 1)]?.focus();
+              buttons[(index + buttons.length + (e.key === 'ArrowLeft' ? -1 : 1)) % buttons.length]?.focus();
             }}
           >
             <For each={styles}>

@@ -145,6 +145,7 @@ export function createDocsWorkspace(options: {
   // A new draft can follow typing past its first autosave, until explicitly named.
   let followHeading = false;
   function display(snapshot?: Snapshot) {
+    cancelOpen();
     followHeading = !snapshot?.title;
     stopTimer();
     sequence++;
@@ -345,6 +346,7 @@ export function createDocsWorkspace(options: {
   }
   function update(patch: Partial<Content>, structural = false, richHeading?: () => string) {
     if (!editable()) return;
+    cancelOpen();
     if (structural) {
       barrier++;
       publishing = true;
@@ -366,6 +368,7 @@ export function createDocsWorkspace(options: {
     schedule();
   }
   function compose(value: boolean) {
+    if (value) cancelOpen();
     setComposing(value);
     if (value) stopTimer();
     else {
@@ -442,6 +445,7 @@ export function createDocsWorkspace(options: {
       (!copy && dirty())
     )
       return false;
+    cancelOpen();
     setBusy(true);
     sequence++;
     setFailure(undefined);
@@ -708,7 +712,37 @@ export function createDocsWorkspace(options: {
     if (!editable() || head()?.id !== id || dirty() || remote()) return Promise.resolve(false);
     return navigate(() => request('/' + id + '/joint', 'PUT', { id: review, selected }, lifetime.signal));
   }
-  const open = (id: string) => navigate(() => request('/' + id, 'GET', undefined, lifetime.signal));
+  // Reads leave the current surface live. Only a write takes the exclusive
+  // busy lock. A newer choice, a local edit or a change of session wins.
+  let opening: AbortController | undefined;
+  function cancelOpen() {
+    opening?.abort();
+    opening = undefined;
+  }
+  async function open(id: string) {
+    cancelOpen();
+    const read = (opening = new AbortController());
+    const valid = () =>
+      opening === read && current() && !busy() && !composing() && !gridTask() && !remote() && !dirty();
+    try {
+      if (!(await flush()) || !valid()) return false;
+      const next = await request<Snapshot>('/' + id, 'GET', undefined, read.signal);
+      if (!valid() || next.id !== id) return false;
+      batch(() => {
+        display(next);
+        remember(next);
+      });
+      return true;
+    } catch (error) {
+      if (valid()) {
+        setFailure(denied(error) ? 'missing' : 'failed');
+        void refresh();
+      }
+      return false;
+    } finally {
+      if (opening === read) opening = undefined;
+    }
+  }
   const join = (code: string) => navigate(() => request('/join', 'POST', { code }, lifetime.signal));
   const unload = (e: BeforeUnloadEvent) => {
     if (dirty() || saving()) {
@@ -718,6 +752,7 @@ export function createDocsWorkspace(options: {
   };
   window.addEventListener('beforeunload', unload);
   onCleanup(() => {
+    cancelOpen();
     lifetime.abort();
     stopTimer();
     window.removeEventListener('beforeunload', unload);
@@ -785,6 +820,7 @@ export function createDocsWorkspace(options: {
   createEffect(
     on(options.ready, (ready) => {
       if (!ready) {
+        cancelOpen();
         stopTimer();
         resumeAfterValidation = dirty();
       } else if (dirty() && !options.visible()) void refresh();
@@ -838,6 +874,7 @@ export function createDocsWorkspace(options: {
     update,
     flush,
     open,
+    cancelOpen,
     join,
     create,
     proposalID,

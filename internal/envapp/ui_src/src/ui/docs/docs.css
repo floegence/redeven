@@ -449,9 +449,24 @@
 }
 .docs-body pre {
   white-space: pre-wrap;
+  line-height: 1.62;
+  border: 1px solid var(--floe-line);
+  position: relative;
   tab-size: 2;
 }
+.docs-body pre[data-language]::before {
+  content: attr(data-language);
+  display: block;
+  font: 500 12px/1.7 var(--font-mono, monospace);
+  color: var(--docs-quiet);
+  margin-bottom: 6px;
+}
+.docs-body pre code {
+  padding: 0;
+  background: transparent;
+}
 .docs-body code {
+  font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.9em;
   padding: 0.15em 0.25em;
   border-radius: 4px;
@@ -468,7 +483,7 @@
   table-layout: auto;
 }
 .docs-body :is(td, th) {
-  border: 1px solid var(--floe-line);
+  border: 1px solid color-mix(in srgb, var(--foreground) 26%, var(--background));
   padding: 4px 9px;
   min-width: 4ch;
 }
@@ -488,10 +503,18 @@
     overscroll-behavior-x: contain;
   }
   .docs-body tbody {
+    display: table;
     width: 100%;
   }
 }
-.docs-body th,
+.docs-body th {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+}
+.docs-body :is(td, th).docs-menu-cell,
+.docs-body .ProseMirror-focused :is(td, th).docs-current-cell {
+  box-shadow: inset 0 0 0 1.5px var(--floe-accent-ink);
+}
 .docs-body .selectedCell {
   background: var(--floe-state-selected);
 }
@@ -499,6 +522,54 @@
   max-width: 100%;
   max-height: 42vh;
   object-fit: contain;
+  border-radius: 5px;
+}
+.docs-body [contenteditable='true'] img[alt]:not(.ProseMirror-separator) {
+  cursor: grab;
+}
+.docs-body img.ProseMirror-selectednode {
+  outline: 2px solid var(--floe-accent-ink);
+  outline-offset: 2px;
+}
+.docs-sheet:has([data-moving-image]) .docs-block-anchor {
+  visibility: hidden;
+}
+.docs-image-guide {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 4px;
+  background: var(--floe-accent-ink);
+  box-shadow: 0 0 0 2px var(--background);
+}
+.docs-image-guide:not([data-inline])::before,
+.docs-image-guide:not([data-inline])::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  translate: -50% -50%;
+  width: 7px;
+  height: 7px;
+  background: inherit;
+  border-radius: 50%;
+}
+.docs-image-guide:not([data-inline])::after {
+  left: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-image-guide {
+    transition: transform 75ms var(--desk-ease);
+  }
+  .docs-body img {
+    transition:
+      outline-color 140ms ease,
+      opacity 140ms ease;
+  }
+  .docs-body [data-moving-image] img.ProseMirror-selectednode {
+    opacity: 0.55;
+  }
 }
 .docs-image-ref {
   background: var(--muted);
@@ -661,7 +732,6 @@
 }
 .docs-redi header > svg,
 .docs-working,
-.docs-selection button:first-child,
 .docs-ideas svg {
   color: var(--floe-accent-ink);
 }
@@ -1072,7 +1142,34 @@
 }
 .docs-selection button {
   flex: none;
+  min-width: 32px;
+  padding: 5px 7px;
   white-space: nowrap;
+  color: var(--foreground);
+}
+.docs-selection hr {
+  height: 17px;
+  width: 1px;
+  margin-inline: 3px;
+  border: none;
+  background: var(--floe-line);
+}
+.docs-selection .docs-writing-toggle {
+  padding-inline: 2px;
+  min-width: 20px;
+  margin-left: -3px;
+}
+.docs-selection button:is([aria-pressed='true'], [aria-expanded='true']) {
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+.docs-selection button[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-writing-toggle svg {
+    transition: rotate 145ms var(--desk-ease);
+  }
 }
 .docs-review,
 .docs-changes {
@@ -2243,6 +2340,7 @@
   justify-content: center;
 }
 .docs-scroll {
+  scrollbar-gutter: stable both-edges;
   scroll-padding-top: 55px;
 }
 .docs-scroll .docs-body {

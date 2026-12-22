@@ -3,7 +3,7 @@ type: Product Architecture
 title: Docs editing, sharing and Redi suggestions
 tags: [documents, activity, permissions, storage, redi]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Default private. GET `/library` lists visible items, folders, roles and unread c
 ## Editing and synchronization
 
 UUID, 240-character title, 512 KiB Markdown. While editing untitled text, follow the first nonempty top-level heading across autosaves. Manual naming or reopening a saved name ends tracking. Clearing the name re-enables it on the next edit. Never rename on read. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.
+
+CommonMark and GFM are the interchange contract. Parse typed fences on Enter, retain code info strings, and lift empty items one level. Alt+F10 focuses selection formatting, copy, comment and Redi actions. Table controls share the format strip and context menu. Preserve the header, one body row and column alignment. Position image drops and their guide from the same boundary. Keep transient controls out of Markdown. File reads leave editing live. Superseding choices and continued editing cancel pending navigation.
 
 Hover, tap or press Alt+F9 for the enclosing top-level block. Keep controls outside Milkdown. Right-click or Shift+F10 shows available passage, link, clipboard, formatting and history commands. Focus the menu for pointer entry and the first command for keyboard entry. Escape returns to the editor. Discard stale targets on document changes. Run edits through undo history. Keep comment drafts bound to their quote or thread across tab switches. Side panels retain reading width through reversible transitions. Inert hidden panes release focus. Respect reduced motion.
 

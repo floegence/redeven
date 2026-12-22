@@ -621,6 +621,7 @@ export function DocsLibrary(
   // A restored document starts in the library on narrow screens. Once the
   // user enters the editor, keep it visible across a window resize.
   const enterDetail = () => {
+    w.cancelOpen();
     if (w.head()) setDetail(true);
   };
   const toggleLibrary = () => {
@@ -708,6 +709,7 @@ export function DocsLibrary(
       }
     };
     if (id === w.head()?.id) {
+      w.cancelOpen();
       if (!w.head()?.archived) void w.organize(id, { visit: true });
       showHit();
       return;
@@ -1130,6 +1132,7 @@ export function DocsLibrary(
         data-grid={!!w.head()?.spreadsheet || !!w.head()?.dashboard}
         onPointerDown={enterDetail}
         onFocusIn={enterDetail}
+        onKeyDown={w.cancelOpen}
       >
         <Show
           when={w.head()}
@@ -1227,9 +1230,9 @@ export function DocsLibrary(
                 </Show>
                 <SelectionTools
                   t={t}
-                  enabled={
-                    props.visible && (canAsk() || !!discussion.canPost()) && !w.composing() && !w.remote() && !panel()
-                  }
+                  surface={surface()}
+                  editable={w.editable()}
+                  enabled={props.visible && !w.composing() && !w.remote() && !panel() && !covered()}
                   redi={canAsk()}
                   comment={discussion.canPost() ? () => void discussion.start() : undefined}
                   open={(key) => void startWriting('selection', key)}
@@ -1325,7 +1328,15 @@ export function DocsLibrary(
           )}
         </Show>
       </main>
-      <div ref={rail} class="docs-rail" inert={!rightOpen()}>
+      <div
+        ref={rail}
+        class="docs-rail"
+        inert={!rightOpen()}
+        onPointerDown={w.cancelOpen}
+        onKeyDown={w.cancelOpen}
+        onFocusIn={w.cancelOpen}
+        onInput={w.cancelOpen}
+      >
         <Show when={showDiscussion() && !sidebar() && w.head() && !w.head()?.archived}>
           <Discussions
             w={w}
