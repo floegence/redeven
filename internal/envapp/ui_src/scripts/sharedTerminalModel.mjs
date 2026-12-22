@@ -641,7 +641,22 @@ print('STATUS-RECEIVED')`;
     await savedScreen.waitFor({ state: 'visible', timeout: 8000 });
     assert.equal(await savedScreen.textContent(), color.screen.join('\n'));
     assert.equal(await captured.locator('[data-screen-note]').count(), 0);
-    await savedScreen.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    // Reading the DOM alone can pass while a disclosure clips the bottom.
+    await savedScreen.scrollIntoViewIfNeeded();
+    await until('visible prompt and footer in the recorded frame', () => savedScreen.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+      const text = node.firstChild;
+      if (!text || text.nodeType !== text.TEXT_NODE) return false;
+      return ['>', 'STATUS-FOOTER'].every((value) => {
+        const offset = text.textContent.lastIndexOf(value);
+        if (offset < 0) return false;
+        const range = node.ownerDocument.createRange();
+        range.setStart(text, offset);
+        range.setEnd(text, offset + value.length);
+        const box = range.getBoundingClientRect();
+        return box.width > 0 && node.contains(node.ownerDocument.elementFromPoint(box.x + 1, box.y + box.height / 2));
+      });
+    }));
     await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'color-frame.png') });
     report.checks.push('reopened Activity matches every original offline color-screen row after the live shell has moved on');
     await disclosure.click({ timeout: 5000 });

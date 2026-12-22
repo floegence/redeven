@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi terminal activity presentation
 tags: [ai, flower, terminal, presentation]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ Fit the existing grid in a mirror. Recheck owner, turn, instance and revision af
 
 Mark shared terminals in the header and sidebar. Distinguish active, shared between turns, unavailable this turn, stopped and in use elsewhere. Stop revokes access immediately. Keep linked shells navigable. Offer explicit re-sharing or transfer to a linked conversation when available. Recheck each shell on the next ordinary message from any client. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
 
-On disclosure load confirmed frame or exact Redi input by thread/turn/run/call. Preserve physical rows and structured results. Link only that catalog session. Human keys stay on terminal stream. Echoed output may be shared. The following rules govern command tools.
+On disclosure load confirmed frame or exact Redi input by thread/turn/run/call. Preserve physical rows and structured results. Label partial observations with the recorded row range, including legacy truncation. Distinguish history page length from live height. Report reduced styling and omitted graphics separately. Never fill gaps from a newer frame. Link only that catalog session. Human keys stay on terminal stream. Echoed output may be shared. The following rules govern command tools.
 
 ## Terminal facts
 

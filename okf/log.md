@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Preserve [terminal text and frozen frame coverage](ai/terminal-tool-runtime.md#shared-interactive-shells) across dense styles. Label incomplete [Activity observations](ui/flower-terminal-activity.md#shared-shell-controls).
 - Keep [followed Redi answers](ui/flower-follow.md) steady across cold opens, Markdown contractions and progress lane exits during automatic folds.
 
 ## 2026-12-21

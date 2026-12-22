@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -29,7 +29,9 @@ Idle submission binds terminal, project and requested access to the request iden
 
 A [conversation share](../../internal/ai/shared_terminal_start.go) records consent in memory for one owner, project, thread and live shell instance. Creation or explicit sharing establishes it. On a fresh interactive message, recheck each shell against current permissions and the consent revision before issuing a new turn grant. Carry no input handle, observation or history permission forward. A failed check affects only that shell. Links and old messages never recreate consent. Retry, fork, automation and resume cannot inherit it. Stop, transfer, deletion, shell loss and shutdown retire the association. Refuse transfer over active or pending use.
 
-Ordinary shells and registered group agents support shared input. Exclude container exec and other program sessions. People and Redi may type into the same PTY, even mid-line or in full-screen programs. Each input and optional Enter form one write. Output, focus and typing do not revoke access. The model checks the live screen, accounts for concurrent edits and observes effects before acting further. A complete live observation without omitted graphics grants one attempt on that instance. A timeout implies no completion. Success confirms PTY delivery only. Never replay uncertain input.
+Ordinary shells and registered group agents support shared input. Exclude container exec and other program sessions. People and Redi may type into the same PTY, even mid-line or in full-screen programs. Each input and optional Enter form one write. Output, focus and typing do not revoke access. The model checks the live screen, accounts for concurrent edits and observes effects before acting further. A timeout implies no completion. Success confirms PTY delivery only. Never replay uncertain input.
+
+[Screen projection](../../internal/ai/shared_terminal_screen.go) budgets escaped text before styling. Keep physical rows and cursor coordinates. Use a palette and spans or contiguous RGB values. Report text coverage and style fidelity separately. On overflow prefer the cursor and footer. Hold one frozen frame per grant for exact zero-based row reads with the same tool. Follow `screen_ref` and `next_row` until complete. A fresh observation replaces the review. Only full lossless coverage of a live frame without omitted graphics permits one input attempt. Recheck the sequence on page completion. History, incomplete reads and stale pages cannot authorize input.
 
 Stop or exit revokes access and outstanding references. Report the latest [change](../../internal/ai/shared_terminal_changes.go) per terminal this turn (up to 128) as `closed`, `sharing_stopped` or `shared_again`. Hide exits after Stop. Regrant excludes history. Refresh via Floret pause and release only for access changes, preserving questions, approvals and other holds. Never infer outcomes or substitute targets.
 
