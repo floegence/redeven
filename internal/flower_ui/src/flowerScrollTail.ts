@@ -42,7 +42,7 @@ export type FlowerScrollTailController = Readonly<{
   finishDisclosure: (title: HTMLElement) => void;
   releaseDisclosure: (title: HTMLElement) => void;
   userInterruptionRevision: () => number;
-  deferReturn: () => PendingReturn;
+  deferReturn: (options?: FlowerTailScrollOptions) => PendingReturn;
   startFollowing: () => void;
   stopFollowing: () => void;
   onScroll: () => 'before' | 'after' | 'following' | undefined;
@@ -123,7 +123,7 @@ export function createFlowerScrollTailController(
     // range without first letting the browser clamp to a partial result.
     if (retainedTail && retainedTail.content !== content) releaseTailExtent();
     const minimum = retainedTail?.minimum ?? content.style.minBlockSize;
-    const height = content.getBoundingClientRect().height;
+    const height = content.getBoundingClientRect().height / (content.currentCSSZoom || 1);
     if (!height) return;
     content.style.minBlockSize = height + 'px';
     retainedTail = { content, minimum, retry };
@@ -180,6 +180,8 @@ export function createFlowerScrollTailController(
   type Gesture = {
     target: Element;
     pointerID?: number;
+    mouse?: boolean;
+    awaitingDrag?: boolean;
     key?: string;
     latest: boolean;
     activated: boolean;
@@ -449,10 +451,22 @@ export function createFlowerScrollTailController(
   // wheel can explain, allowing for rounding to a native pixel.
   const nativeTravel = (from: number, previousEdge: number, top: number, edge: number, direction: number, upwardPixels?: number) => {
     if (top > from) return direction >= 0 ? top - from : 0;
-    if (direction > 0 || top === from || top >= edge) return 0;
-    const delta = top - Math.min(from, edge);
-    // On stable content native momentum may exceed the current wheel delta.
-    if (upwardPixels !== undefined && (publicationPending || edge < previousEdge) && -delta > upwardPixels + 1) return 0;
+    if (direction > 0 || top === from) return 0;
+    // scrollHeight and clientHeight round independently. A native limit of
+    // 659.5 and a half-pixel move away from 660 can report identical metrics.
+    // In that one-pixel band ask the browser if the old offset is reachable.
+    // Restore real input synchronously, before any paint or scroll event.
+    let reachable = Math.min(from, edge);
+    if (node && typeof node.scrollTo === 'function' && Math.abs(edge - top) < 1) {
+      node.scrollTo({ top: from, behavior: 'instant' });
+      reachable = node.scrollTop;
+      if (reachable !== top) node.scrollTo({ top, behavior: 'instant' });
+    }
+    if (top >= reachable) return 0;
+    const delta = top - reachable;
+    // A subpixel wheel alone cannot explain a whole range being removed
+    // and restored between samples. Preserve momentum on stable content.
+    if (upwardPixels !== undefined && (publicationPending || edge < previousEdge || upwardPixels < 1) && -delta > upwardPixels + 1) return 0;
     return delta;
   };
   const acceptNativeReadingScroll = (scrollTop: number) => {
@@ -635,7 +649,12 @@ export function createFlowerScrollTailController(
       }
     }
     if (options.preparing?.()) { clearAutomaticFold(); setReadingTailSpace(0); }
-    if (gesture() && !gesture()!.target.isConnected) finishGesture();
+    const press = gesture();
+    if (press && !press.target.isConnected) finishGesture();
+    // A mouse release outside this document may not deliver pointerup or
+    // click. The browser still clears :active. Keep the normal click frame,
+    // but never wait indefinitely on a possible scrollbar drag.
+    else if (press?.mouse && !releaseFrame && !press.target.matches(':active')) scheduleGestureRelease();
     const held = disclosureHold();
     if (held && (!target.contains(held.title) || !held.title.isConnected)) releaseHold();
     else if (held && !gesture() && followingLatest() && !awaitingReturn() && canResume()) {
@@ -988,7 +1007,11 @@ export function createFlowerScrollTailController(
     const selection = node?.ownerDocument?.getSelection() ?? null;
     return hasSelectedRange(selection) && (node?.contains(selection.anchorNode) || node?.contains(selection.focusNode));
   };
-  const deferReturn = () => {
+  const deferReturn = (motion?: FlowerTailScrollOptions) => {
+    // Keyboard activation may leave an earlier selection in the transcript.
+    // Explicit Send supersedes that selection. A later selection still owns
+    // the normal selectionchange interruption while the tail is loading.
+    if (motion?.send && hasTranscriptSelection()) node?.ownerDocument.getSelection()?.removeAllRanges();
     setHold(undefined);
     downwardInspection = undefined;
     cancelScheduledScroll();
@@ -1054,7 +1077,11 @@ export function createFlowerScrollTailController(
     // Native input can also have moved the viewport before wheel dispatch.
     // A pointer down on the viewport may be a scrollbar drag or just a
     // click on empty space. Wait for travel before changing the destination.
-    const pending = direction === 0 || wheelPixels !== undefined && !pendingHistoryWheel && followingLatest()
+    // Touch jitter and navigation keys consumed by a containing surface can
+    // produce input without moving this viewport. Give their native default
+    // action the same chance to prove travel as a wheel event.
+    const requestsHistory = direction < 0 && inputTop <= 0 && options.canReadBefore?.();
+    const pending = direction === 0 || !requestsHistory && !pendingHistoryWheel && followingLatest()
       && (awaitingReturn() || (direction > 0 ? !!disclosureHold() : measured || distanceToLatest() <= 1))
       && !nativeTravel(knownScrollTop, knownScrollHeight - knownViewportHeight, inputTop, height - viewportHeight, direction, wheelPixels);
     // Repeated non-scrolling deltas must not extend the same pause forever.
@@ -1081,7 +1108,7 @@ export function createFlowerScrollTailController(
     scrollIntentFrame = options.requestAnimationFrame(() => {
       scrollIntentFrame = options.requestAnimationFrame(timestamp => {
         scrollIntentFrame = 0;
-        const draggingScrollbar = gesture()?.target === node && gesture()?.pointerID !== undefined;
+        const draggingScrollbar = userScroll?.direction === 0 && gesture()?.target === node && gesture()?.pointerID !== undefined;
         if (node && userScroll?.pending) acceptNativeReadingScroll(node.scrollTop);
         if (!userScroll?.moved && !draggingScrollbar) {
           const deferred = userScroll?.pending && followingLatest();
@@ -1151,7 +1178,7 @@ export function createFlowerScrollTailController(
     if (closing) setReadingTailSpace(0);
     trackInteraction();
   };
-  const beginGesture = (target: Element, identity: { pointerID?: number; key?: string }) => {
+  const beginGesture = (target: Element, identity: { pointerID?: number; mouse?: boolean; key?: string }) => {
     if (gesture()) finishGesture();
     clearHistoryWheel();
     const latest = Boolean(target.closest('[data-flower-scroll-to-latest]'));
@@ -1164,8 +1191,14 @@ export function createFlowerScrollTailController(
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary || !(event.target instanceof Element)) return;
     touchY = event.pointerType === 'touch' ? event.clientY : undefined;
-    beginGesture(event.target, { pointerID: event.pointerId });
-    if (event.target === node && event.pointerType !== 'touch') startUserScroll(0);
+    beginGesture(event.target, { pointerID: event.pointerId, mouse: event.pointerType === 'mouse' });
+    if (event.target === node && event.pointerType !== 'touch') {
+      // Blank transcript padding is not the scrollbar. A stationary press
+      // there cannot explain a temporary clamp during layout measurement.
+      const press = gesture()!;
+      press.awaitingDrag = event.offsetX >= 0 && event.offsetX < node.clientWidth;
+      if (!press.awaitingDrag) startUserScroll(0);
+    }
   };
   const onTouchMove = (event: TouchEvent) => {
     clearHistoryWheel();
@@ -1407,6 +1440,12 @@ export function createFlowerScrollTailController(
     const document = globalThis.document;
     const window = document.defaultView!;
     presentationHidden = document.hidden;
+    const onDrag = (event: PointerEvent) => {
+      const press = gesture();
+      if (!press?.awaitingDrag || press.pointerID !== event.pointerId || !(event.buttons & 1)) return;
+      press.awaitingDrag = false;
+      startUserScroll(0);
+    };
     const onRelease = (event: PointerEvent) => {
       if (gesture()?.pointerID === event.pointerId) scheduleGestureRelease();
     };
@@ -1450,6 +1489,7 @@ export function createFlowerScrollTailController(
       if (!clipped && (userScroll?.moved || historyWheelTimestamp === undefined)) clearHistoryWheel();
       endUserScroll();
     };
+    node.addEventListener('pointermove', onDrag, true);
     document.addEventListener('pointerup', onRelease, true);
     document.addEventListener('pointercancel', onRelease, true);
     document.addEventListener('keyup', onKeyUp, true);
@@ -1503,6 +1543,7 @@ export function createFlowerScrollTailController(
     disconnect = () => {
       disclosureViewports.delete(boundNode);
       disconnected = true;
+      boundNode.removeEventListener('pointermove', onDrag, true);
       document.removeEventListener('pointerup', onRelease, true);
       document.removeEventListener('pointercancel', onRelease, true);
       document.removeEventListener('keyup', onKeyUp, true);

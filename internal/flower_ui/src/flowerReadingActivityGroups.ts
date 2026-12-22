@@ -132,6 +132,7 @@ type ReadingCalls = {
   document: ReturnType<typeof createFlowerReadingDocument>; generation: number; execution: ReadingExecution; leaf: string;
   owners: Map<string, string>; sizes: Map<string, number>; headings: Map<string, ReadingHeading>;
   placed: Set<string>; turnHeading?: ReadingHeading; entries: readonly FlowerTimelineEntry[];
+  confirmed?: { group: string; count: number; failures: number; heading: ReadingHeading };
 };
 
 // A page owns positions. Observations update the same occurrence, or extend the
@@ -153,7 +154,9 @@ export function reconcileReadingCalls(document: ReadingCalls['document'], thread
       headings.set(id, publishedHeading({ ...tool, item_id: id }));
     }
   };
+  let last: ReadingNode | undefined;
   for (const row of process ? document.rows(process.key) : []) {
+    if (row.item?.kind !== 'thinking' && !blankAssistant(row) && (!row.compaction || showCompaction(row.compaction))) last = row;
     if (!matches(row)) continue;
     if (row.tool) published(row.key.id, row.key.id, row.tool);
     if (row.key.kind !== 'sequence') continue;
@@ -163,6 +166,25 @@ export function reconcileReadingCalls(document: ReadingCalls['document'], thread
     for (const member of document.rows(row.key)) {
       if (member.tool && matches(member)) published(row.key.id, member.key.id, member.tool);
     }
+  }
+  const rootLeaf = document.tailLeaf(readingRoot);
+  const leaf = (process && document.tailLeaf(process.key)) ?? rootLeaf ?? '';
+  const atTail = !document.hasMore(readingRoot, 'after') && (!process || !document.hasMore(process.key, 'after'));
+  const aligned = Boolean(observed && observed === leaf && leaf === rootLeaf);
+  const turn = document.turn(readingRoot, execution.turn_id);
+  const settled = turn?.run_id === execution.run_id && turn.outcome;
+  const placed = new Set<string>();
+  const group = !settled && atTail && last?.key.kind === 'sequence' && matches(last) ? last : undefined;
+  const proof = previous?.confirmed;
+  const retained = proof && group && proof.group === group.key.id && proof.count === group.tool_count
+    && proof.failures === (group.failure_count ?? 0) ? proof : undefined;
+  if (retained) {
+    const { heading } = retained;
+    // A delayed live or page copy can reappear after both were absent.
+    // Retain the proof of ownership alongside the settled title.
+    if (!owners.has(heading.id)) owners.set(heading.id, retained.group);
+    const current = headings.get(heading.id);
+    if (!current || headingActive(current)) headings.set(heading.id, heading);
   }
   // Retain only proven overlaps still in the bounded live window. Never load a
   // folded group or infer identity from the number of tools in it.
@@ -177,33 +199,51 @@ export function reconcileReadingCalls(document: ReadingCalls['document'], thread
     const last = previous?.headings.get(id), current = headings.get(id);
     if (last && !headingActive(last) && (!current || headingActive(current))) headings.set(id, last);
   }
-  const rootLeaf = document.tailLeaf(readingRoot);
-  const leaf = (process && document.tailLeaf(process.key)) ?? rootLeaf ?? '';
-  const atTail = !document.hasMore(readingRoot, 'after') && (!process || !document.hasMore(process.key, 'after'));
-  const aligned = Boolean(observed && observed === leaf && leaf === rootLeaf);
-  const turn = document.turn(readingRoot, execution.turn_id);
-  const settled = turn?.run_id === execution.run_id && turn.outcome;
-  const placed = new Set<string>();
   let turnHeading: ReadingHeading | undefined;
+  const offer = (heading: ReadingHeading) => {
+    const earlier = heading.tool?.ended_at_unix_ms, lastEnd = turnHeading?.tool?.ended_at_unix_ms;
+    if (!turnHeading || headingActive(heading) || !headingActive(turnHeading) && !(earlier && lastEnd && earlier < lastEnd)) turnHeading = heading;
+  };
+  if (retained) offer(retained.heading);
   let waiting = false;
   const visible = entries.filter(entry => {
     if (!belongs(entry)) return true;
     const { id, canonical_ordinal } = entry.message;
-    if (!headings.has(id)) return !waiting;
-    if (settled || owners.has(id)) return false;
+    const heading = headings.get(id);
+    if (!heading) return !waiting;
+    if (settled) return false;
+    if (owners.has(id)) {
+      // Row ownership prevents duplicate calls. It does not retire a still
+      // observed title when a page stops sending the group's preview.
+      if (aligned && group && owners.get(id) === group.key.id && canonical_ordinal) offer(heading);
+      return false;
+    }
     const mounted = previous?.leaf === leaf && previous.placed.has(id);
     if (!atTail || !aligned && !mounted) waiting = true;
     if (waiting) return false;
     // A committed live tool can describe its turn even if its member is on an
     // unloaded page. Its ordinal precludes adding another row at the end.
     if (canonical_ordinal && aligned) {
-      turnHeading = headings.get(id);
+      offer(heading);
       return false;
     }
     placed.add(id);
     return true;
   });
-  return { document, generation, execution: { turn_id: execution.turn_id, run_id: execution.run_id }, leaf, owners, sizes, headings, placed, turnHeading, entries: visible };
+  // A non-rendered trailing node may remove the server preview between
+  // calls. Carry only an explicitly settled title in the same unchanged
+  // tail group. Never extend an unconfirmed spinner or open members to guess.
+  let confirmed: ReadingCalls['confirmed'];
+  if (group?.tool_count && !placed.size && !(turnHeading && headingActive(turnHeading))) {
+    const preview = group.sequence_previews?.[0];
+    const heading = preview ? publishedHeading(preview, headings.get(preview.item_id)) : turnHeading;
+    const failures = group.failure_count ?? 0;
+    if (heading && (preview || owners.get(heading.id) === group.key.id)
+      && (heading.tool?.status === 'success' || heading.tool?.status === 'error')) {
+      confirmed = { group: group.key.id, count: group.tool_count, failures, heading };
+    }
+  }
+  return { document, generation, execution: { turn_id: execution.turn_id, run_id: execution.run_id }, leaf, owners, sizes, headings, placed, turnHeading, confirmed, entries: visible };
 }
 
 export function readingDraftCalls(rows: readonly ReadingDisplayNode[]) {

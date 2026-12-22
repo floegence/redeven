@@ -147,7 +147,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   const collapsed = new Set<string>();
   const disclosures = new Map<string, Disclosure>();
   const choices = (): ReadingChoices => ({ expanded: [...disclosures].filter(([, value]) => value.source === 'manual').map(([id, value]) => [id, value.parent]), collapsed: [...collapsed] });
-  let navigation: AbortController | undefined;
+  let navigation: { control: AbortController; returning?: () => boolean } | undefined;
   let refreshing: AbortController | undefined;
   let offscreenRows: (() => ReadonlyMap<string, number>) | undefined;
   if (retained?.threadID === threadID) {
@@ -159,9 +159,20 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     for (const [id, value] of retained.disclosures) disclosures.set(id, value);
   }
   function cancelRefresh() { refreshing?.abort(); refreshing = undefined; }
-  function interruptNavigation() { navigation?.abort(); navigation = undefined; cancelRefresh(); }
+  function interruptNavigation() { navigation?.control.abort(); navigation = undefined; cancelRefresh(); }
+  function cancelPage(list: Siblings) {
+    list.pending?.controller.abort();
+    list.pending = undefined;
+  }
+  function changeWindow() {
+    // Composer contraction can move an old page boundary into the prefetch
+    // margin during Send. Local reads and disclosure changes are allowed to
+    // update that window, but cannot supersede an explicit return to latest.
+    if (navigation?.returning?.()) cancelRefresh();
+    else interruptNavigation();
+  }
   function releaseNavigation(control: AbortController) {
-    if (navigation !== control) return;
+    if (navigation?.control !== control) return;
     navigation = undefined;
     if (!disposed) changed();
   }
@@ -265,7 +276,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     if (list.pending) return list.pending.promise;
     const boundary = list[direction];
     if (list.initialized && !boundary) return Promise.resolve();
-    interruptNavigation();
+    changeWindow();
     const request: ReadingRequest = { parent, direction, generation: generation || undefined, ...boundary, limit: pageSize };
     const controller = new AbortController();
     const promise = Promise.resolve().then(async () => {
@@ -309,7 +320,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
 
   function close(key: ReadingKey, manual = true) {
     if (!container(key)) return;
-    interruptNavigation();
+    changeWindow();
     const identity = readingIdentity(key), list = opened.get(identity);
     forgetDisclosure(identity);
     if (manual) collapsed.add(identity);
@@ -330,7 +341,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     if (disposed || !key.id) throw new Error('Unknown reading target.');
     interruptNavigation();
     const control = new AbortController();
-    navigation = control;
+    navigation = { control };
     try {
       const location = await recoverHistoryRead(() => locate(threadID, key, control.signal), control.signal);
       control.signal.throwIfAborted();
@@ -367,7 +378,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
   async function openInterrupted(page: ReadingPage, execution: ReadingExecution, assistantID?: string) {
     interruptNavigation();
     const control = new AbortController();
-    navigation = control;
+    navigation = { control };
     const process: ReadingKey = { kind: 'process', id: execution.turn_id };
     const text: ReadingKey | undefined = assistantID ? { kind: 'item', id: assistantID } : undefined;
     const pageAt = async (parent: ReadingKey, direction: Direction, owner?: Siblings, start?: ReadingKey, initial?: ReadingPage) => {
@@ -420,7 +431,11 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const far = atTail ? list.rows[0] : list.rows.at(-1);
         let received = 0, completingTurn = false;
         do {
-          const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: pageSize };
+          // The tail baseline can be shorter than a page. A full last
+          // prepend would overflow capacity and evict the newest rows from
+          // the staged window, before they can even reach the viewport.
+          const limit = atTail ? Math.min(pageSize, windowCapacity - received) : pageSize;
+          const request: ReadingRequest = { parent, direction, generation, ...boundary, limit };
           const page: ReadingPage = !attempt && atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
@@ -437,7 +452,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
             completingTurn = true;
           }
           boundary = page.next && { cursor: page.next };
-        } while (boundary && (completingTurn || received < Math.max(pageSize, list.rows.length)));
+        } while (boundary && (!atTail || received < windowCapacity) && (completingTurn || received < Math.max(pageSize, list.rows.length)));
         if (start && !next.before) next.before = { start_at: start };
         prepared.set(list, next);
       }
@@ -517,15 +532,13 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     }
     for (const list of [root, activeList]) {
       if (!list?.initialized || !list.pending) continue;
-      list.pending.controller.abort();
-      list.pending = undefined;
+      cancelPage(list);
       changed();
     }
     if (!root.after && !(activeList?.after && activeNode)) return;
     interruptNavigation();
     const target = !root.after && activeList && activeNode ? { key: activeNode.key, list: activeList } : { key: readingRoot, list: root };
-    target.list.pending?.controller.abort(); target.list.pending = undefined;
-    const control = new AbortController(); navigation = control;
+    const control = new AbortController(); navigation = { control, returning: stillRequested };
     try {
       const request: ReadingRequest = { parent: target.key, direction: 'before', limit: pageSize, generation };
       const page = await readPage(request, control.signal);
@@ -535,6 +548,8 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       receive(next, request, page);
       beforePublish();
       if (target.list !== root) {
+        if (target.list.lifetime.signal.aborted) return;
+        cancelPage(target.list);
         const previous = new Map(target.list.rows.map(row => [readingIdentity(row.key), row]));
         target.list.rows = next.rows.map(row => {
           const retained = previous.get(readingIdentity(row.key));
@@ -781,7 +796,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       if (releaseMembers(key)) changed();
     },
     open(parent: ReadingKey, key: ReadingKey, direction: Direction = 'after', automatic = false) {
-      interruptNavigation();
+      changeWindow();
       const owner = opened.get(readingIdentity(parent));
       const process = owner?.rows.find(row => sameKey(row.key, key));
       if (disposed || !owner || !container(key) || !process) return Promise.reject(new Error('Unknown reading parent.'));

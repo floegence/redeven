@@ -316,10 +316,24 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       });
       let trigger: HTMLButtonElement | undefined;
       const turnPreview = createMemo(() => {
-        const last = activeTurn() && !expanded() ? members()?.at(-1) : undefined;
-        if (!last || last.turn_id !== row().turn_id || last.run_id !== row().run_id) return;
-        return readingHeadings(readingToolPreviews(last), readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0]
-          ?? (activityOnly() ? props.turnHeading : undefined);
+        const rows = activeTurn() && !expanded() ? members() : undefined;
+        const last = rows?.at(-1);
+        if (!rows || !last || last.turn_id !== row().turn_id || last.run_id !== row().run_id) return;
+        const heading = (node: ReadingDisplayNode) => readingHeadings(readingToolPreviews(node),
+          readingDraftHeadings(node.drafts ?? []), props.observedHeadings)[0];
+        const preview = heading(last);
+        if (!activityOnly() || preview && headingActive(preview)) return preview;
+        const observed = props.turnHeading;
+        if (observed && headingActive(observed)) return observed;
+        // An approval can split parallel calls into separate groups. Only a
+        // current member may prove that an earlier call is still active.
+        for (let i = rows.length - 2; i >= 0; i--) {
+          const member = rows[i];
+          if (member.turn_id !== last.turn_id || member.run_id !== last.run_id) break;
+          const earlier = heading(member);
+          if (earlier && headingActive(earlier)) return earlier;
+        }
+        return preview ?? observed;
       });
       const bodyVisible = createMemo(() => !closing() && (Boolean(turnPreview()) || expanded() && (sequence || props.document.initialized(key))));
       const automaticFold = createMemo(() => !sequence && !bodyVisible() && !activeTurn() && props.document.automatic(key)

@@ -12,11 +12,16 @@ const motionPreferences = commands as unknown as {
   emulateMediaPreferences: (preferences: { forcedColors?: 'active' | 'none'; reducedMotion?: 'reduce' | 'no-preference' }) => Promise<void>;
 };
 
-async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
+async function mountSendHistory(toolsFirst: boolean | 'compaction' | 'delayed' = false) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'send-history', title: 'Send from history', messages: [] });
   const peer = thread({ thread_id: 'other-thread', title: 'Another conversation' });
-  const items: FlowerRuntimeCurrentItem[] = Array.from({ length: 330 }, (_, index) => ({
+  let awaitingTools = toolsFirst === 'delayed';
+  const items: FlowerRuntimeCurrentItem[] = awaitingTools ? [0, 1].flatMap(index => [
+    { id: 'question-' + index, ordinal: 327 + index * 2, kind: 'user' as const, turn_id: 'old-' + index, run_id: 'run-' + index, text: 'Earlier question' },
+    { id: 'old-' + (328 + index), ordinal: 328 + index * 2, kind: 'assistant' as const, turn_id: 'old-' + index, run_id: 'run-' + index,
+      text: 'A previous answer with several paragraphs.\n\n'.repeat(10) },
+  ]) : Array.from({ length: 330 }, (_, index) => ({
     id: `old-${index}`, ordinal: index + 1, kind: 'assistant', turn_id: 'old-turn', run_id: 'old-run',
     text: `Earlier answer ${index}\n\nA paragraph retained while reading conversation history.`,
   }));
@@ -39,8 +44,8 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
       ...(active ? { turn_id: 'new-turn', run_id: 'new-run', run_progress: { phase: 'streaming' as const } } : {}),
       queue: [], interactions: [], turns: [], items: [],
     };
-    const rows = items.map(item => publishedItem({ ...item, canonical_ordinal: item.ordinal }));
-    if (active && toolsFirst) {
+    const rows = items.map(item => publishedItem({ ...item, canonical_ordinal: item.ordinal }, toolsFirst === 'delayed' && item.kind === 'assistant'));
+    if (active && toolsFirst && !awaitingTools) {
       const execution = { turn_id: 'new-turn', run_id: 'new-run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
       const process: ReadingNode = { ...execution, key: { kind: 'process', id: execution.turn_id } };
       const tool = (id: string, status = 'success'): ReadingNode => ({ ...execution, key: { kind: 'item', id },
@@ -62,7 +67,7 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
       }
       const drafts: FlowerRuntimeCurrentItem[] = prose ? [{ kind: 'assistant', live: true, turn_id: 'new-turn', run_id: 'new-run',
         id: 'newest', ordinal: 339, text: prose }] : [];
-      return publishedTranscript(seed, [...rows, process], rows.length - 23, { current: { ...current, items: drafts }, children,
+      return publishedTranscript(seed, [...rows, process], Math.max(0, rows.length - 23), { current: { ...current, items: drafts }, children,
         leaf: checkpoint ?? 'leaf-admitted', turns: { 'new-turn': { run_id: 'new-run', started_at: execution.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
     }
     return publishedTranscript(seed, rows, Math.max(0, rows.length - 24), { current, leaf: `leaf-${version}` });
@@ -120,6 +125,7 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
   return { root, viewport, history, readPage, launch, scroll, publish, acknowledge, interest: () => interest, connections: () => connections,
     advance: async (phase: Phase) => { version++; checkpoint = phase; await publish(); },
     disconnect: () => { events.push(Object.assign(new Error('Connection lost'), { code: 'transport' })); wake?.(); },
+    startTools: async () => { version++; awaitingTools = false; await publish(); },
     streamParagraphs: async (count: number) => {
       version++;
       prose = Array.from({ length: count }, (_, i) => 'Output paragraph ' + i).join('\n\n');
@@ -167,6 +173,148 @@ async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
     grow: () => { version++; items.push({ id: 'next-answer', ordinal: items.length + 1, kind: 'assistant', turn_id: 'new-turn', run_id: 'new-run', text: 'Subsequent output.\n\n'.repeat(16), live: true }); publish(); },
   };
 }
+
+it.each(['idle', 'lost release', 'resize', 'zoomed resize', 'touch', 'key consumed', 'old selection', 'read', 'swipe'] as const)(
+  'follows delayed tools and the answer after a separately published user row (%s)', async mode => {
+    const f = await mountSendHistory('delayed');
+    const resize = mode === 'resize' || mode === 'zoomed resize';
+    if (mode === 'zoomed resize') f.root.style.zoom = '0.8';
+    const view = f.viewport();
+    const gap = () => view.scrollHeight - view.clientHeight - view.scrollTop;
+    const latest = () => !!f.root.querySelector('[data-flower-scroll-to-latest]');
+    const follow = () => waitFor(() => Math.abs(gap()) <= 1 && !latest(), 3000);
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const editor = f.root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    await userEvent.click(editor); await userEvent.fill(editor, 'Next question');
+    if (mode === 'old selection') {
+      const button = f.root.querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!;
+      button.focus();
+      document.getSelection()!.selectAllChildren(view.querySelector('[data-flower-message-id="old-329"] p')!);
+      await frame(); await frame();
+      expect(document.getSelection()!.isCollapsed).toBe(false);
+    }
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => f.launch.mock.calls.length === 1, 3000);
+    f.admit();
+    await waitFor(() => !!view.querySelector('[data-flower-message-id^="user:"]'), 3000);
+    await follow();
+    const question = [...view.querySelectorAll('.flower-message-row-user')].at(-1)!;
+    expect(question.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.getBoundingClientRect().bottom + 1);
+    expect(view.querySelector('.flower-turn-summary-button')).toBeNull();
+    const sentTop = view.scrollTop;
+    if (mode === 'lost release' || resize) {
+      // Model a native release consumed before document capture, and an
+      // animated multiline composer shrinking during a stationary press.
+      let pressed = false;
+      if (resize) {
+        await userEvent.fill(editor, 'Next draft\nsecond line\nthird line');
+        await waitFor(() => view.scrollTop > sentTop + 35, 3000);
+        await follow();
+      }
+      view.addEventListener('pointerdown', event => {
+        pressed = event.isTrusted && event.target === view;
+        if (resize) {
+          editor.value = '';
+          editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+        }
+      }, { once: true });
+      const consume = (event: Event) => { if (mode === 'lost release') event.stopImmediatePropagation(); };
+      window.addEventListener('pointerup', consume, true); window.addEventListener('click', consume, true);
+      try { await userEvent.click(view, { position: { x: 8, y: 200 }, delay: 130 }); }
+      finally { window.removeEventListener('pointerup', consume, true); window.removeEventListener('click', consume, true); }
+      expect(pressed).toBe(true);
+    } else if (mode === 'read' || mode === 'key consumed') {
+      view.focus();
+      const consume = (event: Event) => event.preventDefault();
+      if (mode === 'key consumed') window.addEventListener('keydown', consume, { once: true });
+      try { await userEvent.keyboard('{ArrowUp}'); }
+      finally { window.removeEventListener('keydown', consume); }
+    } else if (mode === 'touch' || mode === 'swipe') {
+      const init = { pointerId: 3, button: 0, pointerType: 'touch', isPrimary: true, bubbles: true, clientY: 210 };
+      view.dispatchEvent(new PointerEvent('pointerdown', init));
+      view.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [new Touch({ identifier: 1, clientY: 211, target: view })] }));
+      if (mode === 'swipe') { view.scrollTop -= 40; view.dispatchEvent(new Event('scroll')); }
+      view.dispatchEvent(new PointerEvent('pointerup', init));
+    }
+    const reading = mode === 'read' || mode === 'swipe';
+    if (reading) await waitFor(() => latest() && view.scrollTop < sentTop - 10, 3000);
+    await frame(); await frame();
+    await f.startTools();
+    await waitFor(() => !!view.querySelector('.flower-turn-summary-button'), 3000);
+    if (!reading) {
+      await follow();
+      expect(view.querySelector('.flower-turn-summary-button')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.getBoundingClientRect().bottom + 1);
+    }
+    await f.streamParagraphs(22);
+    if (reading) {
+      await waitFor(() => gap() > 200 && latest(), 3000);
+      expect(view.scrollTop).toBeLessThan(sentTop);
+      await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')!);
+    }
+    await follow();
+    const last = [...view.querySelectorAll('p')].find(row => row.textContent === 'Output paragraph 21')!;
+    const bounds = last.getBoundingClientRect();
+    expect(bounds.top).toBeGreaterThanOrEqual(view.getBoundingClientRect().top);
+    expect(bounds.bottom).toBeLessThanOrEqual(view.getBoundingClientRect().bottom + 1);
+  }, 15000,
+);
+
+it.each(['prefetch', 'switch', 'full'] as const)('keeps new output when sending with a full history window (%s)', async mode => {
+  const f = await mountSendHistory();
+  const viewport = f.viewport();
+  const change = async (id: string) => {
+    await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-thread-id="' + id + '"] button')!);
+    await waitFor(() => f.root.querySelector('main')?.dataset.flowerSelectedThreadId === id, 3000);
+  };
+  const boundary = () => viewport.querySelector('[data-flower-reading-boundary="after"]');
+  await f.browse();
+  // Fill the bounded reader until it has evicted its original tail.
+  for (let i = 0; i < 5 && !boundary(); i++) {
+    await waitFor(() => viewport.scrollTop > 100, 3000);
+    const reads = f.readPage.mock.calls.length;
+    f.scroll(0, -100);
+    await waitFor(() => f.readPage.mock.calls.length > reads && viewport.scrollTop > 100, 3000);
+  }
+  const marker = boundary()!;
+  expect(marker).toBeTruthy();
+  if (mode === 'full') {
+    f.scroll(viewport.scrollHeight, 16000);
+    await waitFor(() => !boundary() && !!viewport.querySelector('[data-flower-message-id="old-329"]'), 3000);
+    f.scroll(viewport.scrollTop - 5200, -5200);
+    await f.send(); f.admit(true);
+  } else {
+    const editor = f.root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+    const full = viewport.clientHeight;
+    await userEvent.click(editor); await userEvent.fill(editor, 'next line\n'.repeat(20));
+    await waitFor(() => viewport.clientHeight < full - 70, 3000);
+    const distance = () => marker.getBoundingClientRect().top - viewport.getBoundingClientRect().bottom;
+    const offset = mode === 'switch' ? 610 : 350;
+    f.scroll(viewport.scrollTop + distance() - offset, 300);
+    await waitFor(() => Math.abs(distance() - offset) < 30, 3000);
+    const hold = f.pauseNextRead('tail');
+    const first = f.readPage.mock.calls.length;
+    try {
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => f.launch.mock.calls.length === 1 && f.readPage.mock.calls.length > first, 3000);
+      await waitFor(() => viewport.clientHeight >= full - 10, 3000);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const [, request, signal] = f.readPage.mock.calls[first];
+      expect(request.direction).toBe('before');
+      expect(request.cursor ?? request.start_at).toBeUndefined();
+      expect(signal.aborted).toBe(false);
+      if (mode === 'switch') await change('other-thread');
+      f.admit(mode !== 'switch');
+    } finally { hold.resolve(); }
+    if (mode === 'switch') await change('send-history');
+  }
+  const active = f.viewport();
+  await waitFor(() => !!active.querySelector('[data-flower-message-id="new-answer"]'), 3000);
+  f.grow();
+  await waitFor(() => !!active.querySelector('[data-flower-message-id="next-answer"]')
+    && Math.abs(active.scrollHeight - active.clientHeight - active.scrollTop) <= 1, 3000);
+  expect(f.root.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
+  expect(f.launch).toHaveBeenCalledTimes(1);
+}, 15000);
 
 it.each(['unattended', 'away', 'noise', 'press', 'expanded', 'read', 'return'])('keeps the reading destination across compaction and thread switches (%s)', async mode => {
   const f = await mountSendHistory('compaction');

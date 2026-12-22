@@ -166,6 +166,125 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 
 const readingPanes = ['main', 'private', 'subagent'] as const;
 
+it.each(['main', 'private', 'subagent', 'reading', 'changed group', 'new count', 'running'] as const)(
+  'keeps the last confirmed tool between calls without changing follow (%s)', async mode => {
+    const prior = { ...text('before', 'Earlier answer.\n\n'.repeat(30), 1), turn_id: 'old', run_id: 'old' };
+    const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', text: 'Question', canonical_ordinal: 2 } };
+    const turn = { ...process, tool_count: 32, failure_count: 3 };
+    const group = { ...sequence('batch', 32, 3), sequence_previews: [{ ...tool('call32', mode === 'running' ? 'running' : 'success').tool!, item_id: 'call32' }] };
+    const children = new Map<string, ReadingNode[]>([['turn', [group]]]);
+    const pane = mode === 'private' || mode === 'subagent' ? mode : 'main';
+    const { show, seed, turnButton } = await openTurn(children, () => turn, false, [], undefined, pane);
+    const view = turnButton().closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+    const heading = () => view.querySelector<HTMLElement>('.flower-turn-activity-preview');
+    const gap = () => view.scrollHeight - view.clientHeight - view.scrollTop;
+    const latest = () => !!view.parentElement?.querySelector('[data-flower-scroll-to-latest]');
+    let version = 1;
+    const update = async (nodes: ReadingNode[], items: FlowerRuntimeCurrentItem[] = []) => {
+      children.set('turn', nodes); version++;
+      await show(publishedTranscript(seed, [prior, question, turn], 0, { leaf: 'step-' + version, children,
+        current: { activity: 'active', turn_id: 'turn', run_id: 'run', view_version: version, items, run_progress: { phase: 'waiting_response' } },
+        turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000 } },
+      }));
+    };
+    await update([group]);
+    await expect.poll(() => heading()?.innerText, { timeout: 3000 }).toContain('call32');
+    await expect.poll(gap, { timeout: 3000 }).toBeLessThanOrEqual(1);
+    if (mode === 'reading') {
+      view.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -160 }));
+      view.scrollTop -= 160; view.dispatchEvent(new Event('scroll'));
+    }
+    const start = view.scrollTop;
+    // A page can end in non-rendered prose or thinking while the previous
+    // tool no longer has a sequence preview. No member read is necessary.
+    const waiting = { ...sequence(mode === 'changed group' ? 'another' : 'batch', mode === 'new count' ? 33 : 32, 3), revision: 2 };
+    await update([waiting, text('empty', ' ', 34)]);
+    const keep = mode !== 'changed group' && mode !== 'new count' && mode !== 'running';
+    if (keep) {
+      expect(heading()?.innerText).toContain('call32');
+      expect(heading()?.querySelector('[data-floe-progress-shimmer]')).toBeNull();
+      await update([waiting, { ...text('hidden', '', 35), item: { kind: 'thinking', canonical_ordinal: 35, text: 'Hidden' } }]);
+      expect(heading()?.innerText).toContain('call32');
+      expect(Math.abs(view.scrollTop - start)).toBeLessThanOrEqual(1);
+    } else await expect.poll(heading).toBeNull();
+    const next = { ...sequence('batch', 33, 3), revision: 3, sequence_previews: [{ ...tool('call33', 'running').tool!, item_id: 'call33' }] };
+    await update([next]);
+    await expect.poll(() => heading()?.innerText).toContain('call33');
+    expect(view.innerText).not.toContain('call32');
+    await update([next], [{ ...thought, id: 'answer', kind: 'assistant', ordinal: 37, text: 'Reply paragraph.\n\n'.repeat(35) + 'Last line' }]);
+    await expect.poll(() => view.textContent, { timeout: 3000 }).toContain('Last line');
+    if (mode === 'reading') {
+      expect(latest()).toBe(true);
+      expect(Math.abs(view.scrollTop - start)).toBeLessThanOrEqual(1);
+    } else {
+      await expect.poll(gap, { timeout: 3000 }).toBeLessThanOrEqual(1);
+      expect(latest()).toBe(false);
+    }
+  }, 15000,
+);
+
+it('shows an active committed tool over a settled preview through the next group update', async () => {
+  const initial = { ...sequence('batch', 32, 3), sequence_previews: [{ ...tool('previous').tool!, item_id: 'previous' }] };
+  const children = new Map<string, ReadingNode[]>([['turn', [initial]]]);
+  const { root, publish } = await openTurn(children, () => ({ ...process, tool_count: 32, failure_count: 3 }), false);
+  const heading = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview')?.innerText;
+  await expect.poll(heading).toContain('previous');
+  const current = { ...occurrence('current', 33), canonical_ordinal: 33 };
+  await publish([current], 'live');
+  await expect.poll(heading).toContain('Inspect current');
+  children.set('turn', [{ ...sequence('batch', 33, 3), revision: 2, sequence_previews: [{ ...tool('current', 'running').tool!, item_id: current.id }] }]);
+  await publish([current], 'published');
+  await expect.poll(heading).toContain('Inspect current');
+  children.set('turn', [{ ...sequence('batch', 33, 3), revision: 3 }]);
+  await publish([current], 'retired');
+  await expect.poll(heading).toContain('Inspect current');
+  expect(root.querySelectorAll('.flower-turn-activity-preview')).toHaveLength(1);
+});
+
+it.each(['settled', 'unconfirmed'] as const)('does not revert to an earlier tool after a %s live handoff', async mode => {
+  const initial = { ...sequence('batch', 32, 3), sequence_previews: [{ ...tool('previous').tool!, item_id: 'previous' }] };
+  const children = new Map<string, ReadingNode[]>([['turn', [initial]]]);
+  const { root, publish } = await openTurn(children, () => ({ ...process, tool_count: 32, failure_count: 3 }), false);
+  const heading = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview')?.innerText;
+  await expect.poll(heading).toContain('previous');
+  const current = { ...occurrence('current', 32), canonical_ordinal: 32 };
+  const previews = mode === 'settled' ? [{ ...tool('current', 'running').tool!, item_id: current.id }] : undefined;
+  children.set('turn', [{ ...sequence('batch', 32, 3), revision: 2, sequence_previews: previews }]);
+  await publish([current], 'current');
+  await expect.poll(heading).toContain('Inspect current');
+  children.set('turn', [{ ...sequence('batch', 32, 3), revision: 3 }]);
+  if (mode === 'settled') {
+    await publish([{ ...occurrence('current', 32, 'success'), canonical_ordinal: 32 }], 'settled');
+    await expect.poll(() => !!heading() && !root.querySelector('.flower-turn-activity-preview [data-floe-progress-shimmer]')).toBe(true);
+  }
+  await publish([], 'removed');
+  if (mode === 'settled') {
+    await expect.poll(heading).toContain('Inspect current');
+    // The live and published copies can both arrive late after a gap.
+    await publish([current], 'late');
+    expect(root.querySelector('.flower-turn-activity-preview [data-floe-progress-shimmer]')).toBeNull();
+    children.set('turn', [{ ...sequence('batch', 32, 3), revision: 4, sequence_previews: previews }]);
+    await publish([], 'late-page');
+    await expect.poll(heading).toContain('Inspect current');
+    expect(root.querySelector('.flower-turn-activity-preview [data-floe-progress-shimmer]')).toBeNull();
+  } else await expect.poll(heading).toBeUndefined();
+});
+
+it('prefers a confirmed parallel call to the settled tail of a folded turn', async () => {
+  const call = { ...occurrence('parallel', 29), canonical_ordinal: 29 };
+  const active = { ...sequence('first', 29, 3), sequence_previews: [{ ...tool('parallel', 'running').tool!, item_id: call.id }] };
+  const approved: ReadingNode = { ...tool('approved'), approval_state: 'approved', tool: { ...tool('approved').tool!, facts: 64 } };
+  const last = { ...sequence('last', 2), sequence_previews: [{ ...tool('done').tool!, item_id: 'done' }] };
+  const children = new Map<string, ReadingNode[]>([['turn', [active, approved, last]]]);
+  const { root, publish } = await openTurn(children, () => ({ ...process, tool_count: 32, failure_count: 3 }), false);
+  await publish([call]);
+  const title = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview')?.innerText;
+  await expect.poll(title).toContain('Inspect parallel');
+  children.set('turn', [sequence('first', 29, 3), approved, last]);
+  await publish([], 'completed');
+  await expect.poll(title).toContain('done');
+});
+
 async function openFoldedTools(pane: string, mode: 'bridged' | 'noop' | 'unavailable') {
   await page.viewport(1200, 900);
   const first = tool('first');

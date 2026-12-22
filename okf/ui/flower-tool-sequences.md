@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ Fold complete activity-only work into one status/totals button above a nonintera
 
 Default to collapsed summary/current preview. Open ordered previews below summary with loading/local retry. Keep one-line icons, descriptions and times past eviction. Between calls show latest settled tool by finish then journal order. Page headings with parent. Deduplicate scoped live/published IDs per group/turn. Hide unresolved totals. Show proven failures. Check gaps through final prose at every width.
 
-Prioritize running calls in active folds. Preserve published preview across no-op compaction. For tools joined by confirmed blank prose show last tool at known same-turn/run tail. Never derive titles from counts or opening members, or substitute Goal receipt/cancellation for latest result.
+Prioritize running calls in active folds, including parallel calls across approval boundaries. Preserve published preview across no-op compaction. When a preview disappears, retain only a confirmed success or error heading for the same reader, generation, execution, tail group, call count and failure count. Never revive that call from a delayed running sample. Keep each pane independent. For tools joined by confirmed blank prose show last tool at known same-turn/run tail. Never derive titles from counts or opening members, or substitute Goal receipt/cancellation for latest result.
 
 Localize draft reads separately from edit-receipt lookups. Fold only live failed canvas reads sharing a recorded validation cause. Never infer repetition from error prose or hidden bodies.
 

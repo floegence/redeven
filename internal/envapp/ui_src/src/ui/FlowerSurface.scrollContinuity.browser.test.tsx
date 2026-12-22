@@ -7,6 +7,51 @@ import { createFlowerTranscriptScroll } from '../../../../flower_ui/src/flowerTr
 
 const transcripts = ['flower-chat-transcript', 'flower-subagent-detail-transcript', 'flower-side-transcript'];
 
+it.each(['composer', 'fold', 'wheel', 'read'] as const)('distinguishes a fractional native limit from reading during %s', async mode => {
+  const viewport = document.createElement('div');
+  viewport.className = 'flower-chat-transcript';
+  viewport.dataset.fractionalTail = '';
+  viewport.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:340px;display:block;padding:0;zoom:1.25';
+  const content = document.createElement('div');
+  content.style.cssText = 'height:1000px;width:100px';
+  viewport.append(content); document.body.append(viewport);
+  const { dispose, scroll } = createRoot(dispose => ({ dispose, scroll: createFlowerTranscriptScroll({
+    document: () => undefined, liveContentGrowing: () => true, reducedMotionPreferred: () => true,
+  }) }));
+  const native = commands as unknown as {
+    clickVisibleControl: (selector: string, input: 'mouse') => Promise<void>;
+    wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown>;
+  };
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  try {
+    viewport.addEventListener('pointerdown', scroll.onPointerDown);
+    viewport.addEventListener('wheel', scroll.onWheel);
+    viewport.addEventListener('scroll', scroll.onScroll);
+    scroll.bind(viewport); scroll.flushLayout(); await frame(); await frame();
+    const wheel = mode === 'wheel' || mode === 'read';
+    let limit: number | undefined;
+    viewport.addEventListener(wheel ? 'wheel' : 'pointerdown', event => {
+      if (!event.isTrusted || event.target !== viewport) return;
+      if (mode === 'composer') viewport.style.height = '390px';
+      else { scroll.beginAutomaticFold(); content.style.height = '950.5px'; }
+      limit = viewport.scrollTop;
+    }, { once: true });
+    const regionSelector = '[data-fractional-tail]';
+    if (wheel) await native.wheelScrollRegion({ regionSelector, deltaY: mode === 'read' ? -3 : -0.05, preserveScroll: true });
+    else await native.clickVisibleControl(regionSelector, 'mouse');
+    await frame(); await frame(); await frame();
+    expect(limit).toBeDefined();
+    const before = viewport.scrollTop;
+    content.style.height = '1400px'; scroll.flushLayout(); await frame();
+    expect(scroll.userInterruptionRevision()).toBe(mode === 'read' ? 1 : 0);
+    expect(scroll.showLatest()).toBe(mode === 'read');
+    if (mode === 'read') {
+      expect(before).toBeLessThan(limit! - 1);
+      expect(viewport.scrollTop).toBe(before);
+    } else expect(Math.abs(viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop)).toBeLessThanOrEqual(1);
+  } finally { scroll.dispose(); dispose(); viewport.remove(); }
+});
+
 it.each(transcripts)(
   'keeps native downward scrolling continuous across offscreen contraction in %s', async className => {
     await page.viewport(1280, 900);
@@ -195,14 +240,16 @@ it.each(transcripts)('follows the first overflow and releases live output to a r
 });
 
 it.each([
-  ['pointer', 0, 24], ['wheel first', -0.05, 1], ['replacement first', -0.05, 1],
+  ['pointer zoomed out', 0, 50], ['pointer', 0, 24], ['wheel first', -0.05, 1], ['replacement first', -0.05, 1],
   ['wheel first', -2, 50], ['replacement first', -2, 50], ['reading', 0, 50],
 ] as const)('protects the painted range through replacement (%s, delta %d, contraction %d)', async (order, delta, drop) => {
   const viewport = document.createElement('div');
   viewport.className = 'flower-chat-transcript';
   viewport.dataset.inputReplacement = '';
+  const pointer = order.startsWith('pointer');
   viewport.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:340px;display:block;padding:0';
   const content = document.createElement('div');
+  if (order === 'pointer zoomed out') viewport.style.zoom = '0.8';
   content.style.cssText = 'height:1000px;width:100px;min-block-size:20px';
   const row = document.createElement('p');
   row.style.cssText = 'position:relative;top:660px;margin:0;height:20px';
@@ -228,7 +275,7 @@ it.each([
     const top = viewport.scrollTop, revision = scroll.userInterruptionRevision();
     let during: number | undefined;
     const replace = () => {
-      if (order === 'pointer' || order === 'wheel first') {
+      if (pointer || order === 'wheel first') {
         // A pre-paint pass while native input is unresolved can fall between
         // publishing the process and publishing its children.
         scroll.preserveLayoutAnchor(row);
@@ -241,10 +288,10 @@ it.each([
     };
     if (order === 'reading') replace();
     else {
-      viewport.addEventListener(order === 'pointer' ? 'pointerdown' : 'wheel', event => {
+      viewport.addEventListener(pointer ? 'pointerdown' : 'wheel', event => {
         if (event.isTrusted && event.target === viewport) replace();
       }, { capture: order === 'replacement first', once: true });
-      if (order === 'pointer') await native.clickVisibleControl(regionSelector, 'mouse');
+      if (pointer) await native.clickVisibleControl(regionSelector, 'mouse');
       else await native.wheelScrollRegion({ regionSelector, deltaY: delta, preserveScroll: true });
     }
     await frame(); await frame(); await frame();

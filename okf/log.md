@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- Preserve [Redi follow](ui/flower-follow.md) through Send and history loading, and keep [confirmed tool titles](ui/flower-tool-sequences.md) visible between calls.
 - Keep the [terminal sidebar](ui/flower-terminal-activity.md#shared-shell-controls) free of duplicate unread indicators and check the actual first-send frames.
 - Keep [first-send presentation](ui/flower-streaming-stability.md#shared-conversation-presentation) stable through early terminal bindings and delayed thread detail.
 - Open [pending requests](architecture/project-questions.md) on their own execution, simplify [Worker status](architecture/project-interaction.md) and fold live progress above its result.

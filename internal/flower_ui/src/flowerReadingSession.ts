@@ -100,7 +100,10 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       }
     }
     bookmarks.delete(owner.key);
-    bookmarks.set(owner.key, { choices, position, generation: owner.document.generation(), window: privateKey ? undefined : owner.document.retain() });
+    // A pending return already owns the destination. Its outgoing page can
+    // still end in history, so reopen at the authorized tail in that case.
+    const staleTail = position.kind === 'latest' && owner.document.hasMore(readingRoot, 'after');
+    bookmarks.set(owner.key, { choices, position, generation: owner.document.generation(), window: privateKey || staleTail ? undefined : owner.document.retain() });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {
@@ -240,7 +243,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     // Record the destination before loading so a switch cannot bookmark the
     // outgoing history row. An edit already owns its replacement ticket.
     if (owner) owner.restored = true;
-    const ticket = !requested && !scroll.followingLatest() ? scroll.deferReturn() : undefined;
+    const ticket = !requested && !scroll.followingLatest() ? scroll.deferReturn(motion) : undefined;
     const active = requested ?? ticket?.current;
     const moved = scroll.userInterruptionRevision();
     const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision() && (!active || active());
