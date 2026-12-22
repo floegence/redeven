@@ -240,7 +240,7 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
     </div>
   );
 }
-export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'review';
+export type Panel = 'archive' | 'history' | 'share' | 'compare' | 'review';
 
 export function DocumentDialogs(props: {
   mode: Panel;
@@ -324,26 +324,6 @@ export function DocumentDialogs(props: {
       class={['compare', 'history', 'review'].includes(mode) ? 'max-w-3xl' : 'max-w-md'}
     >
       <div class="docs-modal">
-        <Show when={mode === 'join'}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (code().trim()) void run(() => change(w.join(code().trim())));
-            }}
-          >
-            <Input
-              value={code()}
-              aria-label={t('code')}
-              placeholder={t('code')}
-              onInput={(e) => setCode(e.currentTarget.value)}
-              autocomplete="off"
-              disabled={busy()}
-            />
-            <Button type="submit" loading={busy()} disabled={!code().trim()}>
-              {t('join')}
-            </Button>
-          </form>
-        </Show>
         <Show when={mode === 'archive'}>
           <p>{t('archiveAsk')}</p>
           <div class="docs-controls">

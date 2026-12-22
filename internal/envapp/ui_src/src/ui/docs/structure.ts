@@ -1,4 +1,41 @@
-import { marked } from 'marked';
+import { marked, type Token } from 'marked';
+
+function inlineText(tokens: Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === 'html') return '';
+      if (token.type === 'br') return ' ';
+      if ('tokens' in token && token.tokens) return inlineText(token.tokens);
+      if (!('text' in token)) return '';
+      if (token.type !== 'text' || !token.text.includes('&')) return token.text;
+      // Escape literal tags before decoding character references in text tokens.
+      return new DOMParser().parseFromString('<body>' + token.text.replaceAll('<', '&lt;'), 'text/html').body
+        .textContent;
+    })
+    .join('');
+}
+
+export function firstHeading(markdown: string) {
+  for (const token of marked.lexer(markdown)) {
+    if (token.type !== 'heading') continue;
+    const text = inlineText(token.tokens ?? []).trim();
+    if (text) return text;
+  }
+  return '';
+}
+
+export function headingTitle(heading: string) {
+  const text = heading.replace(/[\s\0]+/g, ' ').trim();
+  if (text.length <= 240) return text;
+  let result = '',
+    remaining = 240;
+  for (const { segment } of new Intl.Segmenter().segment(text)) {
+    remaining -= Array.from(segment).length;
+    if (remaining < 0) break;
+    result += segment;
+  }
+  return result.trimEnd();
+}
 
 export type Heading = { level: number; title: string; offset: number; node?: HTMLElement };
 

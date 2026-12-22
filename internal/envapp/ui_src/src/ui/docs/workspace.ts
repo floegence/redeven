@@ -9,6 +9,7 @@ import {
   isSessionEventAuthorizationError,
   readSessionEvents,
 } from '../services/sessionHTTP';
+import { firstHeading, headingTitle } from './structure';
 import { bytes } from './documentText';
 import type { SheetLabel } from '../i18n/locales/docsSheets';
 import type { TeamLabel } from '../i18n/locales/docsTeams';
@@ -140,7 +141,11 @@ export function createDocsWorkspace(options: {
     deadline = undefined;
   };
   const current = () => !lifetime.signal.aborted && options.ready();
+  // Never infer ownership of a saved name from equality with a heading.
+  // A new draft can follow typing past its first autosave, until explicitly named.
+  let followHeading = false;
   function display(snapshot?: Snapshot) {
+    followHeading = !snapshot?.title;
     stopTimer();
     sequence++;
     resumeAfterValidation = false;
@@ -292,6 +297,7 @@ export function createDocsWorkspace(options: {
           (merged.markdown === local.markdown || !patch || patch(local.markdown, merged.markdown))
         ) {
           batch(() => {
+            if (merged.title !== local.title) followHeading = !merged.title;
             setHead(next);
             setDraft(merged);
             setFailure(undefined);
@@ -337,11 +343,22 @@ export function createDocsWorkspace(options: {
     timer = window.setTimeout(() => void save(), together() ? 210 : 800);
     deadline ??= window.setTimeout(() => void save(), together() ? 750 : 5000);
   }
-  function update(patch: Partial<Content>, structural = false) {
+  function update(patch: Partial<Content>, structural = false, richHeading?: () => string) {
     if (!editable()) return;
     if (structural) {
       barrier++;
       publishing = true;
+    }
+    if (patch.title !== undefined) followHeading = !patch.title;
+    else if (
+      followHeading &&
+      patch.markdown !== undefined &&
+      !head()?.spreadsheet &&
+      !head()?.dashboard &&
+      !suggesting()
+    ) {
+      const heading = richHeading ? richHeading() : firstHeading(patch.markdown);
+      patch = { ...patch, title: headingTitle(heading) };
     }
     setDraft((value) => ({ ...value, ...patch }));
     if (!dirty()) publishing = false;

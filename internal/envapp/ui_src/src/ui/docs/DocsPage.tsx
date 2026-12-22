@@ -21,7 +21,6 @@ import {
   MessageSquare,
   ListTree,
   Ellipsis,
-  KeyRound,
   PanelLeft,
   PenLine,
   Plus,
@@ -34,6 +33,7 @@ import {
   type Accessor,
   type JSX,
   lazy,
+  For,
   createEffect,
   createMemo,
   createSignal,
@@ -62,6 +62,7 @@ import { literalPattern } from './search';
 import { Outline } from './Outline';
 import { CommandMenu } from './CommandMenu';
 import { canMention, type RichCommand } from './structure';
+import { JoinPanel } from './LibraryPanels';
 import { WorkspacePanel } from './WorkspacePanel';
 import { ResourceIcon, resourceKind, type ResourceKind } from './ResourceIcon';
 import { LibraryNav } from './LibraryNav';
@@ -265,12 +266,74 @@ export function DocsLibrary(
   let newTitle = false;
   const destination = () => w.destination(filter());
   const canCreate = () => !w.suggesting() && (!destination() || ['owner', 'editor'].includes(destination()!.role));
-  function createDashboard() {
-    const dest = destination();
-    const name = dest
+  function placeName(key: string) {
+    const dest = w.destination(key);
+    return dest
       ? [dest.space.name, dest.folder?.name].filter(Boolean).join(' / ')
-      : w.folders().find((f) => f.id === filter())?.name;
-    setup({ place: name ? { id: filter(), name, team: !!dest } : undefined });
+      : w.folders().find((f) => f.id === key)?.name;
+  }
+  function createDashboard() {
+    const name = placeName(filter());
+    setup({ place: name ? { id: filter(), name, team: !!destination() } : undefined });
+  }
+  function creationMenu(target?: string) {
+    const key = () => target ?? filter();
+    const items = [
+      ['document', 'create'],
+      ['workbook', 'sheetNew'],
+      ['dashboard', 'sheetNewBoard'],
+    ] as const;
+    return (
+      <WorkspacePanel
+        label={target ? t('sheetCreateItem') + ' · ' + placeName(target) : t('sheetCreateItem')}
+        end
+        class={target ? 'docs-icon docs-create-here' : 'docs-icon docs-create'}
+        trigger={<Plus />}
+      >
+        {(close) => (
+          <>
+            <Show when={placeName(key())}>
+              {(place) => (
+                <div class="docs-menu-caption" title={place()}>
+                  {w.destination(key()) ? t('spaces') : t('folders')} · {place()}
+                </div>
+              )}
+            </Show>
+            <For each={items}>
+              {([type, label]) => (
+                <button
+                  type="button"
+                  disabled={w.busy() || !props.ready || w.suggesting() || (!target && !canCreate())}
+                  onClick={() => {
+                    close();
+                    if (target) setFilter(target);
+                    if (type === 'dashboard') createDashboard();
+                    else void create(type === 'workbook');
+                  }}
+                >
+                  <ResourceIcon kind={type} size={21} />
+                  {t(label)}
+                </button>
+              )}
+            </For>
+            <Show when={!target}>
+              <hr />
+              <button
+                type="button"
+                disabled={w.busy() || !props.ready || w.suggesting()}
+                onClick={() => {
+                  close();
+                  setImporting(true);
+                }}
+              >
+                <FileSpreadsheet />
+                {t('sheetExcelImport')}
+              </button>
+            </Show>
+          </>
+        )}
+      </WorkspacePanel>
+    );
   }
   const folder = () => w.folders().find((f) => f.id === filter())?.id;
   createEffect(() => {
@@ -278,7 +341,7 @@ export function DocsLibrary(
       w.loaded() &&
       !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) &&
       !folder() &&
-      !destination()
+      (!destination() || !['owner', 'editor'].includes(destination()!.role))
     )
       setFilter('all');
   });
@@ -318,7 +381,7 @@ export function DocsLibrary(
       setJump();
       setBroken(false);
       setReveal();
-      if (panel() === 'join' || panel() === 'compare') {
+      if (panel() === 'compare') {
         setDetail(true);
         showLibrary();
       }
@@ -931,69 +994,16 @@ export function DocsLibrary(
           <strong>{t('title')}</strong>
           <span class="docs-space" />
           <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
-          <button
-            class="docs-icon"
-            type="button"
-            title={t('join')}
-            aria-label={t('join')}
-            onClick={() => void show('join')}
-            disabled={w.busy() || !props.ready}
-          >
-            <KeyRound />
-          </button>
-          <Show when={props.write}>
-            <WorkspacePanel label={t('sheetCreateItem')} end class="docs-icon docs-create" trigger={<Plus />}>
-              {(close) => (
-                <>
-                  <button
-                    type="button"
-                    disabled={w.busy() || !props.ready || !canCreate()}
-                    onClick={() => {
-                      close();
-                      void create();
-                    }}
-                  >
-                    <ResourceIcon kind="document" size={21} />
-                    {t('create')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={w.busy() || !props.ready || !canCreate()}
-                    onClick={() => {
-                      close();
-                      void create(true);
-                    }}
-                  >
-                    <ResourceIcon kind="workbook" size={21} />
-                    {t('sheetNew')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={w.busy() || !props.ready || !canCreate()}
-                    onClick={() => {
-                      close();
-                      createDashboard();
-                    }}
-                  >
-                    <ResourceIcon kind="dashboard" size={21} />
-                    {t('sheetNewBoard')}
-                  </button>
-                  <hr />
-                  <button
-                    type="button"
-                    disabled={w.busy() || !props.ready || w.suggesting()}
-                    onClick={() => {
-                      close();
-                      setImporting(true);
-                    }}
-                  >
-                    <FileSpreadsheet />
-                    {t('sheetExcelImport')}
-                  </button>
-                </>
-              )}
-            </WorkspacePanel>
-          </Show>
+          <JoinPanel
+            w={w}
+            t={t}
+            ready={props.ready}
+            joined={() => {
+              setDetail(true);
+              showLibrary();
+            }}
+          />
+          <Show when={props.write}>{creationMenu()}</Show>
         </header>
         <LibraryNav
           w={w}
@@ -1004,6 +1014,7 @@ export function DocsLibrary(
           setQuery={setQuery}
           kind={kind()}
           setKind={setKind}
+          creationMenu={creationMenu}
           select={setFilter}
           choose={choose}
         />
@@ -1203,7 +1214,7 @@ export function DocsLibrary(
                               mention={(insert) => setLinks({ insert })}
                               editable={w.editable()}
                               label={t}
-                              change={(markdown) => w.update({ markdown })}
+                              change={(markdown, heading) => w.update({ markdown }, false, heading)}
                               failure={w.setFailure}
                               fallback={() => {
                                 setSource(true);

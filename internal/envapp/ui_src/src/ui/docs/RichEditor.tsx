@@ -69,7 +69,7 @@ export function RichEditor(props: {
   mention: (insert: InsertLink) => void;
   editable: boolean;
   label: (key: Label) => string;
-  change: (markdown: string) => void;
+  change: (markdown: string, heading: () => string) => void;
   bind: (
     capture?: (whole?: boolean, range?: Span) => EditTarget,
     commands?: RichCommand,
@@ -253,7 +253,15 @@ export function RichEditor(props: {
         if (state.doc !== previous.doc) {
           setStamp((n) => n + 1);
           setEmpty(!state.doc.textContent && state.doc.childCount === 1 && state.doc.firstChild?.content.size === 0);
-          if (!receiving) props.change(getMarkdown()(ctx));
+          if (!receiving)
+            props.change(getMarkdown()(ctx), () => {
+              // Reuse the parsed document on the interactive typing path.
+              for (let i = 0; i < state.doc.childCount; i++) {
+                const block = state.doc.child(i);
+                if (block.type.name === 'heading' && block.textContent.trim()) return block.textContent;
+              }
+              return '';
+            });
         }
       });
     })

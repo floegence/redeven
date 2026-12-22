@@ -6,6 +6,7 @@ export function WorkspacePanel(props: {
   title?: string;
   panelClass?: string;
   end?: boolean;
+  disabled?: boolean;
   trigger: JSX.Element;
   class: string;
   children: (close: () => void) => JSX.Element;
@@ -14,9 +15,11 @@ export function WorkspacePanel(props: {
   // draft even if the previous panel has not finished fading out yet.
   const [session, start] = createSignal(0);
   let trigger!: HTMLButtonElement;
+  let showing = false;
   return (
     <Popover
       onOpenChange={(visible) => {
+        showing = visible;
         if (visible) start((n) => n + 1);
       }}
       placement={props.end ? 'bottom-end' : 'bottom-start'}
@@ -28,6 +31,7 @@ export function WorkspacePanel(props: {
           ref={trigger}
           class={props.class}
           {...binding}
+          disabled={props.disabled}
           aria-label={props.label}
           title={props.title ?? props.label}
         >
@@ -36,13 +40,17 @@ export function WorkspacePanel(props: {
       )}
     >
       {(close) => {
-        const dismiss = () => {
-          close();
-          trigger.focus({ preventScroll: true });
-        };
         return (
           <Show keyed when={session()}>
-            {(_session) => <PanelBody close={dismiss}>{props.children(dismiss)}</PanelBody>}
+            {(id) => {
+              const dismiss = () => {
+                // Async actions can replace the trigger or outlive this opening.
+                if (!showing || session() !== id) return;
+                close();
+                if (trigger.isConnected) trigger.focus({ preventScroll: true });
+              };
+              return <PanelBody close={dismiss}>{props.children(dismiss)}</PanelBody>;
+            }}
           </Show>
         );
       }}
@@ -54,13 +62,15 @@ function PanelBody(props: { close: () => void; children: JSX.Element }) {
   const controls = () => Array.from(panel.querySelectorAll<HTMLElement>('button:enabled,input:enabled'));
   onMount(() =>
     queueMicrotask(() => {
-      if (panel.isConnected) controls()[0]?.focus({ preventScroll: true });
+      if (panel.isConnected)
+        (panel.querySelector<HTMLElement>('[data-initial-focus]') ?? controls()[0])?.focus({ preventScroll: true });
     }),
   );
   return (
     <div
       ref={panel}
       onKeyDown={(e) => {
+        if (e.isComposing) return;
         if (e.key === 'Escape') {
           e.stopPropagation();
           e.preventDefault();
@@ -69,7 +79,6 @@ function PanelBody(props: { close: () => void; children: JSX.Element }) {
         }
         if (
           !e.defaultPrevented &&
-          !e.isComposing &&
           e.target instanceof HTMLButtonElement &&
           ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)
         ) {

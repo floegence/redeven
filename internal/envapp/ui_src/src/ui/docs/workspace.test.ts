@@ -50,6 +50,42 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Default document title', () => {
+  it('follows the first heading across autosaves until explicitly named', async () => {
+    doc.title = '';
+    const { w } = await setup();
+    w.update({ markdown: 'Introduction\n\n## F' });
+    expect(w.draft().title).toBe('F');
+    await w.flush();
+    w.update({ markdown: 'Introduction\n\n## First **quarter**\n\n# Second' });
+    await w.flush();
+    expect(writes.at(-1)?.title).toBe('First quarter');
+    w.update({ title: 'Manual' });
+    w.update({ markdown: '# Revised' });
+    expect(w.draft().title).toBe('Manual');
+    w.update({ title: '' });
+    w.update({ markdown: '# Revised again' });
+    expect(w.draft().title).toBe('Revised again');
+  });
+  it('ignores literal and nested headings, strips formatting and caps names without splitting graphemes', async () => {
+    doc.title = '';
+    const { w } = await setup();
+    w.update({ markdown: '~~~\n# Example\n~~~\n\n> # Quote\n\nJust text' });
+    expect(w.draft().title).toBe('');
+    w.update({ markdown: 'Plan [**A**](https://example.org) &amp; `B`\n---\n\n# Other' });
+    expect(w.draft().title).toBe('Plan A & B');
+    const prefix = '📚'.repeat(239);
+    w.update({ markdown: '# ' + prefix + '👩‍💻x' });
+    expect(w.draft().title).toBe(prefix);
+  });
+  it('leaves existing names alone, even when they match the old heading', async () => {
+    doc.markdown = '# Draft';
+    const { w } = await setup();
+    w.update({ markdown: '# New name' });
+    expect(w.draft().title).toBe('Draft');
+  });
+});
+
 describe('Docs suggestions', () => {
   it('receives and resolves private reviews independently from the head revision', async () => {
     const { w } = await setup();

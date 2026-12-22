@@ -85,7 +85,7 @@ async function libraryReview(page) {
   await button(side, 'New folder').click();
   await modal.getByRole('textbox').fill('Reporting');
   await button(modal, 'Save').click();
-  await expect(button(side, 'Reporting')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(side, 'Reporting')).toHaveAttribute('aria-expanded', 'true');
   await typeFilter(page, 'Sheets');
   await createResource(page, 'New dashboard');
   await expect(modal.locator('.docs-board-place')).toHaveText('Reporting');
@@ -97,8 +97,9 @@ async function libraryReview(page) {
   await expect(page.locator('.board-workspace .board-kpi').first()).toBeVisible();
   const active = rows.filter({ hasText: 'Bookings overview' });
   await expect(active).toHaveAttribute('aria-current', 'page');
-  await expect(button(side, 'Reporting')).toHaveAttribute('aria-pressed', 'true');
-  await expect(rows).toHaveCount(1);
+  await expect(button(side, 'Reporting')).toHaveAttribute('aria-expanded', 'true');
+  await expect(side.getByRole('group', { name: 'Reporting' }).locator('.docs-row')).toHaveCount(1);
+  await expect(rows).toHaveCount(3);
   await button(side, 'All documents').click();
   for (const [kind, label] of [
     ['document', 'Docs'],
@@ -250,6 +251,7 @@ async function teamCollaboration() {
   await open(lead, 'Add a space');
   await modal.getByRole('textbox').fill('Studio');
   await modal.locator('button[type=submit]').click();
+  await open(lead, 'Manage space · Studio');
   await button(modal, 'Shared folders').click();
   await modal.getByRole('textbox').fill('Launch');
   await button(modal, 'New shared folder').click();
@@ -277,6 +279,7 @@ async function teamCollaboration() {
   await expect(dialog(writer)).toHaveCount(0);
   await expect(modal.getByRole('textbox')).toHaveCount(0);
   await close(lead);
+  await open(writer, 'Launch');
   await nav(writer).locator('.docs-row').filter({ hasText: 'Studio brief' }).click();
   await expect(editor(writer)).toHaveAttribute('contenteditable', 'false');
   last = lead;
@@ -471,6 +474,124 @@ async function writingFocus(page) {
   await page.setViewportSize({ width: 1440, height: 940 });
   result.checks.push(
     'Frameless writing with keyboard entry, blank page clicks, visible toolbar focus and Markdown round-trip',
+  );
+}
+async function libraryTree() {
+  const page = await signIn(),
+    side = page.locator('.docs-page > aside');
+  const shot = async (name) => {
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      await Promise.allSettled(
+        globalThis.document
+          .getAnimations()
+          .filter((a) => a.effect?.getTiming().iterations === 1)
+          .map((a) => a.finished),
+      );
+    });
+    await page.screenshot({ path: path.join(reports, 'tree-' + name + '.png'), animations: 'disabled' });
+  };
+  await createResource(page, 'New document');
+  await editor(page).click();
+  await page.keyboard.type('# First heading');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Details');
+  await saved(page);
+  const title = page.locator('.docs-title');
+  await expect(title).toHaveValue('First heading');
+  await expect(side.locator('.docs-row')).toHaveAttribute('title', 'First heading');
+  await button(page, 'Share').click();
+  await button(dialog(page), 'Create code').click();
+  const invite = await dialog(page).getByRole('textbox').inputValue();
+  assert.ok(invite);
+  await page.keyboard.press('Escape');
+  const guest = await signIn();
+  await button(guest, 'Join with code').click();
+  await expect(dialog(guest)).toHaveAttribute('aria-modal', 'false');
+  await dialog(guest).getByRole('textbox').fill(invite);
+  await button(dialog(guest), 'Join with code').click();
+  await expect(dialog(guest)).toHaveCount(0);
+  await expect(guest.locator('.docs-title')).toHaveValue('First heading');
+  await guest.context().close();
+  last = page;
+  const folder = button(side, 'Design'),
+    nested = side.getByRole('group', { name: 'Design' });
+  await button(side, 'New folder').click();
+  await expect(dialog(page)).toHaveAttribute('aria-modal', 'false');
+  const name = dialog(page).getByRole('textbox', { name: 'Folder name' });
+  await expect(name).toBeFocused();
+  await name.fill('Design');
+  await shot('folder');
+  await name.press('Enter');
+  await expect(folder).toBeFocused();
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
+  await expect(side.locator('.docs-row')).toHaveCount(1);
+  await button(side, 'All documents').click();
+  await folder.hover();
+  await button(side, 'Create · Design').click();
+  await expect(dialog(page)).toContainText('Design');
+  await expect(dialog(page)).toHaveAttribute('aria-modal', 'false');
+  await button(dialog(page), 'New document').click();
+  await expect(title).toHaveValue('');
+  await documentAction(page, 'Markdown');
+  await page.locator('.docs-source').fill('## **Launch** plan\n\nShip the first release.');
+  await saved(page);
+  await expect(title).toHaveValue('Launch plan');
+  await title.fill('Design review');
+  await page.locator('.docs-source').fill('# Changes\n\nReview the release plan.');
+  await saved(page);
+  await expect(title).toHaveValue('Design review');
+  await page.reload();
+  await navigate(page);
+  await expect(nested.locator('.docs-row')).toHaveAttribute('title', 'Design review');
+  await expect(title).toHaveValue('Design review');
+  await folder.press('ArrowLeft');
+  await expect(nested).toHaveCount(0);
+  await expect(side.locator('.docs-row')).toContainText('First heading');
+  await typeFilter(page, 'Text documents');
+  await expect(side.locator('.docs-row')).toHaveCount(2);
+  await expect(side.locator('.docs-file-place')).toHaveText('Design');
+  await typeFilter(page, 'All types');
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
+  await folder.press('ArrowLeft');
+  await folder.press('ArrowRight');
+  await folder.press('ArrowRight');
+  await expect(nested.locator('.docs-row')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(folder).toBeFocused();
+  await side.locator('.docs-row').filter({ hasText: 'First heading' }).click();
+  await page.mouse.move(420, 320);
+  await shot('light');
+  const action = button(side, 'Organize document · First heading');
+  await action.press('Enter');
+  await expect(dialog(page)).toHaveAttribute('aria-modal', 'false');
+  await expect(button(dialog(page), 'Add to favorites')).toBeFocused();
+  await shot('move');
+  await page.keyboard.press('Escape');
+  await expect(action).toBeFocused();
+  await action.click();
+  await button(dialog(page), 'Design').click();
+  await expect(nested.locator('.docs-row')).toHaveCount(2);
+  await expect(nested.locator('.docs-row[aria-current]')).toBeFocused();
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 730 });
+  await button(page.locator('.docs-page main > header'), 'Document library').click();
+  await button(side, 'Edit folder · Design').click();
+  await expect(dialog(page)).toBeInViewport({ ratio: 0.99 });
+  await shot('compact');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.reload();
+  await navigate(page, '文档');
+  await expect(nested.locator('.docs-row')).toHaveCount(2);
+  await expect(title).toHaveValue('First heading');
+  await shot('zh');
+  await page.context().close();
+  result.checks.push(
+    'Heading defaults across editors and sign-ins, explicit name protection and anchored invitations',
+    'Folder tree disclosure and focus, adjacent file actions, narrow dialogs and reload in Chinese',
   );
 }
 async function workspacePolish() {
@@ -2727,6 +2848,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await libraryTree();
   await workspacePolish();
   await businessAnalysis();
   await dashboards();
@@ -3218,7 +3340,7 @@ try {
   await button(aside, 'New folder').click();
   await dialog(a).getByRole('textbox').fill('Roadmaps');
   await button(dialog(a), 'Save').click();
-  await expect(button(aside, 'Roadmaps')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(aside, 'Roadmaps')).toHaveAttribute('aria-expanded', 'true');
   await expect(button(organized, 'Roadmaps')).toBeVisible();
   await createResource(a, 'New document');
   await a.locator('.docs-title').fill('North star');
@@ -3272,8 +3394,10 @@ try {
   await button(organized, 'Favorites').click();
   await expect(organized.locator('.docs-row')).toContainText('North star');
   await expect(organized.locator('.docs-row [aria-label=Pinned]')).toBeVisible();
+  await button(organized, 'All documents').click();
   await button(organized, 'Roadmaps').click();
-  await expect(organized.locator('.docs-row')).toContainText('North star');
+  const nested = organized.getByRole('group', { name: 'Roadmaps' }).locator('.docs-row');
+  await expect(nested).toContainText('North star');
   await button(aside, 'All documents').click();
   await expect(a.locator('.docs-row').first()).toContainText('North star');
   await a.screenshot({ path: path.join(reports, 'library.png') });
@@ -3281,10 +3405,12 @@ try {
   await expect(a.locator('.docs-row').first()).toContainText('North star');
   await organize.click();
   await button(dialog(a), 'No folder').click();
-  await expect(organized.locator('.docs-row')).toHaveCount(0);
+  await expect(nested).toHaveCount(0);
+  await expect(organized.locator('.docs-rows > .docs-entry .docs-row').filter({ hasText: 'North star' })).toBeVisible();
   await organize.click();
   await button(dialog(a), 'Roadmaps').click();
-  await expect(organized.locator('.docs-row')).toContainText('North star');
+  await expect(nested).toContainText('North star');
+  await button(aside, 'All documents').click();
   await button(aside, 'Edit folder · Roadmaps').click();
   await dialog(a).getByRole('textbox').fill('Planning');
   await button(dialog(a), 'Save').click();
@@ -3293,6 +3419,7 @@ try {
   await button(dialog(a), 'Delete folder').click();
   await button(dialog(a), 'Delete folder').click();
   await expect(button(organized, 'Planning')).toHaveCount(0);
+  await expect(aside.locator('.docs-rows button:focus')).toHaveCount(1);
   await expect(organized.locator('.docs-row').first()).toContainText('North star');
   await button(a, 'Outline').click();
   await organized.locator('.docs-row').first().click();

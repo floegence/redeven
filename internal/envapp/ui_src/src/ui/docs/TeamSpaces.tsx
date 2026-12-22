@@ -1,9 +1,10 @@
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { Building2, KeyRound, FolderClosed, FolderPlus, Settings2, Plus, UserPlus, Users, X } from 'lucide-solid';
+import { Building2, KeyRound, FolderClosed, FolderPlus, Settings2, Plus, UserPlus, X } from 'lucide-solid';
 import { createSignal, createEffect, createMemo, For, Show, onCleanup } from 'solid-js';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { createClientId } from '../utils/clientId';
+import { WorkspacePanel } from './WorkspacePanel';
 import { Avatar, personName, roles } from './People';
 import type { Person, Role } from './collaboration';
 import type { DocsWorkspace, Label, SpaceChange, Space } from './workspace';
@@ -30,94 +31,16 @@ function useSpaceChange(w: DocsWorkspace) {
   }
   return { busy, error, run };
 }
-export function TeamNavigation(props: Common & { write: boolean; filter: string; select: (key: string) => void }) {
-  const { w, t } = props,
-    i18n = useI18n();
-  const [target, setTarget] = createSignal(''),
-    [join, setJoin] = createSignal(false),
-    [name, setName] = createSignal(''),
-    [code, setCode] = createSignal('');
-  const { busy, run, error } = useSpaceChange(w);
-  const current = () => w.spaces().find((s) => s.id === target());
+export function AddSpace(props: Common & { reveal: (key: string) => void }) {
+  const { w, t } = props;
   return (
-    <>
-      <div class="docs-folders-head docs-team-head">
-        <span>
-          <Building2 size={15} />
-          {t('spaces')}
-        </span>
-        <Show when={props.write}>
-          <button
-            type="button"
-            class="docs-icon"
-            aria-label={t('addSpace')}
-            title={t('addSpace')}
-            onClick={() => {
-              setJoin(false);
-              setName('');
-              setCode('');
-              setTarget('new');
-            }}
-          >
-            <Plus />
-          </button>
-        </Show>
-      </div>
-      <Show when={w.spaces().length}>
-        <div class="docs-folder-list docs-space-list">
-          <For each={w.spaces()}>
-            {(space) => (
-              <>
-                <div class="docs-folder-row" data-selected={props.filter === 's:' + space.id}>
-                  <button
-                    type="button"
-                    onClick={() => props.select('s:' + space.id)}
-                    title={space.name + ' · ' + t(space.role)}
-                  >
-                    <Users size={15} />
-                    <span>{space.name}</span>
-                  </button>
-                  <Show when={props.write && space.role === 'owner'}>
-                    <button
-                      type="button"
-                      class="docs-icon"
-                      title={t('manageSpace')}
-                      aria-label={t('manageSpace') + ' · ' + space.name}
-                      onClick={() => setTarget(space.id)}
-                    >
-                      <Settings2 />
-                    </button>
-                  </Show>
-                </div>
-                <For each={space.folders}>
-                  {(folder) => (
-                    <div class="docs-folder-row docs-team-child" data-selected={props.filter === 'f:' + folder.id}>
-                      <button
-                        type="button"
-                        title={space.name + ' / ' + folder.name + ' · ' + t(folder.role)}
-                        onClick={() => props.select('f:' + folder.id)}
-                      >
-                        <FolderClosed size={14} />
-                        <span>{folder.name}</span>
-                      </button>
-                    </div>
-                  )}
-                </For>
-              </>
-            )}
-          </For>
-        </div>
-      </Show>
-      <Show when={target() === 'new'}>
-        <Dialog
-          open
-          class="max-w-sm"
-          title={t('addSpace')}
-          closeLabel={i18n.t('common.actions.close')}
-          onOpenChange={(v) => {
-            if (!v && !busy()) setTarget('');
-          }}
-        >
+    <WorkspacePanel class="docs-icon" label={t('addSpace')} panelClass="docs-library-panel" end trigger={<Building2 />}>
+      {(close) => {
+        const [join, setJoin] = createSignal(false),
+          [name, setName] = createSignal(''),
+          [code, setCode] = createSignal('');
+        const { busy, run, error } = useSpaceChange(w);
+        return (
           <form
             class="docs-modal docs-team-dialog"
             onSubmit={(e) => {
@@ -128,8 +51,8 @@ export function TeamNavigation(props: Common & { write: boolean; filter: string;
                   ? { action: 'join', name: name().trim(), code: code().trim() }
                   : { action: 'create', id: createClientId(), name: name().trim() },
                 (id) => {
-                  props.select('s:' + id);
-                  setTarget(join() ? '' : id);
+                  close();
+                  props.reveal('s:' + id);
                 },
               );
             }}
@@ -154,7 +77,7 @@ export function TeamNavigation(props: Common & { write: boolean; filter: string;
             <label>
               {t(join() ? 'teamName' : 'spaceName')}
               <Input
-                autofocus
+                data-initial-focus
                 value={name()}
                 maxLength={join() ? 48 : 100}
                 onInput={(e) => setName(e.currentTarget.value)}
@@ -173,24 +96,39 @@ export function TeamNavigation(props: Common & { write: boolean; filter: string;
               {t(join() ? 'joinSpace' : 'newSpace')}
             </Button>
           </form>
+        );
+      }}
+    </WorkspacePanel>
+  );
+}
+
+export function ManageSpace(props: Common & { space: Space }) {
+  const { w, t } = props,
+    i18n = useI18n();
+  const [open, show] = createSignal(false);
+  return (
+    <>
+      <button
+        type="button"
+        class="docs-icon"
+        title={t('manageSpace')}
+        aria-label={t('manageSpace') + ' · ' + props.space.name}
+        onClick={() => show(true)}
+      >
+        <Settings2 />
+      </button>
+      <Show when={open()}>
+        <Dialog
+          open
+          class="max-w-lg"
+          title={props.space.name}
+          closeLabel={i18n.t('common.actions.close')}
+          onOpenChange={show}
+        >
+          <div class="docs-modal">
+            <TeamPanel w={w} t={t} space={props.space} />
+          </div>
         </Dialog>
-      </Show>
-      <Show when={current()}>
-        {(space) => (
-          <Dialog
-            open
-            class="max-w-lg"
-            title={space().name}
-            closeLabel={i18n.t('common.actions.close')}
-            onOpenChange={(v) => {
-              if (!v) setTarget('');
-            }}
-          >
-            <div class="docs-modal">
-              <TeamPanel w={w} t={t} space={space()} />
-            </div>
-          </Dialog>
-        )}
       </Show>
     </>
   );

@@ -17,11 +17,11 @@ Migrate and verify `apps/documents/documents.sqlite` before readiness. Include i
 
 ## Personal library
 
-Default private. GET `/library` lists visible items, folders, roles and unread count. Check names on rename/removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort Recent by visit, others by pin then change. Keep distinct icons when shared/pinned. Filter location/type before paging. Create in selected folder. Import books privately. Label overflow tools. Show save state beside title.
+Default private. GET `/library` lists visible items, folders, roles and unread count. Check names on rename/removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. All shows one tree. Expand folders in place. File once under a personal folder, otherwise the visible team folder, space or root. Sort Recent by visit, siblings by pin then change. Keep distinct file icons. Search, type and special views span folders. Filter before paging. Create in the indicated location, import books privately. Anchor routine library actions locally. Reserve dialogs for complex settings and review. Show save state beside title.
 
 ## Editing and synchronization
 
-UUID, 240-character title, 512 KiB Markdown. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.
+UUID, 240-character title, 512 KiB Markdown. While editing untitled text, follow the first nonempty top-level heading across autosaves. Manual naming or reopening a saved name ends tracking. Clearing the name re-enables it on the next edit. Never rename on read. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.
 
 PUT verifies revision (0 creates), deduplicates latest retries and appends immutable edits/restores/archive changes atomically. Page 50 backwards exclusively. Archives read-only. Serialize [saves](document-collaboration.md#editing), defer IME, keep later edits and failed drafts, guard switches and unload. Refresh on entry/reconnect/invalidation.
 

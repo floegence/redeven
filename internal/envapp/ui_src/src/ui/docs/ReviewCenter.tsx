@@ -1,6 +1,7 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { ArrowLeft, Bell, CheckCheck, AtSign, MessageSquare, GitPullRequest, PenLine } from 'lucide-solid';
 import { createSignal, createMemo, createEffect, onCleanup, untrack, For, Show } from 'solid-js';
+import { WorkspacePanel } from './WorkspacePanel';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { Avatar, personName } from './People';
@@ -78,142 +79,121 @@ function Stamp(props: { time: number }) {
   return <small>{i18n.formatDateTime(props.time, { dateStyle: 'short', timeStyle: 'short' })}</small>;
 }
 export function Inbox(props: Common & { write: boolean; open: (n: Notice) => Promise<boolean> }) {
-  const { w, t } = props,
-    i18n = useI18n();
-  const [open, show] = createSignal(false),
-    [only, setOnly] = createSignal(false);
+  const { w, t } = props;
   return (
-    <>
-      <button
-        type="button"
-        class="docs-icon docs-badge-button"
-        title={t('inbox')}
-        aria-label={t('inbox')}
-        onClick={() => show(true)}
-      >
-        <Bell />
-        <Show when={w.unread()}>
-          <small>{w.unread() > 99 ? '99+' : w.unread()}</small>
-        </Show>
-      </button>
-      <Show when={open()}>
-        {(_visible) => {
-          const feed = pages<Notice>(w, () => '/inbox/' + (only() ? 'unread/' : 'all/'));
-          const [busy, setBusy] = createSignal(false),
-            [error, setError] = createSignal(false);
-          async function visit(item: Notice, all = false, readOnly = false) {
-            if (busy() || !item) return;
-            setBusy(true);
-            setError(false);
-            try {
-              if (!all && !readOnly) {
-                if (!(await props.open(item))) {
-                  setError(true);
-                  return;
-                }
-                show(false);
+    <WorkspacePanel
+      label={t('inbox')}
+      class="docs-icon docs-badge-button"
+      panelClass="docs-library-panel docs-inbox-panel"
+      trigger={
+        <>
+          <Bell />
+          <Show when={w.unread()}>
+            <small>{w.unread() > 99 ? '99+' : w.unread()}</small>
+          </Show>
+        </>
+      }
+    >
+      {(close) => {
+        const [only, setOnly] = createSignal(false);
+        const feed = pages<Notice>(w, () => '/inbox/' + (only() ? 'unread/' : 'all/'));
+        const [busy, setBusy] = createSignal(false),
+          [error, setError] = createSignal(false);
+        async function visit(item: Notice, all = false, readOnly = false) {
+          if (busy() || !item) return;
+          setBusy(true);
+          setError(false);
+          try {
+            if (!all && !readOnly) {
+              if (!(await props.open(item))) {
+                setError(true);
+                return;
               }
-              if (props.write && (all || !item.seen)) {
-                await w.request('/inbox', 'POST', { seq: item.seq, all });
-                void w.refresh();
-              }
-            } catch {
-              setError(true);
-            } finally {
-              setBusy(false);
+              close();
             }
+            if (props.write && (all || !item.seen)) {
+              await w.request('/inbox', 'POST', { seq: item.seq, all });
+              void w.refresh();
+            }
+          } catch {
+            setError(true);
+          } finally {
+            setBusy(false);
           }
-          return (
-            <Dialog
-              open
-              class="max-w-lg docs-inbox-modal"
-              title={t('inbox')}
-              closeLabel={i18n.t('common.actions.close')}
-              onOpenChange={(v) => show(v)}
-            >
-              <div class="docs-modal docs-team-dialog">
-                <div class="docs-thread-tabs">
-                  <For each={[false, true]}>
-                    {(yes) => (
-                      <button type="button" aria-pressed={yes === only()} onClick={() => setOnly(yes)}>
-                        {yes ? t('unread') + ' · ' + w.unread() : t('allNotices')}
-                      </button>
-                    )}
-                  </For>
-                  <span class="docs-space" />
-                  <Show when={props.write && w.unread() && feed.list().length}>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy()}
-                      onClick={() => void visit(feed.list()[0], true)}
-                    >
-                      <CheckCheck size={14} />
-                      {t('markAll')}
-                    </Button>
-                  </Show>
-                </div>
-                <div class="docs-inbox-list">
-                  <For each={feed.list()}>
-                    {(n) => {
-                      const Icon = reviewNotice(n)
-                        ? GitPullRequest
-                        : n.kind.endsWith('Mention')
-                          ? AtSign
-                          : MessageSquare;
-                      return (
-                        <div data-unread={!n.seen}>
-                          <button type="button" disabled={busy()} onClick={() => void visit(n)}>
-                            <Icon size={16} />
-                            <span>
-                              <strong>
-                                {personName(n.author, t)} · {t(n.kind)}
-                              </strong>
-                              <span>{w.library().find((r) => r.id === n.doc)?.title || t('blank')}</span>
-                              <Stamp time={n.created} />
-                            </span>
-                          </button>
-                          <Show when={!n.seen && props.write}>
-                            <button
-                              type="button"
-                              class="docs-dot"
-                              aria-label={t('markRead')}
-                              title={t('markRead')}
-                              onClick={() => void visit(n, false, true)}
-                              disabled={busy()}
-                            />
-                          </Show>
-                        </div>
-                      );
-                    }}
-                  </For>
-                  <Show when={!feed.loading() && !feed.error() && !feed.list().length}>
-                    <p class="docs-empty-discussions">{t('caughtUp')}</p>
-                  </Show>
-                </div>
-                <Show when={feed.error() || error()}>
-                  <button
-                    type="button"
-                    role="alert"
-                    onClick={() => {
-                      setError(false);
-                      feed.retry();
-                    }}
-                  >
-                    {t('failed')} · {t('retry')}
+        }
+        return (
+          <div class="docs-modal docs-team-dialog">
+            <div class="docs-thread-tabs">
+              <For each={[false, true]}>
+                {(yes) => (
+                  <button type="button" aria-pressed={yes === only()} onClick={() => setOnly(yes)}>
+                    {yes ? t('unread') + ' · ' + w.unread() : t('allNotices')}
                   </button>
-                </Show>
-                <Show when={feed.more()}>
-                  <Button size="sm" disabled={feed.loading()} onClick={feed.next}>
-                    {t('moreHits')}
-                  </Button>
-                </Show>
-              </div>
-            </Dialog>
-          );
-        }}
-      </Show>
-    </>
+                )}
+              </For>
+              <span class="docs-space" />
+              <Show when={props.write && w.unread() && feed.list().length}>
+                <Button size="sm" variant="ghost" disabled={busy()} onClick={() => void visit(feed.list()[0], true)}>
+                  <CheckCheck size={14} />
+                  {t('markAll')}
+                </Button>
+              </Show>
+            </div>
+            <div class="docs-inbox-list">
+              <For each={feed.list()}>
+                {(n) => {
+                  const Icon = reviewNotice(n) ? GitPullRequest : n.kind.endsWith('Mention') ? AtSign : MessageSquare;
+                  return (
+                    <div data-unread={!n.seen}>
+                      <button type="button" disabled={busy()} onClick={() => void visit(n)}>
+                        <Icon size={16} />
+                        <span>
+                          <strong>
+                            {personName(n.author, t)} · {t(n.kind)}
+                          </strong>
+                          <span>{w.library().find((r) => r.id === n.doc)?.title || t('blank')}</span>
+                          <Stamp time={n.created} />
+                        </span>
+                      </button>
+                      <Show when={!n.seen && props.write}>
+                        <button
+                          type="button"
+                          class="docs-dot"
+                          aria-label={t('markRead')}
+                          title={t('markRead')}
+                          onClick={() => void visit(n, false, true)}
+                          disabled={busy()}
+                        />
+                      </Show>
+                    </div>
+                  );
+                }}
+              </For>
+              <Show when={!feed.loading() && !feed.error() && !feed.list().length}>
+                <p class="docs-empty-discussions">{t('caughtUp')}</p>
+              </Show>
+            </div>
+            <Show when={feed.error() || error()}>
+              <button
+                type="button"
+                role="alert"
+                onClick={() => {
+                  setError(false);
+                  feed.retry();
+                }}
+              >
+                {t('failed')} · {t('retry')}
+              </button>
+            </Show>
+            <Show when={feed.more()}>
+              <Button size="sm" disabled={feed.loading()} onClick={feed.next}>
+                {t('moreHits')}
+              </Button>
+            </Show>
+          </div>
+        );
+      }}
+    </WorkspacePanel>
   );
 }
 export function Revisions(props: Common & { target: string; close: () => void; start: () => void; write: boolean }) {
