@@ -114,7 +114,7 @@ export function userInputLines(context) {
 
 // Inspect the final Responses request, including strict provider schemas.
 function assertTerminalTools(tools, report) {
-  const terminal = tools.filter((tool) => /^(terminal|floeterm)_/.test(tool.name));
+  const terminal = tools.filter((tool) => /^(command|shared_terminal|terminal|floeterm)_/.test(tool.name));
   const descriptions = {
     command_run: /ordinary commands.*process_id/,
     command_read_output: /output stream.*command_run.*process_id/,
@@ -129,8 +129,8 @@ function assertTerminalTools(tools, report) {
   for (const { name, description, parameters } of terminal) {
     assert.match(description, descriptions[name]);
     const props = parameters.properties;
-    assert.equal('process_id' in props, name.startsWith('terminal_') && name !== 'command_run');
-    assert.equal('terminal_ref' in props, name.startsWith('floeterm_') && name !== 'shared_terminal_create');
+    assert.equal('process_id' in props, name.startsWith('command_') && name !== 'command_run');
+    assert.equal('terminal_ref' in props, name.startsWith('shared_terminal_') && name !== 'shared_terminal_create');
     assert.equal('observation_ref' in props, name === 'shared_terminal_send_input');
     for (const key of ['screen_ref', 'row_start', 'row_count']) assert.equal(key in props, name === 'shared_terminal_observe_screen');
   }
