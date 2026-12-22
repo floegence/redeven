@@ -93,6 +93,42 @@ func TestRoleModelIsolation(t *testing.T) {
 	}
 }
 
+func TestRoleModelsDesktop(t *testing.T) {
+	for _, id := range []string{"desktop:", "desktop:model_", "desktop:model_invalid/name"} {
+		if ValidWorkerModel(NativeWorker, id) || validRoleChat(id) {
+			t.Fatalf("invalid Desktop model accepted: %q", id)
+		}
+	}
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { store.Close() }()
+	owner := session.PersonalDataOwner{Namespace: "test", Environment: "remote", User: "one"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const desktop = "desktop:model_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	for _, chat := range []string{desktop, "local/next"} {
+		w, err := store.Workspace(ctx, owner, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		role := w.Roles[0]
+		role.Models.Chat = chat
+		_, err = store.Apply(ctx, owner, project, "roles", role.ID, Change{Revision: w.Project.Revision, RequestID: uuid.NewString(), Models: &role.Models})
+		if err != nil {
+			t.Fatal(err)
+		}
+		route, err := store.WorkerRoute(ctx, owner, project, role.ID, role.WorkerAgents)
+		if err != nil || route.Model != desktop {
+			t.Fatalf("expected original Desktop Worker model, got %+v, err=%v", route, err)
+		}
+	}
+}
+
 func TestRoleModelMigrationV28(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "projects.sqlite")

@@ -86,7 +86,7 @@ func (p ExecutionPolicy) WorkerModel(role, agent, chat string) string {
 }
 
 func validRoleChat(id string) bool {
-	return id == "" || len(id) <= 512 && strings.TrimSpace(id) == id && strings.IndexFunc(id, unicode.IsControl) < 0 && (ValidWorkerModel(NativeWorker, id) || strings.HasPrefix(id, "desktop:") && len(id) > len("desktop:"))
+	return id == "" || len(id) <= 512 && strings.TrimSpace(id) == id && strings.IndexFunc(id, unicode.IsControl) < 0 && ValidWorkerModel(NativeWorker, id)
 }
 
 func saveRoleModels(ctx context.Context, tx *sql.Tx, project, role string, grants []string, change Change) error {

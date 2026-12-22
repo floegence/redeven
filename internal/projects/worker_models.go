@@ -29,6 +29,12 @@ var (
 // ValidWorkerModel checks syntax. The provider or CLI owns availability.
 func ValidWorkerModel(worker, model string) bool {
 	if worker == NativeWorker {
+		// A desktop model is an opaque directory ID. The authenticated session
+		// must still resolve it at execution, just like a provider/model pair.
+		if strings.HasPrefix(model, "desktop:") {
+			id, ok := strings.CutPrefix(model, "desktop:model_")
+			return ok && len(model) <= 512 && !strings.Contains(id, "/") && workerModelID.MatchString(id)
+		}
 		provider, name, ok := strings.Cut(model, "/")
 		return ok && provider != "" && name != "" && len(model) <= 512 && strings.TrimSpace(model) == model && !strings.ContainsAny(model, "\r\n\x00")
 	}

@@ -498,6 +498,10 @@ func TestServiceListModelsUsesDesktopModelSourceWithoutRemoteConfig(t *testing.T
 			if model.ID != modelID {
 				t.Fatalf("model.ID=%q", model.ID)
 			}
+			ids, err := svc.ProjectRediModels(t.Context(), nil)
+			if err != nil || !reflect.DeepEqual(ids, []string{modelID}) {
+				t.Fatalf("Project Redi models=%v, want [%s], err=%v", ids, modelID, err)
+			}
 			if model.Source != "desktop_model_source" || model.SourceLabel != "Desktop" {
 				t.Fatalf("model source=(%q,%q), want desktop model source", model.Source, model.SourceLabel)
 			}
