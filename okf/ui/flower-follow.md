@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi automatic follow and reading
 tags: [flower, scrolling, streaming, selection]
 lifecycle: contract
-reviewed_at: "2026-12-21"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -31,14 +31,16 @@ For one frame during live growth, accept actual downward travel clipped at the l
 
 Refresh paused [documents](../../internal/flower_ui/src/flowerReadingDocument.ts) from the first mounted row. At a root page boundary sample one same-leaf continuation before publication to retain a moving answer at row 41. Preserve earlier paging. Limit siblings to 160 even during tool autopaging. Evict and restore member readers with their edge. Protect visible, focused, selected and manually expanded rows. Staging cannot evict published readers.
 
-During unattended follow, measure the transferred Markdown block relative to the scrollport. Subtract movement above the answer and contraction within it before calculating new growth. Translate an in-flight growth target, position and velocity sample together. Do not credit an unscrollable intermediate publication height as travel. Pure [turn folding](flower-turn-process-disclosure.md#placement-and-motion) keeps the answer still while earlier content moves down. When the start edge prevents further travel, keep only the missing distance above the transcript. New overflow consumes it. Navigation and width changes discard it. SubAgent retains its progress slot only after use within the open thread.
+During unattended follow, anchor the latest mounted answer of the active turn/run, including cold provisional prose without a live draft. Keep its identity through settlement, not into the next execution. Measure the Markdown block and surviving trailing segment relative to the scrollport. Pure [turn folding](flower-turn-process-disclosure.md#placement-and-motion) moves earlier content down without moving the answer. Translate growth position, destination and velocity sample together. Neither a native clamp nor an unpainted intermediate height counts as travel.
 
-At settlement, measure the surviving visible paragraph before compensating a short reply for lost space below it. Ease residual streaming end space to zero without another resize. Keep start and end space local to the viewport. Never pace a manual disclosure as output or move a paused reader for automatic follow.
+At the start edge keep only the missing travel above the transcript. Release it once as overflow returns. If a trailing reference disappears or a progress lane exits at completion, retain only the range needed below the surviving text, even across a simultaneous fold. Measure actual content when the page fits. Growth spends this space. A later resize or navigation must not accumulate it. Keep both adjustments local to the viewport, including reduced motion. Never pace a manual disclosure as output or move a paused reader for automatic follow.
 
 # Boundaries
 
 Only physical sends advance attempts. Compaction can discard previews. Maintain draft visibility through promotion and settlement.
 
 # Evidence
+
+Sample the original paragraph and question every frame. Limit rebound and pure-fold drift to 1 CSS px. Include the Automation run progress lane, terminal heights 359 and 360, private cold opens, multiple tools, reference completion and the next tool-only run.
 
 [Navigation](../../internal/envapp/ui_src/src/ui/FlowerSurface.sendLatest.browser.test.tsx), [hosts](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx), [motion](../../internal/flower_ui/src/flowerScrollTail.test.ts), [selection](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) and [desktop](../operations/flower-long-thread-gate.md#dense-edit-and-follow).

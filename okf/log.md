@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-22
+
+- Keep [followed Redi answers](ui/flower-follow.md) steady across cold opens, Markdown contractions and progress lane exits during automatic folds.
+
 ## 2026-12-21
 
 - Keep [Redi follow](ui/flower-follow.md) through native clamping, compaction and thread switches while protecting upward reading.
