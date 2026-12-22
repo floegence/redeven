@@ -1108,10 +1108,10 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await reattach.click({ timeout: 5000 });
   await until('idle re-share', async () => (await trigger.getAttribute('aria-label')) === 'Shared with Redi');
   await toggle.click();
-  await trigger.click();
-  await app.getByRole('menuitem', { name: 'Stop sharing', exact: true }).first().click({ timeout: 5000 });
+  await header(panel).locator('.tr-history button').click();
+  await app.getByRole('menuitem', { name: 'Stop sharing', exact: true }).click({ timeout: 5000 });
   await until('second idle stop', async () => (await trigger.getAttribute('aria-label')) === 'Ask Redi');
-  report.checks.push('stop between turns, explicit re-share, stop again before starting a separate chat');
+  report.checks.push('stop between turns, explicit re-share, stop again from the conversation menu before starting a separate chat');
   await header(panel).locator('.tr-history button').click();
   await app.getByRole('menuitem', { name: 'New chat', exact: true }).click({ timeout: 3000 });
   await header(panel).getByRole('button', { name: 'Open chat' }).waitFor({ state: 'hidden', timeout: 5000 });

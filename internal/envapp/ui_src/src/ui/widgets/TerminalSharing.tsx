@@ -350,7 +350,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           if (project() && !target()) props.ask('bottom');
         }}
       >
-        <RediIcon size={17} scene={grant(props.id) ? 'working' : 'listen'} still={!grant(props.id)} />
+        <RediIcon size={16} scene={grant(props.id) ? 'working' : 'listen'} still={!grant(props.id)} />
         <span>{triggerLabel()}</span>
         <Show when={!project() || target()}>
           <ChevronDown size={11} />

@@ -1,6 +1,6 @@
 import { batch, createEffect, createSignal, lazy, on, onCleanup, Show, Suspense, ErrorBoundary, type JSX } from 'solid-js';
 import { Dropdown, Switch } from '@floegence/floe-webapp-core/ui';
-import { ChevronDown, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
+import { ChevronDown, CircleStop, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import { RediIcon } from '../icons/RediIcon';
@@ -385,6 +385,12 @@ export function createTerminalRedi(props: Props) {
             disabled: sending() || (!!binding() && binding()?.thread_id !== id),
             icon: () => <History size={14} />,
           })),
+          ...(binding()
+            ? [
+                { id: 'stop-divider', separator: true, label: '' },
+                { id: 'stop', label: copy().stop, icon: () => <CircleStop size={14} />, disabled: sharing.busy() || !sharing.known() },
+              ]
+            : []),
           ...(!binding() && details() && tasks().length
             ? [
                 { id: 'divider', separator: true, label: '' },
@@ -405,7 +411,8 @@ export function createTerminalRedi(props: Props) {
         value={thread() ? 'history:' + thread() : undefined}
         onSelect={(id) => {
           const task = tasks().find((task) => 'task:' + task.turn_id === id);
-          if (task) void join(task);
+          if (id === 'stop') stopSharing();
+          else if (task) void join(task);
           else if (id === 'new' || id.startsWith('history:')) selectThread(id.slice(8));
         }}
       />

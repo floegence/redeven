@@ -852,6 +852,22 @@ func exerciseSharedTerminalContinuation(t *testing.T, resume bool) {
 
 // A failed, closed or revoked target must not disable another terminal or
 // turn an earlier observation into authority on the next user message.
+// Interleave a real Stop with catalog lookup deterministically, before the
+// result reaches the sharing lock. No scheduler timing or sleeps involved.
+type revokeOnLookup struct {
+	SharedShellHost
+	target string
+	stop   func()
+}
+
+func (h revokeOnLookup) SharedTerminal(ctx context.Context, meta *session.Meta, project, id string) (*termgo.Session, bool, error) {
+	shell, keyboard, err := h.SharedShellHost.SharedTerminal(ctx, meta, project, id)
+	if id == h.target {
+		h.stop()
+	}
+	return shell, keyboard, err
+}
+
 func TestSharedTerminalThreadConsent(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -910,10 +926,13 @@ func TestSharedTerminalThreadConsent(t *testing.T) {
 		t.Fatal(read)
 	}
 	b.release(first.thread, "read")
-	if _, err := svc.TerminalSharing(ctx, meta, stop); err != nil {
-		t.Fatal(err)
-	}
+	b.host = revokeOnLookup{SharedShellHost: host, target: one.ID, stop: func() {
+		if _, err := svc.TerminalSharing(ctx, meta, stop); err != nil {
+			t.Fatal(err)
+		}
+	}}
 	snapshot := launch("next", meta, first.mode)
+	b.host = host
 	if strings.Contains(snapshot, one.ID) || len(b.grants) != 2 || b.grants[two.ID].input == nil || b.grants[view.ID].input != nil || b.grants[two.ID].history || b.grants[two.ID].observation != "" {
 		t.Fatal(snapshot)
 	}
