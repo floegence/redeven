@@ -53,9 +53,11 @@ Under each role show actionable, queued, running and unread Workers once per ite
 
 Count activity and unread results without implying an overall verdict. A single Work count opens the linked item switcher. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open restricted execution explicitly. Ordinary continuation starts a linked draft.
 
-Group Worker, status, duration, receipt and stop above output. Disclose start time, model, PID, tools and assignment. Separate work status from numbered attempts. Default to latest and list each Worker, start time and result in history. Switching cancels stale reads. Inspect without sending, mark only the opened update seen and stop only the selected live run. Retain selection on refresh failure but suppress live indicators and stop.
+Group Worker, status, duration, receipt and stop above output. Disclose start, model, PID, tools and task. Distinguish item status from numbered runs. Default to latest. List Worker, start and result per run. Switching cancels stale reads. Inspect without sending. Mark only opened updates seen. Stop only the selected live run. On refresh failure keep selection, hide live state and stop.
 
-Show the full assignment in item history. Limit the sidebar and model summaries to 200 characters. Render assignments and reports as Markdown with explicit web links and no automatic media loads. Show reports before collapsible command records. Decode only matching legacy command and JSON pairs. Keep command output literal, flag incomplete capture and preserve the exact raw text.
+Show full tasks in history, 200 characters in sidebar and model summaries. Render tasks and reports as Markdown with explicit web links and no auto-loaded media. Keep exact raw reports. Flag partial capture. Decode only matching legacy command/JSON pairs.
+
+Show available steps in start order. Update commands in place with literal output. Expand running and failed commands. Follow progress until the reader scrolls away. Offer a jump back. Put the final report first. Missing confirmation stays unconfirmed.
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
@@ -88,5 +90,5 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 # Evidence
 
 - `EnvProjectsPage.browser.test.tsx` covers drafts, concurrent runs, cancellation and focus.
-- `ProjectPresentation.browser.test.tsx` covers routing, themes, responsive layout, reduced motion, history and report fidelity.
+- `ProjectPresentation.browser.test.tsx` covers routing, themes, responsive layout, reduced motion, history, live steps, scroll control and report fidelity.
 - `checkProjectWorkspace.mjs` exercises the authenticated Runtime, first turn, panel continuity and parallel Worker review.
