@@ -1528,6 +1528,105 @@ it('releases the final retained gap without another resize or user input', () =>
   controller.dispose();
 });
 
+describe('wheel input during live replacement', () => {
+  it('settles an equal-size replacement without a resize or input and then accepts native momentum', () => {
+    const { controller, raf } = createController();
+    const m = createViewport(1000);
+    controller.bind(m.viewport); raf.flushAll();
+    controller.preserveLayoutAnchor();
+    m.setScrollHeight(900); m.setScrollTop(800); m.setScrollHeight(1000);
+    controller.onScroll(); raf.flushAll();
+    expect(m.scrollTop()).toBe(900);
+    expect(controller.userInterruptionRevision()).toBe(0);
+    m.setScrollTop(870);
+    controller.onWheel({ target: m.viewport, deltaY: -10 } as unknown as WheelEvent);
+    controller.onScroll(); raf.flushAll();
+    expect(controller.followingLatest()).toBe(false);
+    expect(m.scrollTop()).toBe(870);
+    controller.dispose();
+  });
+
+  it.each(['scroll', 'layout', 'layout and refill', 'single sample'])('moves a pre-replacement anchor by the actual wheel step after a clamp (%s)', order => {
+    const { controller, raf } = createController();
+    const m = createViewport(1000);
+    let documentTop = 920;
+    const row = { isConnected: true, closest: () => null,
+      getBoundingClientRect: () => ({ top: documentTop - m.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+    Object.assign(m.viewport, { contains: () => true });
+    controller.bind(m.viewport); raf.flushAll();
+    controller.onWheel({ target: m.viewport, deltaY: -1 } as unknown as WheelEvent);
+    controller.preserveLayoutAnchor(row);
+    documentTop -= 100;
+    m.setScrollHeight(900); m.setScrollTop(800);
+    if (order === 'scroll') controller.onScroll();
+    if (order.startsWith('layout')) controller.flushLayout(false);
+    if (order === 'layout and refill') m.setScrollHeight(1000);
+    m.setScrollTop(799); controller.onScroll(); controller.flushLayout(false); raf.flushAll();
+    expect(controller.followingLatest()).toBe(false);
+    expect(row.getBoundingClientRect().top).toBe(21);
+    expect(m.scrollTop()).toBe(799);
+    controller.dispose();
+  });
+
+  it('does not turn a downward return into upward reading before scrollend', () => {
+    const raf = createRafHarness();
+    const c = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+    const m = createViewport(1000);
+    c.bind(m.viewport); raf.flushAll();
+    c.stopFollowing(); m.setScrollTop(650); c.onScroll();
+    c.onWheel({ target: m.viewport, deltaY: 300 } as unknown as WheelEvent);
+    m.setScrollTop(900); c.onScroll(); raf.flushAll();
+    expect(c.followingLatest()).toBe(true);
+    c.preserveLayoutAnchor();
+    m.setScrollHeight(930); m.setScrollTop(830); m.setScrollHeight(1000);
+    expect(c.onScroll()).toBeUndefined();
+    m.setScrollHeight(1500); c.measureAfterLayout(); raf.flushAll();
+    expect(c.followingLatest()).toBe(true);
+    expect(m.scrollTop()).toBe(1400);
+    c.dispose();
+  });
+
+  for (const order of ['wheel first', 'clamp first'] as const) {
+    it.each([0, 40, 100, 160])('keeps following through a clamp and %i px of regrowth (' + order + ')', growth => {
+      const raf = createRafHarness();
+      const interrupted = vi.fn();
+      const c = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false, onUserInteraction: interrupted });
+      const m = createViewport(1000);
+      const wheel = () => c.onWheel({ target: m.viewport, deltaY: -0.05 } as unknown as WheelEvent);
+      c.bind(m.viewport); raf.flushAll();
+      if (order === 'wheel first') wheel();
+      c.preserveLayoutAnchor();
+      m.setScrollHeight(900); m.setScrollTop(800); m.setScrollHeight(900 + growth);
+      if (order === 'clamp first') wheel();
+      c.flushLayout(false); c.onScroll(); raf.flushAll();
+      m.setScrollHeight(1500); c.measureAfterLayout(); raf.flushAll();
+      expect(interrupted).not.toHaveBeenCalled();
+      expect(c.userInterruptionRevision()).toBe(0);
+      expect(c.followingLatest()).toBe(true);
+      expect(c.showLatest()).toBe(false);
+      expect(m.scrollTop()).toBe(1400);
+      c.dispose();
+    });
+    it('honors one pixel of real upward travel (' + order + ')', () => {
+      const raf = createRafHarness();
+      const c = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+      const m = createViewport(1000);
+      c.bind(m.viewport); raf.flushAll();
+      const wheel = () => c.onWheel({ target: m.viewport, deltaY: -0.5 } as unknown as WheelEvent);
+      if (order === 'wheel first') wheel();
+      c.preserveLayoutAnchor();
+      m.setScrollHeight(900); m.setScrollTop(799);
+      if (order === 'clamp first') wheel();
+      c.onScroll(); raf.flushAll();
+      m.setScrollHeight(1500); c.measureAfterLayout(); raf.flushAll();
+      expect(c.followingLatest()).toBe(false);
+      expect(c.showLatest()).toBe(true);
+      expect(m.scrollTop()).toBe(799);
+      c.dispose();
+    });
+  }
+});
+
 it.each(['scroll', 'layout'])('keeps an edit return across a clamp followed by a first tool (%s first)', async first => {
   const raf = createRafHarness();
   const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });

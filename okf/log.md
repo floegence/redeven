@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Keep [Redi follow](ui/flower-follow.md) through native clamping, compaction and thread switches while protecting upward reading.
 - Keep [conversation sharing](ai/terminal-tool-runtime.md#shared-interactive-shells) across messages, renew access per turn and distinguish linked shells in [floating status](ui/flower-terminal-activity.md#shared-shell-controls).
 - Anchor [followed answers](ui/flower-follow.md) through automatic turn folds across Redi hosts. Verify short and overflowing layouts and [real tool publication](../scripts/check_flower_reply_publication.mjs) frame by frame.
 - Keep the [terminal screen and selected text](ui/flower-composer-references.md#terminal-snapshots) independent and current in Ask Redi until Send.

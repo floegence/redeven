@@ -12,7 +12,7 @@ const motionPreferences = commands as unknown as {
   emulateMediaPreferences: (preferences: { forcedColors?: 'active' | 'none'; reducedMotion?: 'reduce' | 'no-preference' }) => Promise<void>;
 };
 
-async function mountSendHistory(toolsFirst = false) {
+async function mountSendHistory(toolsFirst: boolean | 'compaction' = false) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'send-history', title: 'Send from history', messages: [] });
   const peer = thread({ thread_id: 'other-thread', title: 'Another conversation' });
@@ -22,6 +22,8 @@ async function mountSendHistory(toolsFirst = false) {
   }));
   let version = 1;
   let active = false;
+  type Phase = 'running' | 'compacted' | 'resumed';
+  let checkpoint: 'tools' | Phase | undefined = toolsFirst === 'compaction' ? 'tools' : undefined;
   let prose = '';
   let interest: FlowerHistoryRequest = {};
   const events: Array<FlowerLiveStreamEnvelope | Error> = [];
@@ -41,17 +43,27 @@ async function mountSendHistory(toolsFirst = false) {
     if (active && toolsFirst) {
       const execution = { turn_id: 'new-turn', run_id: 'new-run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
       const process: ReadingNode = { ...execution, key: { kind: 'process', id: execution.turn_id } };
-      const tool = (id: string): ReadingNode => ({ ...execution, key: { kind: 'item', id },
-        tool: { name: 'terminal_exec', renderer: 'terminal', description: id, status: 'success' } });
-      const children = new Map<string, ReadingNode[]>([
-        ['new-turn', [{ ...execution, key: { kind: 'sequence', id: 'batch' }, tool_count: 5 },
-          { ...execution, key: { kind: 'item', id: 'note' }, item: { kind: 'assistant', text: 'Checking the next file.', canonical_ordinal: 337 } }, tool('last')]],
-        ['batch', Array.from({ length: 5 }, (_, index) => tool('check-' + index))],
-      ]);
+      const tool = (id: string, status = 'success'): ReadingNode => ({ ...execution, key: { kind: 'item', id },
+        tool: { name: 'terminal_exec', renderer: 'terminal', description: id, status } });
+      const children = new Map<string, ReadingNode[]>();
+      if (checkpoint) {
+        const last = tool('third');
+        const members: ReadingNode[] = [{ ...execution, key: { kind: 'sequence', id: 'batch' }, tool_count: 3, failure_count: 1,
+          sequence_previews: checkpoint === 'tools' ? [{ ...last.tool!, item_id: last.key.id }] : undefined }];
+        if (checkpoint !== 'tools') members.push({ ...execution, key: { kind: 'compaction', id: 'auto' }, revision: checkpoint === 'running' ? 1 : 2,
+          compaction: checkpoint === 'running' ? { phase: 'start', status: 'running' } : { phase: 'complete', status: 'compacted', tokens_before: 200300, tokens_after_estimate: 50800 } });
+        if (checkpoint === 'resumed') members.push(tool('resumed'));
+        children.set('new-turn', members);
+        children.set('batch', [tool('first'), tool('second', 'error'), last]);
+      } else {
+        children.set('new-turn', [{ ...execution, key: { kind: 'sequence', id: 'batch' }, tool_count: 5 },
+          { ...execution, key: { kind: 'item', id: 'note' }, item: { kind: 'assistant', text: 'Checking the next file.', canonical_ordinal: 337 } }, tool('last')]);
+        children.set('batch', Array.from({ length: 5 }, (_, index) => tool('check-' + index)));
+      }
       const drafts: FlowerRuntimeCurrentItem[] = prose ? [{ kind: 'assistant', live: true, turn_id: 'new-turn', run_id: 'new-run',
         id: 'newest', ordinal: 339, text: prose }] : [];
       return publishedTranscript(seed, [...rows, process], rows.length - 23, { current: { ...current, items: drafts }, children,
-        leaf: 'leaf-admitted', turns: { 'new-turn': { run_id: 'new-run', started_at: execution.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
+        leaf: checkpoint ?? 'leaf-admitted', turns: { 'new-turn': { run_id: 'new-run', started_at: execution.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
     }
     return publishedTranscript(seed, rows, Math.max(0, rows.length - 24), { current, leaf: `leaf-${version}` });
   };
@@ -106,6 +118,7 @@ async function mountSendHistory(toolsFirst = false) {
   };
   const acknowledge = () => receipt.resolve({ client_request_id: launch.mock.calls[0][0].client_request_id, thread_id: seed.thread_id });
   return { root, viewport, history, readPage, launch, scroll, publish, acknowledge, interest: () => interest, connections: () => connections,
+    advance: async (phase: Phase) => { version++; checkpoint = phase; await publish(); },
     disconnect: () => { events.push(Object.assign(new Error('Connection lost'), { code: 'transport' })); wake?.(); },
     streamParagraphs: async (count: number) => {
       version++;
@@ -154,6 +167,77 @@ async function mountSendHistory(toolsFirst = false) {
     grow: () => { version++; items.push({ id: 'next-answer', ordinal: items.length + 1, kind: 'assistant', turn_id: 'new-turn', run_id: 'new-run', text: 'Subsequent output.\n\n'.repeat(16), live: true }); publish(); },
   };
 }
+
+it.each(['unattended', 'away', 'noise', 'expanded', 'read', 'return'])('keeps the reading destination across compaction and thread switches (%s)', async mode => {
+  const f = await mountSendHistory('compaction');
+  const view = f.viewport;
+  const gap = () => view().scrollHeight - view().clientHeight - view().scrollTop;
+  const latest = () => !!f.root.querySelector('[data-flower-scroll-to-latest]');
+  const change = async (id: string) => {
+    await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-thread-id="' + id + '"] button')!);
+    await waitFor(() => f.root.querySelector('main')?.dataset.flowerSelectedThreadId === id, 3000);
+  };
+  const back = async () => { await change('other-thread'); await change('send-history'); };
+  const follow = () => waitFor(() => Math.abs(gap()) <= 1 && !latest(), 3000);
+  const expectVisible = (element: Element) => {
+    const row = element.getBoundingClientRect(), bounds = view().getBoundingClientRect();
+    expect(row.height).toBeGreaterThan(0);
+    expect(row.top).toBeGreaterThanOrEqual(bounds.top - 1);
+    expect(row.bottom).toBeLessThanOrEqual(bounds.bottom + 1);
+  };
+  const divider = (state: string) => waitFor(() => !!view().querySelector('[data-flower-compaction-status="' + state + '"]'), 3000);
+  await f.send(); f.admit();
+  const turn = () => view().querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+  await waitFor(() => !!turn() && gap() <= 1, 3000);
+  if (mode === 'noise' || mode === 'expanded') {
+    await userEvent.click(turn());
+    await waitFor(() => !!view().querySelector('[data-flower-activity-item-id="third"]'), 3000);
+    await waitFor(() => !view().querySelector('[data-motion="opening"]'), 3000);
+    await follow();
+  }
+  const top = view().scrollTop;
+  // The direct tool rows become a folded sequence and a divider. Sample
+  // the browser's real clamp before the next layout and scroll callbacks.
+  let clamped: number | undefined;
+  const observe = new MutationObserver(() => {
+    if (!view().querySelector('[data-flower-compaction-status="compacting"]')) return;
+    observe.disconnect();
+    clamped = view().scrollTop;
+    view().dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaX: 40, deltaY: -0.05 }));
+  });
+  if (mode === 'noise') observe.observe(view(), { childList: true, subtree: true });
+  if (mode === 'read' || mode === 'return') f.scroll(view().scrollTop - 180, -180);
+  if (mode === 'return') f.scroll(view().scrollHeight, 500);
+  try { await f.advance('running'); await divider('compacting'); }
+  finally { observe.disconnect(); }
+  if (mode === 'noise') expect(clamped).toBeLessThan(top);
+  // Navigate without first requiring the outgoing reader to settle.
+  await back();
+  await divider('compacting');
+  if (mode === 'away') {
+    await change('other-thread');
+    await f.advance('compacted');
+    await change('send-history');
+  } else {
+    await f.advance('compacted');
+    await divider('compacted');
+    await back();
+  }
+  await divider('compacted');
+  await f.advance('resumed');
+  const resumed = () => view().querySelector('[data-flower-activity-item-id="resumed"]');
+  await waitFor(() => !!resumed(), 3000);
+  if (mode !== 'read') { await follow(); expectVisible(resumed()!); }
+  await f.streamParagraphs(20);
+  if (mode === 'read') {
+    await waitFor(() => gap() > 180 && latest(), 3000);
+    await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-flower-scroll-to-latest]')!);
+  }
+  await follow();
+  const last = [...view().querySelectorAll('p')].find(row => row.textContent === 'Output paragraph 19')!;
+  expectVisible(last);
+  expect(f.launch).toHaveBeenCalledTimes(1);
+}, 15000);
 
 it('animates a newly submitted message without animating loaded history', async () => {
   const fixture = await mountSendHistory();

@@ -157,6 +157,25 @@ it.each(transcripts)('follows the first overflow and releases live output to a r
     await expect.poll(gap).toBe(0);
     expect(scroll.userInterruptionRevision()).toBe(revision);
 
+    // Replace rows at capture time to force a native clamp before the wheel
+    // listener. The layout has its original height by the time input is read.
+    const before = viewport.scrollTop;
+    let clamped: number | undefined;
+    viewport.addEventListener('wheel', event => {
+      if (!event.isTrusted) return;
+      scroll.preserveLayoutAnchor();
+      const last = content.lastChild!;
+      last.remove();
+      clamped = viewport.scrollTop;
+      content.append(last);
+    }, { capture: true, once: true });
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -0.05, preserveScroll: true });
+    expect(clamped).toBeLessThan(before);
+    content.append('\nResumed output'.repeat(6));
+    await expect.poll(gap).toBe(0);
+    expect(scroll.userInterruptionRevision()).toBe(revision);
+    expect(scroll.showLatest()).toBe(false);
+
     await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -160, preserveScroll: true });
     expect(scroll.followingLatest()).toBe(false);
     const prior = viewport.scrollTop;

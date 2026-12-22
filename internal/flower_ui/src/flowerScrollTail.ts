@@ -96,6 +96,8 @@ export function createFlowerScrollTailController(
   let knownNaturalScrollHeight = 0;
   let knownViewportHeight = 0;
   let knownViewportWidth = 0;
+  // A page replacement may shrink and refill the range between measurements.
+  let publicationPending = false;
   let readingTailSpace = 0;
   let streamingTailSpace = 0;
   let followedAnswer: { element: HTMLElement; top?: number; height?: number } | undefined;
@@ -193,7 +195,8 @@ export function createFlowerScrollTailController(
   const trace = (event: string, delta?: number) => {
     if (!node?.hasAttribute?.('data-redi-scroll-debug')) return;
     console.debug('[Redi scroll]', { event, delta, following: followingLatest(), revision: intent.revision(),
-      top: node.scrollTop, height: node.scrollHeight, viewport: node.clientHeight, held: Boolean(disclosureHold()) });
+      top: node.scrollTop, height: node.scrollHeight, viewport: node.clientHeight, held: Boolean(disclosureHold()),
+      knownScrollTop, knownScrollHeight, knownViewportHeight, publicationPending, readingTailSpace, streamingTailSpace });
   };
   const clearFrame = (id: number) => {
     if (id) options.cancelAnimationFrame(id);
@@ -428,24 +431,34 @@ export function createFlowerScrollTailController(
     trace('returned to tail');
     scheduleLayout();
   };
-  const confirmsTravel = (input: ScrollInput, top: number, edge: number) => {
-    if (top > input.top) return input.direction >= 0;
-    if (input.direction > 0 || top === input.top) return false;
-    // Removing a reply can clamp the offset, then a tool can extend the
-    // range before either observer runs. Only credit travel the wheel could
-    // have produced, including travel from the contracted edge itself.
-    if (top >= edge || (input.upwardPixels !== undefined && edge < input.height - input.viewportHeight
-      && Math.min(input.top, edge) - top > input.upwardPixels + 1)) {
-      input.top = top;
-      return false;
-    }
-    return true;
+  // The browser may move before wheel dispatch or before the next layout.
+  // Replacing rows can clamp the offset and restore the entire scroll range
+  // between samples. In either order only attribute the distance an upward
+  // wheel can explain, allowing for rounding to a native pixel.
+  const nativeTravel = (from: number, previousEdge: number, top: number, edge: number, direction: number, upwardPixels?: number) => {
+    if (top > from) return direction >= 0 ? top - from : 0;
+    if (direction > 0 || top === from || top >= edge) return 0;
+    const delta = top - Math.min(from, edge);
+    // On stable content native momentum may exceed the current wheel delta.
+    if (upwardPixels !== undefined && (publicationPending || edge < previousEdge) && -delta > upwardPixels + 1) return 0;
+    return delta;
   };
   const acceptNativeReadingScroll = (scrollTop: number) => {
     // Check before layout writes too, since ResizeObserver may beat scroll.
-    if (userScroll?.pending && node && confirmsTravel(userScroll, scrollTop, node.scrollHeight - node.clientHeight)) {
+    if (userScroll?.pending && node) {
+      const travel = nativeTravel(userScroll.top, userScroll.height - userScroll.viewportHeight, scrollTop,
+        node.scrollHeight - node.clientHeight, userScroll.direction, userScroll.upwardPixels);
+      if (!travel) {
+        // A real wheel step may still follow the native clamp.
+        if (scrollTop < userScroll.top && userScroll.direction <= 0) userScroll.top = scrollTop;
+        return;
+      }
       userScroll.pending = false;
       userScroll.moved = true;
+      // Only the step from the reachable edge belongs to the reader, even
+      // if the clamp and the wheel arrived as one native scroll event.
+      userScroll.top = scrollTop - travel;
+      knownScrollTop = userScroll.top;
       const current = gesture();
       if (current) current.scrolled = true;
       const snapshot = userScroll.snapshot;
@@ -615,7 +628,7 @@ export function createFlowerScrollTailController(
     const scrollTop = target.scrollTop;
     if (!measuredViewport) { knownScrollTop = scrollTop; measuredViewport = true; }
     acceptNativeReadingScroll(scrollTop);
-    if (userScroll?.pending && followingLatest()) {
+    if (userScroll?.pending && canTrackTail()) {
       // Let the browser perform the wheel default action before writing a
       // new offset. Keep the in-flight animation and its pending destination.
       scheduleLayout();
@@ -809,6 +822,7 @@ export function createFlowerScrollTailController(
     knownNaturalScrollHeight = scrollHeight - readingTailSpace - streamingTailSpace;
     knownViewportHeight = viewportHeight;
     knownViewportWidth = viewportWidth;
+    publicationPending = false;
     immediateTail = presentationHidden;
     updateTailDistance(Math.max(0, scrollHeight - readingTailSpace - viewportHeight) - nextTop);
     if (notify) options.onLayout?.();
@@ -878,6 +892,7 @@ export function createFlowerScrollTailController(
       knownNaturalScrollHeight = knownScrollHeight - readingTailSpace - streamingTailSpace;
       knownViewportHeight = node.clientHeight;
       knownViewportWidth = node.clientWidth;
+      publicationPending = false;
       setScrollTop(node, Math.max(0, knownScrollHeight - knownViewportHeight));
       immediateTail = false;
       updateTailDistance(0);
@@ -981,10 +996,9 @@ export function createFlowerScrollTailController(
     // Native input can also have moved the viewport before wheel dispatch.
     // A pointer down on the viewport may be a scrollbar drag or just a
     // click on empty space. Wait for travel before changing the destination.
-    const pending = direction === 0 || wheelPixels !== undefined && !pendingHistoryWheel
-      && (direction < 0 ? inputTop >= knownScrollTop : inputTop <= knownScrollTop)
-      && (awaitingReturn() || direction > 0 && !!disclosureHold() && followingLatest() || direction < 0 && (measured || distanceToLatest() <= 1)
-        && followingLatest());
+    const pending = direction === 0 || wheelPixels !== undefined && !pendingHistoryWheel && followingLatest()
+      && (awaitingReturn() || (direction > 0 ? !!disclosureHold() : measured || distanceToLatest() <= 1))
+      && !nativeTravel(knownScrollTop, knownScrollHeight - knownViewportHeight, inputTop, height - viewportHeight, direction, wheelPixels);
     // Repeated non-scrolling deltas must not extend the same pause forever.
     if (pending && userScroll?.pending && Math.sign(userScroll.direction) === Math.sign(direction)) {
       if (userScroll.upwardPixels !== undefined) userScroll.upwardPixels += wheelPixels ?? 0;
@@ -1146,7 +1160,9 @@ export function createFlowerScrollTailController(
       const rangeDidNotShrink = height - viewportHeight >= input.height - input.viewportHeight;
       // A shrinking range can clamp a reader to the tail without input.
       // Require forward travel to the real edge within the downward gesture.
-      const moved = delta !== 0 && (sameLayout || delta > 0 && rangeDidNotShrink
+      // An old downward gesture may still be awaiting scrollend after a
+      // return. A replacement clamp cannot turn it into an upward gesture.
+      const moved = delta !== 0 && !(delta < 0 && input.direction > 0) && (sameLayout || delta > 0 && rangeDidNotShrink
         || reachesContractedTail(input, scrollTop, height, viewportHeight));
       const reachedPreviousBottom = scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1
         || input.clippedEdge !== undefined && rangeDidNotShrink && input.viewportHeight === viewportHeight
@@ -1210,6 +1226,12 @@ export function createFlowerScrollTailController(
   };
   const preserveLayoutAnchor = (title?: HTMLElement) => {
     if (!node || title && !node.contains(title)) return;
+    if (untrack(followingLatest)) {
+      // Even a same-size replacement needs a pass. ResizeObserver may see
+      // no change at all, leaving an old clamp or a stale input constraint.
+      publicationPending = true;
+      scheduleLayout();
+    }
     if (canTrackTail()) {
       // A prepend can start between wheel dispatch and the first offset
       // change. Keep its pre-mutation position only for that pending input.
@@ -1295,6 +1317,7 @@ export function createFlowerScrollTailController(
     layoutDirty = false;
     layoutNotificationPending = false;
     presentationHidden = false;
+    publicationPending = false;
     immediateTail = true;
     lastLayoutLive = false;
     settle = undefined;

@@ -84,7 +84,9 @@ describe('Redi viewport input ownership', () => {
     const request = controller.deferReturn();
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: movement || -0.05 }));
     controller.scrollToBottom({ smooth: true }, request.current);
-    expect(controller.followingLatest()).toBe(false);
+    // The destination is latest, but movement still owns the right to cancel it.
+    expect(request.current()).toBe(true);
+    expect(viewport.scrollTop).toBe(300);
     viewport.scrollTop += movement;
     if (movement) viewport.dispatchEvent(new Event('scroll'));
     frame(); frame();
@@ -112,7 +114,7 @@ describe('Redi viewport input ownership', () => {
     controller.restoreReadingAnchor(title, 20);
     if (order !== 'scroll first') viewport.dispatchEvent(new Event('scroll'));
     controller.scrollToBottom({ smooth: true }, request.current);
-    expect(controller.followingLatest()).toBe(false);
+    expect(request.current()).toBe(true);
     expect(viewport.scrollTop).toBe(300);
     expect(space()).toBe(50);
     const reading = order === 'then a real scroll';
@@ -208,7 +210,10 @@ describe('Redi viewport input ownership', () => {
     vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 10, height: 20 } as DOMRect);
     controller.scrollToBottom();
     title.click(); title.setAttribute('aria-expanded', 'true'); controller.finishDisclosure(title); frame();
-    expect(controller.followingLatest()).toBe(false);
+    // Inspecting a control holds the viewport without changing the destination.
+    grow();
+    expect(viewport.scrollTop).toBe(400);
+    expect(controller.followingLatest()).toBe(true);
     if (action === 'blur') window.dispatchEvent(new Event('blur'));
     if (action === 'click') { pointer(paragraph, 'pointerdown'); pointer(paragraph, 'pointerup'); }
     if (action === 'wheel without movement') viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.05 }));
@@ -442,7 +447,11 @@ describe('Redi viewport input ownership', () => {
     controller.startFollowing();
     controller.activateDisclosure(title); controller.finishDisclosure(title); controller.flushLayout();
     viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 40 }));
-    expect(controller.followingLatest()).toBe(false);
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 300 });
+    controller.flushLayout();
+    expect(viewport.scrollTop).toBe(0);
+    expect(controller.showLatest()).toBe(true);
+    expect(controller.followingLatest()).toBe(true);
   });
 
   it('preserves an explicit reading pause when short content receives upward input', () => {
